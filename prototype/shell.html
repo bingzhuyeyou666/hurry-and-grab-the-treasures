@@ -1,0 +1,35 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>追风海岸 · SKYLINE RELAY</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#197fab;color:white;overflow:hidden;user-select:none;font:700 clamp(13px,1.18vw,22px) Arial,"Microsoft YaHei",sans-serif}canvas,#cover,#hud{position:absolute;inset:0} [hidden]{display:none!important}
+#cover{background:linear-gradient(90deg,#051b38db,#07254e66 34%,transparent 65%),linear-gradient(transparent 73%,#00183191);display:flex;align-items:center;padding:7vw}
+#panel{transform:skew(-7deg)}#tag,b{color:#ffe44a}#tag{letter-spacing:.24em;font-size:1.03em}#tag:before{content:"";display:inline-block;width:3em;height:.65em;background:repeating-linear-gradient(110deg,#ffdf30 0 5px,transparent 5px 8px);margin-right:1em}
+h1{font-size:min(8.8vw,16vh);letter-spacing:-.065em;line-height:1.14;margin:.13em 0 0;-webkit-text-stroke:.042em white;text-shadow:0 .06em #123259,0 .09em #f45032}
+#sub{font:1000 italic 2.2vw Arial;letter-spacing:.18em;color:#ffe049;margin:.35em 0 1.1em}
+#brief{line-height:1.9;text-shadow:0 1px 4px #05122f}
+button{font:inherit;color:inherit;border:none;cursor:pointer;background:#082141cd;padding:.66em 1em}
+#go{display:block;background:#ffdf36;color:#0a2142;font-size:1.4em;margin-top:1.7em;padding:.69em 1.6em;box-shadow:5px 5px #f44c2f;font-weight:1000}#go:hover{background:white;transform:translateY(-3px)}
+#sound{position:absolute;top:3vh;right:2vw;z-index:4;transform:skew(-8deg)}
+footer{position:absolute;left:7vw;bottom:4vh;letter-spacing:.1em;font-size:.88em}
+#hud{pointer-events:none;text-shadow:0 2px 4px #092346}
+.box{position:absolute;transform:skew(-7deg);background:#061c39dc;padding:.75em 1.25em;border-left:5px solid #ffde34}
+#pilot{left:3vw;bottom:6vh;width:23vw;min-width:208px}#foe{left:3vw;top:4vh;width:24vw;min-width:240px;border-color:#fa4d5d}
+meter{display:none}.bar{background:#ffffff40;margin:.55em 0;height:.58em}.bar div{background:#54ffdf;height:100%;transition:width .12s}#eh{background:#ff5260}
+#speed{font-size:2em;font-style:italic}small{font-size:.8em}#items{right:3vw;bottom:6vh;line-height:1.9}
+#tip,#msg,.mark{position:absolute;left:50%;transform:translate(-50%,-50%);white-space:nowrap;padding:.5em 1em;background:#071f40dd}
+#tip{top:86%;border-bottom:3px solid #ffe243}#msg{top:17%;background:#ffe449;color:#081c33;text-shadow:none}
+.mark{font-size:.9em;background:#095569e6;padding:.36em .65em}.mark:after{content:"";position:absolute;top:100%;left:45%;border:7px solid transparent;border-top-color:#fff}
+#enemy{background:#cf2548}#target{color:#061931;background:#ffe439;text-shadow:none}
+#controls{position:absolute;bottom:1.5vh;text-align:center;width:100%;font-size:.85em}
+@media(max-width:950px){body{font-size:12px}#tip{top:75%}#controls{font-size:10px}#brief{font-size:11px}}
+</style>
+<canvas></canvas><div id="hud" hidden>
+<div id="foe" class="box"><span id="info"></span><div class="bar"><div id="eh"></div></div><small id="route"></small></div>
+<div class="mark" id="enemy"></div><div class="mark" id="target"></div>
+<div id="pilot" class="box"><b id="car"></b>　<span id="speed"></span> <small>KM/H</small><div class="bar"><div id="hp"></div></div><small id="stats"></small></div>
+<div class="box" id="items"></div><div id="tip"></div><div id="msg"></div>
+<div id="controls">A D 转向　 W 加速　 S 减速　 ↑ ↓ 升降　 Q 选车　 E 起身　 空格 跃迁　 F 攻击　 J 干扰　 Esc 暂停</div></div>
+<div id="cover"><div id="panel"><div id="tag">01　/　蓝湾跨海线</div><h1 id="title">追风海岸</h1><div id="sub">SKYLINE RELAY</div>
+<div id="brief">追回被夺走的星核箱，在海湾尽头截停对手。<br>跨越海陆空，跃上下一辆载具继续追击。</div>
+<button id="go">开始追击　 ❯❯</button></div><footer>ENTER　确认　 /　 键盘操作　　　01 — COASTAL RUN</footer></div>
+<button id="sound">♫　声音 开</button><script>/*bundle*/</script></html>

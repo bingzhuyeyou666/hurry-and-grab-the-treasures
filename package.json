@@ -1,0 +1,21 @@
+{
+  "name": "game1",
+  "version": "1.0.0",
+  "description": "",
+  "main": "prototype/main.js",
+  "scripts": {
+    "build": "node prototype/build.cjs",
+    "test": "python prototype/test.py",
+    "build:map": "node island-map/tools/pack.mjs && node island-map/build.cjs",
+    "test:map": "python island-map/check.py"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "cannon-es": "^0.20.0",
+    "esbuild": "^0.25.10",
+    "three": "^0.180.0"
+  }
+}

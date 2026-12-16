@@ -1,0 +1,58 @@
+from playwright.sync_api import sync_playwright
+from pathlib import Path
+import sys
+shots=Path(__file__).resolve().parent/'screenshots'
+shots.mkdir(exist_ok=True)
+with sync_playwright() as pw:
+ b=pw.chromium.launch(channel="chrome",args=['--enable-unsafe-swiftshader'])
+ p=b.new_page(viewport={'width':1120,'height':650},offline=True)
+ p.on('pageerror',lambda e:print(e))
+ p.on('console',lambda m:print(m.text[:350]) if m.type=='error' else None)
+ p.goto(next(Path(__file__).resolve().parent.glob("追风*.html")).as_uri())
+ def snap(n):
+  p.screenshot(path=str(shots/(n+'.jpg')),quality=91)
+  print(n,p.evaluate('readRace()'),flush=True)
+ def wait(s):p.wait_for_function('()=>{let r=readRace();return '+s+'}',timeout=60000)
+ k=p.keyboard
+ snap('menu')
+ p.click('#go')
+ wait('r.time>.25')
+ snap('play')
+ k.down('ArrowDown')
+ wait('r.alt<2')
+ k.up('ArrowDown')
+ wait('r.ready');k.press('e')
+ snap('stand')
+ k.press('Space')
+ wait('r.progress>.38');snap('leap')
+ wait('r.id===1')
+ snap('bike')
+ wait('r.ready');k.press('e');k.press('Space')
+ wait('r.id===2')
+ snap('truck')
+ k.press('Escape');wait('r.mode==="pause"');k.press('Enter')
+ k.down('w');k.down('f')
+ wait('r.index>=1||r.mode!=="run"')
+ snap('change')
+ if not p.evaluate('readRace().charges'):
+  k.up('f')
+  wait('r.charges>0')
+  k.down('f')
+ k.up('f')
+ wait('r.ready');k.press('e');k.press('Space')
+ wait('r.id===3')
+ snap('yacht')
+ k.press('j');k.down('f')
+ wait('r.mode!=="run"')
+ snap('end');assert p.evaluate('readRace().mode')=='win'
+ k.up('f');k.up('w');k.press('Enter');snap('retry')
+ k.down('s');wait('r.mode==="lost"');snap('loss')
+ k.up('s');k.press('Enter');k.down('ArrowDown')
+ for i in range(1,8):
+  wait('r.alt<3.7 && r.selection==='+str(i))
+  wait('r.ready')
+  wait('r.ready');k.press('e');k.press('Space')
+  wait('r.id==='+str(i));p.wait_for_timeout(540)
+  snap('ride'+str(i))
+ k.up('ArrowDown')
+ b.close()

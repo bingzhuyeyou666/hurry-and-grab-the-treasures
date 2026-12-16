@@ -1,0 +1,321 @@
+import {grove} from './grove'
+import * as T from 'three'
+import {nodes,roads} from './routes'
+const {sin,cos,abs,hypot,max,min,floor,PI}=Math
+const heights=new Float32Array(1200*650).fill(-3)
+let seed=7721
+const rand=()=>((seed=seed*16807%2147483647)/2147483647)
+const R=Float32Array.from({length:65536},rand)
+function noise(x,z){
+ let a=floor(x),b=floor(z),u=x-a,v=z-b
+ u=u*u*(3-2*u);v=v*v*(3-2*v)
+ const h=(i,j)=>R[(i&255)+(j&255)*256]
+ return (h(a,b)*(1-u)+h(a+1,b)*u)*(1-v)+(h(a,b+1)*(1-u)+h(a+1,b+1)*u)*v
+}
+const grid=new Float32Array(1200*650).fill(2304)
+for(let {points} of Object.values(roads))for(let {x,z} of points){
+ for(let i=floor(x)-44;i<=x+44;i++)for(let j=floor(z)-44;j<=z+44;j++){
+ let k=i+j*1200;grid[k]=min(grid[k],(i-x)**2+(j-z)**2)
+ }}
+const dist=(x,z)=>Math.sqrt(grid[Math.round(x)+1200*Math.round(z)])
+const meshY=new Float32Array(1200*650).fill(-3)
+// Match quad(a,b,c,d) exactly, including the a-c diagonal.
+// Refine the mountain pass on a shared lattice. Perimeter samples follow the coarse mesh.
+const fine=6,stride=120*fine+1,pass=new Float32Array(stride*(80*fine+1))
+function coarse(x,z){
+ let i=floor(x),j=floor(z),u=x-i,v=z-j,k=i+j*1200
+ return meshY[k]*(1-max(u,v))+meshY[k+1201]*min(u,v)+(u>v?meshY[k+1]*(u-v):meshY[k+1200]*(v-u))
+}
+export function surface(x,z){
+ if(x<340||x>=460||z<200||z>=280)return coarse(x,z)
+ const X=(x-340)*fine,Z=(z-200)*fine,i=floor(X),j=floor(Z),u=X-i,v=Z-j,k=i+j*stride
+ return pass[k]*(1-max(u,v))+pass[k+stride+1]*min(u,v)+(u>v?pass[k+1]*(u-v):pass[k+stride]*(v-u))
+}
+const islands=[[218,258,88,116],[506,211,186,127],[602,326,149,91],[830,164,95,64],[851,401,22,16],[921,515,24,14],[1035,480,31,22],[1070,301,47,30],[351,388,25,19],[89,133,24,13]]
+const fields=[[192,310],[401,148],[882,162]]
+function field(x,z){return fields.some(([a,b])=>abs(x-a)<5&&abs(z-b)<30)}
+function smoothShelf(x){const a=x-floor(x);return floor(x)+a*a*(3-2*a)}
+export function terrain(x,z){
+ let e=-2
+ for(let [a,b,w,h] of islands)e=max(e,1-((x-a)/w)**2-((z-b)/h)**2)
+ const n=noise(x*.038,z*.038),d=dist(x,z)
+ e+=.24*(n-.55)+.085*(noise(x*.15,z*.15)-.5)
+ let h=min(2.6,e*17)+max(e-.08,0)**1.4*(8+52*n+10*noise(x*.11,z*.11)+4*noise(x*.29,z*.29))
+ if(x>475&&z>231)h=min(h,2.55+max(0,537-x)*.13+max(0,268-z)*.89)
+ for(let [a,b] of fields){
+ let sep=hypot(max(0,abs(x-a)-6),max(0,abs(z-b)-31))
+ h=min(h,2.65+sep*.54)
+ }
+ if(x<125||x>963||z>438)h=min(h,max(0,h)*.24)
+ if(field(x,z))h=2.7
+ if(d<43)h=min(h,2.68+max(0,d-4.6)**1.18*(.48+n*.34))
+ // The south wall opens onto a meadow with long spurs between drainages.
+ const opening=max(0,min(1,(x-330)/34,(461-x)/33,(z-249)/9,(303-z)/22))
+ if(h>2.68)h-=opening*(h-2.68)*(.93-.39*noise(x*.048,z*.067))
+ if(h>3&&d>5&&!field(x,z)){
+ let ridge=abs(noise(x*.083+noise(x*.02,z*.02),z*.092)-.5)
+ let slopeDetail=min(1,(d-5)*.23,(h-3)*.18)
+ h+=slopeDetail*((.27-ridge)*7+noise(x*.49,z*.49)-.55)
+ const shelf=h/1.68
+ h+=slopeDetail*(smoothShelf(shelf)-shelf)*1.28
+ }
+ return max(-3,h)
+}
+const gray=0x35445a,ivory=0xfff6de,red=0xeb4521,amber=0xffb030
+export function build(scene,mat){
+ let pos=[],col=[],kind=[],colors=new Map(),count=0
+ function point(p,c,k=0){
+ const idx=Math.round(p[0])+Math.round(p[2])*1200
+ heights[idx]=max(heights[idx],p[1])
+ if(!colors.has(c))colors.set(c,new T.Color(c).toArray())
+ pos.push(...p);col.push(...colors.get(c));kind.push(k)
+ }
+ function tri(a,b,c,t,k){point(a,t,k);point(b,t,k);point(c,t,k)}
+ function quad(a,b,c,d,t,k){tri(a,b,c,t,k);tri(a,c,d,t,k)}
+ function flush(){
+ if(!pos.length)return
+ let g=new T.BufferGeometry()
+ for(let [name,data,size] of [['position',pos,3],['color',col,3],['kind',kind,1]])g.setAttribute(name,new T.Float32BufferAttribute(data,size))
+ const m=new T.Mesh(g,mat);scene.add(m);count+=pos.length/9;pos=[];col=[];kind=[]
+ }
+ function box(x,y,z,w,h,l,c,angle=0,k=0){
+ const u=cos(angle),v=sin(angle)
+ let p=(i,j)=>[x+i*w*u/2+j*l*v/2,y,z+j*l*u/2-i*w*v/2]
+ let a=[p(-1,-1),p(1,-1),p(1,1),p(-1,1)],b=a.map(([x,y,z])=>[x,y+h,z])
+ for(let i=0;i<4;i++){let j=(i+1)%4;quad(a[i],b[i],b[j],a[j],c,k)}
+ quad(...b,c,k);quad(...a,c,k)
+ }
+ function cone(x,y,z,r,h,c,top=0,N=6){
+ let at=(j,d,H)=>[x+cos(j*2*PI/N)*d,y+H,z+sin(j*2*PI/N)*d]
+ for(let i=0;i<N;i++){
+ let a=at(i,r,0),b=at(i+1,r,0),d=at(i,top,h)
+ tri(a,b,d,c)
+ if(top){let e=at(i+1,top,h);tri(d,e,b,c);tri(d,e,[x,y+h,z],c)}
+ }}
+ for(let X=70;X<1120;X+=80)for(let Z=48;Z<560;Z+=80){
+ let vertex=(x,z)=>[x,meshY[x+1200*z]=terrain(x,z),z]
+ for(let x=X;x<X+80;x++)for(let z=Z;z<Z+80;z++){
+ let a=vertex(x,z),b=vertex(x+1,z),c=vertex(x+1,z+1),d=vertex(x,z+1)
+ if(x>=340&&x<460&&z>=200&&z<280)continue
+ if(max(a[1],b[1],c[1],d[1])<0)continue
+ let h=(a[1]+b[1]+c[1]+d[1])/4
+ let t=h<1.7?0xffdf99:h>32?0x627681:h>15?0x428365:0x80ad55
+ quad(a,b,c,d,t,1)
+ }
+ flush()
+ }
+ // Cut branching gullies into a single continuous rock face. Leave the road shelf intact.
+ for(let j=0;j<=80*fine;j++)for(let i=0;i<stride;i++){
+ const x=340+i/fine,z=200+j/fine,h=coarse(x,z)
+ const fade=max(0,min(1,i/30,j/30,(stride-1-i)/30,(80*fine-j)/30,(h-2.72)*.55))
+ const bend=x+.28*z+noise(x*.11,z*.13)*2.8+noise(x*.37,z*.4)*.46
+ const gully=abs(noise(bend*.155,z*.05)-.52)
+ const seam=abs(noise(bend*.88,z*.22)-.51)
+ const bed=h+.17*x+.06*z+.31*noise(x*.7,z*.5)
+ const fissure=abs(noise(2.17*bend+.3*bed,z*.81)-.5)
+ const relief=4.6*(gully-.27)+1.13*(seam-.23)+.84*(smoothShelf(bed)-bed)+.49*(fissure-.22)+.21*(noise(x*2.2,z*2.2)-.5)
+ pass[i+j*stride]=h+relief*fade
+ }
+ for(let j=0;j<80*fine;j++){
+ for(let i=0;i<stride-1;i++){
+ let x=340+i/fine,z=200+j/fine,k=i+j*stride
+ let a=[x,pass[k],z],b=[x+1/fine,pass[k+1],z],c=[x+1/fine,pass[k+stride+1],z+1/fine],d=[x,pass[k+stride],z+1/fine]
+ if(max(a[1],b[1],c[1],d[1])>=0)quad(a,b,c,d,0x708449,1)
+ }
+ if(j%24===23)flush()
+ }
+ const forest=grove(scene,mat,{ground:surface,noise,dist,field,heights})
+  // Shared road cross sections, at a constant deck datum over the straits.
+ for(let [key,{points:p}] of Object.entries(roads)){
+ let L=0,last=0
+ function edge(i,w,h){
+ let a=p[max(0,i-1)],b=p[min(p.length-1,i+1)],s=w/hypot(b.x-a.x,b.z-a.z)
+ return [p[i].x+(b.z-a.z)*s,h,p[i].z-(b.x-a.x)*s]
+ }
+ for(let i=1;i<p.length;i++){
+ let {x,z}=p[i],h=terrain(x,z),sea=h<.45
+ function strip(a,b,y,c,k=0){quad(edge(i-1,a,y),edge(i-1,b,y),edge(i,b,y),edge(i,a,y),c,k)}
+ L+=p[i].distanceTo(p[i-1])
+ point(edge(i-1,-1.14,3),0x424c5f,1.6);point(edge(i-1,1.14,3),0x424c5f,2.4);point(edge(i,1.14,3),0x424c5f,2.4);point(edge(i-1,-1.14,3),0x424c5f,1.6);point(edge(i,1.14,3),0x424c5f,2.4);point(edge(i,-1.14,3),0x424c5f,1.6)
+ if(L%2.9<1.6)strip(-.027,.027,3.027,amber,3)
+ for(let s of [-1,1]){
+ strip(.95*s,1.003*s,3.025,ivory,3)
+ if(h>2.4&&i>4&&i<p.length-4){
+ const verge=(j,w,y)=>edge(j,s*w,y)
+ const outer=j=>verge(j,1.84+noise(p[j].x*.7,p[j].z*.7)*.19,2.56)
+ quad(verge(i-1,1.14,3),verge(i,1.14,3),verge(i,1.34,2.96),verge(i-1,1.34,2.96),0x958e81)
+ quad(verge(i-1,1.34,2.96),verge(i,1.34,2.96),outer(i),outer(i-1),0x938361)
+ // Set small stones and sedges directly on the sloping verge surface.
+ if(key==='AS'&&x>342&&x<453){
+ let local=179*i+(s+2)*555
+ const pick=()=>((local=local*16807%2147483647)/2147483647)
+ const at=(w,t)=>{let a=verge(i-1,w,0),b=verge(i,w,0);return [a[0]+t*(b[0]-a[0]),a[2]+t*(b[2]-a[2])]}
+ const end=j=>1.84+noise(p[j].x*.7,p[j].z*.7)*.19
+ for(let j=0;j<45;j++){
+ let t=pick(),q=pick()*.69,w=1.34+q*((1-t)*end(i-1)+t*end(i)-1.34)
+ let [X,Z]=at(w,t),size=.016+pick()**3*.068
+ cone(X,2.946-.4*q-size*.32,Z,size,size*.9,pick()<.6?0x74685b:0xb2a088,size*.4,5)
+ }
+ for(let j=0;j<24;j++){
+ const t=pick(),w=1.76+pick()*.46,[X,Z]=at(w,t),Y=surface(X,Z)
+ if(Y<2.56||noise(X*1.29,Z*1.29)<.33)continue
+ for(let k=0;k<8;k++){
+ let a=k*2.4,u=cos(a),v=sin(a),b=X+u*.044,c=Z+v*.044
+ tri([b,Y-.025,c],[b+.022*v,Y-.025,c-.022*u],[b+u*.055,Y+.046+pick()*.14,c+v*.055],k%3?0x94a642:0xdabe61,4)
+ }
+ }
+ }
+ if(key==='AS'&&x>344&&x<451&&s===1){
+ const tilt=Math.atan2(x-p[i-1].x,z-p[i-1].z)
+ for(const [w,y,W,Y,c] of [[1.23,3.08,1.21,3.14,0x738395],[1.21,3.14,1.23,3.18,0xc4cdd0]]){
+ quad(verge(i-1,w,y),verge(i,w,y),verge(i,W,Y),verge(i-1,W,Y),c)
+ }
+ if(i%2===0){
+ let [X,,Z]=verge(i,1.245,3)
+ box(X,2.92,Z,.043,.27,.055,gray,tilt)
+ if(i%6===0)box(X,3.19,Z,.052,.04,.061,amber,tilt)
+ }
+ }
+ continue
+ }
+ strip(1.015*s,1.15*s,3.018,floor(L/1.6)%2?red:ivory)
+ let a=edge(i-1,s*1.14,3),b=edge(i,s*1.14,3)
+ quad(a,b,edge(i,s*1.14,sea?2.57:-.12),edge(i-1,s*1.14,sea?2.57:-.12),gray)
+ if(i>4&&i<p.length-4&&(sea||i%17<9)){
+ quad(edge(i-1,s*1.1,3.06),edge(i,s*1.1,3.06),edge(i,s*1.1,3.16),edge(i-1,s*1.1,3.16),sea?0xe14725:0xa7b8bc)
+ if(i%2===0){let [X,Y,Z]=edge(i,s*1.1,3);box(X,Y,Z,.065,.21,.065,gray)}
+ }
+ }
+ if(sea||key==="AS"&&x>286&&x<345){
+ let theta=Math.atan2(x-p[i-1].x,z-p[i-1].z)
+ for(let side of [-1,1]){
+ const [X,Y,Z]=edge(i,side*1.105,3)
+ for(let j=0;j<2;j++){
+ let a=edge(i-1,side*1.105,3),v=j?.277:.181
+ box((X+a[0])*.5,Y+v,(Z+a[2])*.5,.051,.027,.79,j?0xe95426:0x394452,theta)
+ }
+ box(X,3,Z,.044,.289,.067,0x182a42,theta)
+ box(X,3.21,Z,.056,.048,.073,0xffad27,theta)
+ if(i%8===0){
+ box(X,3,Z,.044,.86,.046,gray,theta)
+ box(X,3.84,Z,.073,.032,.077,ivory,theta)
+ box(X,3.87,Z,.061,.055,.062,red,theta)
+ }
+ }
+ }
+ if(sea&&L-last>7){
+ last=L
+ let theta=Math.atan2(x-p[i-1].x,z-p[i-1].z)
+ box(x,-.5,z,1.33,3.19,.68,0x52677a,theta)
+ box(x,2.45,z,2.25,.34,.85,ivory,theta)
+ if(i%3===0&&key!=='PD'){
+ for(let s of [-1,1]){
+ let [X,Y,Z]=edge(i,s*1.38,0)
+ box(X,.1,Z,.38,8.7,.59,red,theta)
+ box(X,7.32,Z,.4,.42,.61,ivory,theta)
+ for(let j of [-1,1]){
+ box(X+j*.145*cos(theta),3,Z-j*.145*sin(theta),.063,5.82,.633,0xff6b34,theta)
+ }
+ for(let j=0;j<11;j++)box(X,3.2+j*.5,Z,.4,.04,.614,0x913430,theta)
+ box(X,8.8,Z,.24,.16,.26,amber,theta)
+ box(X,2.97,Z,.52,.52,.85,gray,theta)
+ for(let j=-4;j<=4;j++)if(j){
+ let off=j*1.53
+ let A=[X,8.13,Z],B=[X+sin(theta)*off,3.1,Z+cos(theta)*off]
+ quad(A,B,[B[0]+.054,3.1,B[2]+.05],[X+.054,8.13,Z+.05],ivory)
+ }}
+ box(x,7.18,z,3,.31,.46,red,theta)
+ box(x,7.48,z,3,.08,.51,0xf58c44,theta)
+ box(x,7.12,z,3,.08,.51,0x842e25,theta)
+ for(let j=-4;j<=4;j++)box(x+j*.26*cos(theta),7.2,z-j*.26*sin(theta),.165,.24,.471,0x952c21,theta)
+ }
+ }
+ }
+ flush()
+ }
+ for(let [x,z] of Object.values(nodes))cone(x,2.8,z,1.28,.21,0x424c5f,1.28,16)
+ for(let [x,z] of fields){
+ box(x,2.61,z,3.9,.2,55,gray)
+ for(let i=-25;i<26;i+=2)box(x,2.815,z+i,.08,.025,1,ivory)
+ for(let s of [-1,1])for(let j=-4;j<=4;j++)box(x+j*.32,2.815,z+24*s,.17,.025,2.4,ivory)
+ }
+ // Beacon tower and coastal wind farm.
+ for(let [x,z] of [[161,288],[209,169]]){
+ let y=terrain(x,z)
+ cone(x,y-2,z,1.8,9,ivory,1.1,12);cone(x,y+1,z,1.59,2.3,red,1.37,12)
+ cone(x,y+7,z,1.58,.47,gray,1.58,12);cone(x,y+7.47,z,1,1.5,0xffcb49,1,12);cone(x,y+9,z,1.5,1.5,red)
+ for(let i=0;i<12;i++){let a=PI*i/6;box(x+cos(a),y+7.4,z+sin(a),.085,1.6,.085,gray)}
+ cone(x,y+10,z,.09,1.76,gray,.075)
+ for(let i=0;i<5;i++)box(x+.023,y+i+.6,z+1.58-i*.09,.32,.61,.11,gray)
+ 
+ }
+ const fans=[]
+ for(let j=0;j<11;j++){
+ let x=779+j*10,z=143+sin(j*1.5)*9,y=terrain(x,z)
+ if(y<1||dist(x,z)<3)continue
+ cone(x,y-1,z,.58,14,ivory,.23,9)
+ let f=new T.Group();f.position.set(x,y+13,z+.55);scene.add(f);fans.push(f)
+ for(let i=0;i<3;i++){
+ let a=i*PI*2/3,b=new T.Mesh(new T.BoxGeometry(.44,6.8,.13),new T.MeshLambertMaterial({color:ivory}))
+ b.rotation.z=a;b.position.set(-sin(a)*3.4,cos(a)*3.4,0);f.add(b)
+ }}
+ flush()
+ // Waterfront district with stepped roofs, glazing and rooftop service structures.
+ for(let x=500;x<724;x+=5)for(let z=270;z<405;z+=5){
+ if(dist(x,z)<4.5||terrain(x,z)<2.25||rand()>.66)continue
+ let h=(1+rand()**2*18)*(x>565&&x<670&&z<357?1:.33)
+ box(x,1,z,3.25,h+1.9,3.2,[ivory,0xe09972,0x88babc,0xc1c7d0][floor(rand()*4)])
+ for(let j=3.35;j<h+2.6;j+=.96)box(x,j,z,3.35,.49,3.3,rand()<.12?0xffbb62:0x265474)
+ box(x,h+2.9,z,1.72,.74,1.5,gray)
+ box(x,2.5,z,4.99,.19,4.99,0x97a1a4)
+ for(let j of [-1,1])box(x+j*1.07,2.66,z+1.65,.13,h+.25,.12,ivory)
+ if(h>14)box(x,h+3,z,.12,3,.12,red)
+ }
+ flush()
+ // Quay, bollards, cargo stacks and cranes
+ box(751,0,426,19,2.98,13,0x9c9184)
+ for(let i=-6;i<=6;i++)box(751+i*1.26,2.98,432,.64,.036,.2,i%2?amber:gray)
+ for(let s of [-1,1]){
+ let x=751+s*7
+ for(let j=0;j<6;j++){
+ box(x,3+j*1.07,429,.81,.11,.8,gray)
+ box(x,3.6+j*1.07,429,.71,.26,.75,ivory)
+ }
+ box(x,10.25,430,.22,1.21,.26,amber)
+ for(let j=0;j<8;j++)box(x,10.36,428+j*.96,.47,.13,.47,j%2?ivory:amber)
+ for(let q of [-1,1]){
+ box(x+q*.36,3,429,.11,6.84,.72,amber)
+ for(let j=0;j<6;j++)box(x+q*.42,3+j*.95,429,.07,.08,.97,ivory)
+ }
+ for(let j=0;j<6;j++)box(751+s*3.9,2.983,423+j*1.23,1.9,.025,.08,ivory)
+ for(let j=0;j<4;j++)box(751+s*3.7,3,431+j*.34,.28,.39,.23,gray)
+ box(x,3,429,.66,7,.64,amber);box(x,9.7,432,.65,.61,11,amber)
+ box(x,7,437,.055,3,.055,gray);box(x,6.86,437,.31,.33,.31,amber);box(x,9,429,1.32,.91,1.1,gray)
+ for(let j=0;j<7;j++)box(x+s*.45,3,421+j*.78,2.3,.65,.73,[red,gray,0x119fa2][j%3])
+ }
+ for(let x of [749,754]){
+ for(let j=0;j<22;j++){
+ let y=3-j*.113
+ box(x,0,432.6+j*.157,2.3,y,.166,0xcfaa87)
+ }
+ box(x,0,438.7,2.3,.45,6,0xad6d47)
+ for(let j=0;j<20;j++)box(x,.46,435.8+j*.3,2.27,.02,.29,0xe8b66c)
+ }
+ flush()
+ // Bilinear coast depth from terrain alone, independent of pier and bridge geometry.
+ const depth=new Uint8Array(1200*650)
+ for(let z=70;z<570;z++)for(let x=60;x<1140;x++){
+ let i=z*1200+x
+ if(terrain(x,z)>0)depth[i]=255
+ else depth[i]=0
+ }
+ for(let i=1201;i<depth.length-1201;i++)depth[i]=max(depth[i],depth[i-1]-12,depth[i-1200]-12,depth[i-1201]-17,depth[i-1199]-17)
+ for(let i=depth.length-1202;i>1200;i--)depth[i]=max(depth[i],depth[i+1]-12,depth[i+1200]-12,depth[i+1201]-17,depth[i+1199]-17)
+ const coast=new T.DataTexture(depth,1200,650,T.RedFormat)
+ coast.minFilter=coast.magFilter=T.LinearFilter;coast.needsUpdate=true;mat.uniforms.coastMap.value=coast
+ const tex=new T.DataTexture(Uint8Array.from(heights,h=>min(255,max(0,h*4))),1200,650,T.RedFormat)
+ tex.minFilter=tex.magFilter=T.LinearFilter
+ tex.needsUpdate=true;mat.uniforms.heights.value=tex
+ return {fans,count,forest}
+}
+
