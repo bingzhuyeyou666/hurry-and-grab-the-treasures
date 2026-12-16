@@ -1,0 +1,14 @@
+node_modules/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+/.local/
+*.zip
+/design/02-山谷公路-确认版/
+/prototype/screenshots/
+/island-map/screenshots/
+/prototype/追风海岸.html
+/island-map/群岛追缉-3D地图.html
+/island-map/assets/valley.json
