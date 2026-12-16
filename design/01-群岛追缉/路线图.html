@@ -1,0 +1,45 @@
+<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>群岛追缉 · 首关路线图</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#071c2a;color:#e7f6f8;font:16px system-ui,"Microsoft YaHei"}main{max-width:1440px;margin:auto;padding:2.5vw}header,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}h1{font-size:28px;margin:0}b{color:#ffb86b}button{font:inherit;background:#113449;color:white;border:1px solid #356375;padding:8px 15px;border-radius:5px;cursor:pointer}button.on{background:#ffe3a4;color:#092337}svg{width:100%;margin:18px 0 0;border-radius:12px;background:#10445c}text{fill:white;font:600 16px system-ui;paint-order:stroke;stroke:#0a3044;stroke-width:5;stroke-linejoin:round}.isle{fill:#438278;stroke:#91bba0;stroke-width:5}.air,.land{fill:none;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}.air{stroke:#ffb34f;stroke-dasharray:15 10}.land{stroke:#fcf4d3}.gate{fill:#fcf4d3;stroke:#163848;stroke-width:3}.layer{transition:opacity .25s}p{line-height:1.7;margin:12px 0}aside{font-size:14px;color:#a0c8d1}#caption{min-height:3.6em}
+</style><main><header><h1><b>01　/</b>　群岛追缉</h1><nav><button class=on>全程</button><button>空中</button><button>陆地</button><button>海面</button></nav></header>
+<svg viewBox="0 0 1160 625" xmlns="http://www.w3.org/2000/svg">
+<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" stroke="#76c1ca" opacity=".13" fill="none"/></pattern>
+<pattern id="waves" width="55" height="32" patternUnits="userSpaceOnUse"><path d="M10 16q6 -5 12 0t12 0" stroke="#5aeade" opacity=".32" fill="none"/></pattern></defs>
+<rect width="100%" height="100%" fill="url(#grid)"/>
+<path class="isle" d="M126 252L148 181 226 154 266 180 302 255 274 323 239 367 191 352 141 308Z"/>
+<path class="isle" d="M331 217L367 133 420 90 499 104 550 74 638 103 699 160 658 209 687 267 756 309 737 370 686 416 626 407 568 358 534 384 456 370 425 321 362 298Z"/>
+<path class="isle" d="M746 165L784 104 856 100 926 156 896 209 812 230 763 208Z"/>
+<path fill="#265d59" d="M390 195L448 136 485 191 531 132 601 197 566 236 455 225Z M168 258L226 201 251 291Z M802 168L829 115 883 167Z"/>
+<path d="M280 253L372 248M774 184L651 196" stroke="#163848" stroke-width="16"/>
+<g class=layer id=sea>
+<path d="M735 434Q836 260 1040 250Q1151 334 1112 507Q1034 616 806 580Q685 536 735 434" fill="#116577" stroke="#59e4db" stroke-dasharray="5 6" stroke-width="3"/>
+<ellipse cx="931" cy="431" rx="176" ry="133" fill="url(#waves)"/>
+<path class=isle d="M832 395l29 -19 26 28 -35 20Z M1010 475l30 -17 21 26 -25 11Z M903 514l14 -23 32 31Z"/>
+<text x="905" y="330">外湾自由追击</text><text x="906" y="359">120 秒 · 无固定路线</text><text x="792" y="476">礁石区</text><text x="855" y="561">超时 → 援艇接走敌人</text></g>
+<g class=layer id=air>
+<path class=air d="M54 553Q189 547 325 484L470 462C238 469 86 395 83 256S284 43 530 39S997 52 983 175Q979 229 859 257T716 290Q661 470 470 462"/>
+<path fill="#ffb34f" d="M228 514l-22 -2 7 16Z M80 249l-9 22 22 -1Z M658 39l-24 -11 0 19Z M683 368l21 -11 -18 -10Z M311 451l19 -6 -3 18Z"/>
+<circle cx="470" cy="462" r="9" fill="#ffbe55"/>
+<text x="36" y="587">外海起点</text><text x="143" y="498">接近 16 km</text><text x="424" y="499">南侧入圈门</text><text x="115" y="87">顺时针环飞 · 每圈约 24 km</text><text x="984" y="136">最多 3 圈</text>
+<text x="293" y="568">击落或满三圈 → 就近迫降 A / B / C</text></g>
+<g class=layer id=land>
+<path d="M240 189L376 151M652 158L784 134" stroke="#163848" stroke-width="15"/>
+<path class=land d="M192 311Q134 266 161 211Q192 177 240 189L376 151 401 148Q482 96 545 121T652 158L784 134Q832 100 882 162"/>
+<path class=land d="M698 392Q663 410 626 372"/>
+<path class=land d="M626 372Q570 372 533 359L495 334"/>
+<path class=land d="M495 334Q425 333 421 301L462 258"/>
+
+<path class=land d="M192 311Q234 344 258 289Q263 268 222 264Q181 259 203 221Q254 203 280 253L372 248 462 258 M401 148L436 192Q489 175 482 211T462 258 M882 162L822 201 799 163 774 184 651 196Q620 150 579 181T565 222L462 258"/>
+<path class=land d="M462 258C460 283 469 303 497 290S533 335 495 334Q522 371 570 325L629 274 672 320 709 346 698 392 752 425"/>
+<path d="M570 325L626 372 672 320" fill="none" stroke="#fcf4d3" stroke-width="4" stroke-dasharray="5 6"/>
+<g class=gate><circle cx="192" cy="311" r="9"/><circle cx="401" cy="148" r="9"/><circle cx="882" cy="162" r="9"/><circle cx="462" cy="258" r="8"/><rect x="744" y="417" width="16" height="16"/></g>
+<text x="130" y="383">A 白塔岛 · 2 km</text><text x="392" y="124">B 云脊岛 · 3 km</text><text x="801" y="84">C 风轮岛 · 4 km</text>
+<text x="328" y="287">山口互通</text><text x="449" y="395">崖壁公路</text><text x="576" y="308">港城</text><text x="569" y="401">货运道</text><text x="726" y="404">码头 · 唯一出口</text>
+<text x="486" y="532">山口至码头约 9 km</text></g>
+</svg>
+<p id=caption></p><aside>橙色虚线为空中航线　 /　 米白线为互通道路，虚线为捷径　 /　 青色虚线框为自由海域　　拓扑示意，非等比例地图。点击上方按钮分层查看。</aside>
+</main><script>
+const copy=['三岛路网相连，码头是唯一出口。敌机受损迫降或飞满三圈后，追击转入岛上。码头前未能截停敌车，双方再换乘单人水上摩托。','以敌机经过西、北、东三个区域后返回南门计圈。首圈认地标，次圈穿海峡，第三圈掠过主峰。击落可提前转场。','三岛双向互通，A、B、C 都在环路上。经山口驶入港城后，可沿不同道路追击或折返。只有码头能转入海上追逐。','敌艇在海域内自由选线。建议玩家接管水上摩托后开始计时，120 秒内击毁并追上才能回收。超时双方耗尽燃油，援艇带走敌人与物品。']
+const btn=[...document.querySelectorAll('button')]
+btn.forEach((b,i)=>b.onclick=()=>{btn.forEach(x=>x.classList.toggle('on',x===b));['air','land','sea'].forEach((id,j)=>document.getElementById(id).style.opacity=!i||i===j+1?1:.08);document.getElementById('caption').textContent=copy[i]});btn[0].click()
+</script></html>
