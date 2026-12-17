@@ -1,0 +1,28 @@
+<section id="assist-panel" class="assist-panel" aria-labelledby="assist-title" hidden>
+ <div class="assist-head"><h2 id="assist-title" tabindex="-1">操作指南</h2><button type="button" id="assist-close" aria-label="关闭面板">关闭</button></div>
+ <div id="assist-guide">
+  <p id="assist-play-hint"></p>
+  <ol class="assist-steps">
+   <li><b>空中：</b><span id="assist-air-keys"></span></li>
+   <li><b>落地：</b><span id="assist-land-keys"></span></li>
+   <li><b>追回目标：</b><span id="assist-sea-keys">陆上可直接截停；若追到码头，换艇后须在 120 秒内击毁目标并靠近 8 米。</span></li>
+  </ol><div id="assist-keys"></div>
+ </div>
+ <div id="assist-settings" hidden>
+  <details id="binding-box" class="binding-box">
+   <summary id="binding-toggle">键位自定义</summary>
+   <p class="binding-note">选择一个操作，按下新的单键即可；有冲突时两个原键都不会变。</p>
+   <p id="binding-reserved" class="binding-note"></p>
+   <div id="binding-rows" class="binding-rows" aria-label="可自定义的操作"></div>
+   <p id="binding-notice" class="binding-notice" role="status" aria-live="polite">只调整按键，保留游戏成绩和外观。</p>
+   <p id="binding-storage" class="binding-note"></p>
+   <button id="binding-reset" type="button">恢复默认键位</button>
+  </details>
+  <label class="assist-field"><input id="comfort-sound" type="checkbox"><span><b>反馈声音</b><small>驾驶声、道具和任务动作。初始关闭；静音也能完整游玩。</small></span></label>
+  <label class="assist-field" for="comfort-volume"><span><b>驾驶与音效音量</b><small id="volume-detail">32%</small></span><input id="comfort-volume" type="range" min="0" max="100" step="1" value="32" aria-describedby="volume-detail"></label>
+  <label class="assist-field"><input id="comfort-reduce" type="checkbox"><span><b>减少镜头动效和闪光</b><small>舒缓追尾与换乘镜头，关闭撞击边框闪光。不改变操控。</small></span></label>
+  <label class="assist-field"><input id="comfort-guide" type="checkbox"><span><b>显示简短新手引导</b><small id="comfort-guide-hint"></small></span></label>
+  <label class="assist-field quality-select" for="comfort-quality"><span><b>画质</b><small id="quality-detail"></small></span><select id="comfort-quality" aria-label="画质档"></select></label>
+ </div>
+ <p id="assist-status" role="status"></p>
+</section>

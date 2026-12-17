@@ -1,0 +1,33 @@
+const {test}=require('node:test');
+const A=require('node:assert/strict');
+const {createProgress}=require('./progress.js');
+const K='archipelago.progress';
+const won=(hunt,where)=>({id:hunt.id,reason:'sea-recovery',outcome:'won',timeMs:51020,targetId:hunt.targetId,locationId:where});
+const loss=(hunt,reason)=>({id:hunt.id,reason,outcome:'lost',timeMs:65000,targetId:hunt.targetId});
+test('A V2 archive enters one V3 rotation; Tidal timing, retry and distinct cross-map collection are atomic',()=>{
+ const storage=new Map();
+ const disk={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
+ const seed=createProgress({storage:null});
+ const first=seed.beginHunt({id:'r12'});A.equal(seed.settleRun(won(first,'sea:outer-bay')).ok,true);
+ const old=JSON.parse(seed.exportSave());old.version=2;disk.setItem(K,JSON.stringify(old));
+ const p=createProgress({storage:disk,requireHunt:true});const a=p.beginHunt({id:'tidal-a'});
+ A.notEqual(a.targetId,first.targetId);A.equal(JSON.parse(disk.getItem(K)).version,5);
+ A.equal(p.settleRun(loss(a,'tidal-timeout')).ok,true);A.equal(p.getCollection().discovered,1);
+ const retry=p.beginHunt({id:'tidal-b',retryOf:a.id});A.equal(retry.targetId,a.targetId);
+ const win=won(retry,'sea:tidal-inner');A.equal(p.settleRun(win).reward,100);A.equal(p.settleRun(win).reward,0);
+ A.equal(p.getState().balance,200);A.equal(p.getCollection().discovered,2);
+ A.equal(p.getCollection().items.find(i=>i.id===a.targetId).firstLocation,'潮汐货港 · 潮门内港');
+ const q=createProgress({storage:null,requireHunt:true});for(let i=0;i<2;i++)A.equal(q.importSave(p.exportSave()).ok,true);
+ A.equal(q.getState().balance,200);A.equal(q.getCollection().discovered,2);
+});
+test('Tidal miss never earns specimens; invalid locations and pretend V2 are rejected',()=>{
+ const p=createProgress({storage:null,requireHunt:true});const first=p.beginHunt({id:'no-tag'});
+ A.equal(p.settleRun(won(first,'sea:nonexistent')).ok,false);
+ A.equal(p.settleRun(loss(first,'tidal-missed')).reward,0);
+ A.equal(p.getCollection().discovered,0);
+ const invalid=JSON.parse(p.exportSave());invalid.version=2;
+ A.equal(createProgress({storage:null}).importSave(JSON.stringify(invalid)).ok,false);
+ const second=p.beginHunt({id:'ocean'});A.equal(p.settleRun(won(second,'sea:tidal-outer')).reward,100);
+ const owned=p.getCollection().items.find(x=>x.owned);
+ A.equal(owned.firstLocation,'潮汐货港 · 外海防波堤');
+});

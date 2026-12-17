@@ -1,6 +1,30 @@
 # 群岛追缉
 
-当前开发版本位于 island-map。完成构建后，打开 island-map/山谷公路.html 可直接进入晴天山林。按 H 隐藏界面。
+当前版本：**R21 五图联航**。原三岛海域、潮汐货港、云脊水库、白礁泻湖和极夜灯湾都可从同一备战界面出发，每张地图包含空、陆、海三段。
+
+- [R21 源码目录与玩法说明](releases/r21-five-maps/README.md)
+- [第三方素材与依赖许可](releases/r21-five-maps/licenses/)
+
+## 构建当前版本
+
+使用 Node.js 24，在仓库根目录运行：
+
+```sh
+cd releases/r21-five-maps
+npm ci
+npm run prepare:terrain
+npm run test:mission
+npm run test:parking
+npm run build:mission
+```
+
+构建完成后，在桌面 Chrome 或 Edge 打开 `releases/r21-five-maps/island-map/群岛追缉-五图联航.html` 离线试玩。生成后的 HTML、依赖和 ZIP 不提交到仓库。
+
+## 原山谷场景与早期原型
+
+以下保留的是原项目目录及其独立构建方式，不是当前五图试玩的入口。
+
+原山谷场景位于 island-map。完成构建后，打开 island-map/山谷公路.html 可直接进入晴天山林。按 H 隐藏界面。
 
 | 目录 | 内容 |
 | --- | --- |
