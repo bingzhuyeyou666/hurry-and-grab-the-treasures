@@ -1,0 +1,47 @@
+{
+  "loader": "THREE 180",
+  "verifyMode": "actual mesh raycasts; texture bytes validated in Node, texture pixels shown only in Blender evidence",
+  "totals": {
+    "tri": 59048,
+    "batches": 11,
+    "uploads": 12,
+    "materials": 7
+  },
+  "deck": [
+    {
+      "centerX": -1,
+      "stepsVerified": 66,
+      "largestStepDifference": 1.1062622062851801e-7,
+      "sampledFloat": {
+        "min": 0.426244121509896,
+        "max": 0.4790111593353519,
+        "aboveWaterSamples": 41,
+        "samples": 41
+      }
+    },
+    {
+      "centerX": 4,
+      "stepsVerified": 66,
+      "largestStepDifference": 1.1062622107260722e-7,
+      "sampledFloat": {
+        "min": 0.4262441212796926,
+        "max": 0.4790111592466193,
+        "aboveWaterSamples": 41,
+        "samples": 41
+      }
+    }
+  ],
+  "bounds": {
+    "min": [
+      -8.494999885559082,
+      -1.2400000095367432,
+      -10.490500450134277
+    ],
+    "max": [
+      10.494999885559082,
+      3,
+      11.699999809265137
+    ]
+  },
+  "externalImages": 0
+}
