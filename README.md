@@ -1,16 +1,19 @@
 # 群岛追缉
 
-当前版本：**R21 五图联航**。原三岛海域、潮汐货港、云脊水库、白礁泻湖和极夜灯湾都可从同一备战界面出发，每张地图包含空、陆、海三段。
+当前版本：**R26 五图联航**。原三岛海域、潮汐货港、云脊水库、白礁泻湖和极夜灯湾都可从同一备战界面出发，每张地图包含空、陆、海三段。
 
-- [R21 源码目录与玩法说明](releases/r21-five-maps/README.md)
-- [第三方素材与依赖许可](releases/r21-five-maps/licenses/)
+- [R26 源码目录与玩法说明](releases/r26-five-maps/README.md)
+- [R21 源码存档](releases/r21-five-maps/README.md)
+- [第三方素材与依赖许可](releases/r26-five-maps/licenses/)
+
+本版包含原三岛的山谷近景、天气和远林优化，保留白礁泻湖的水面修正及潮汐货港可选的对手反制。反制默认关闭，在潮汐货港备战页开启后走外海可体验。
 
 ## 构建当前版本
 
 使用 Node.js 24，在仓库根目录运行：
 
 ```sh
-cd releases/r21-five-maps
+cd releases/r26-five-maps
 npm ci
 npm run prepare:terrain
 npm run test:mission
@@ -18,7 +21,7 @@ npm run test:parking
 npm run build:mission
 ```
 
-构建完成后，在桌面 Chrome 或 Edge 打开 `releases/r21-five-maps/island-map/群岛追缉-五图联航.html` 离线试玩。生成后的 HTML、依赖和 ZIP 不提交到仓库。
+构建完成后，在桌面 Chrome 或 Edge 打开 `releases/r26-five-maps/island-map/群岛追缉-五图联航.html` 离线试玩。生成后的 HTML、依赖和 ZIP 不提交到仓库。
 
 ## 原山谷场景与早期原型
 
