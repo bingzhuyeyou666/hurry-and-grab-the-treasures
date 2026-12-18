@@ -1,0 +1,37 @@
+<section id="assist-panel" class="assist-panel" aria-labelledby="assist-title" hidden>
+ <div class="assist-head"><h2 id="assist-title" tabindex="-1">操作指南</h2><button type="button" id="assist-close" aria-label="关闭面板">关闭</button></div>
+ <div id="assist-guide">
+  <p id="assist-play-hint"></p>
+  <ol class="assist-steps">
+   <li><b>空中：</b><span id="assist-air-keys"></span></li>
+   <li><b>落地：</b><span id="assist-land-keys"></span></li>
+   <li><b>追回目标：</b><span id="assist-sea-keys">陆上可直接截停；若追到码头，换艇后须在 120 秒内击毁目标并靠近 8 米。</span></li>
+  </ol><div id="assist-keys"></div>
+ </div>
+ <div id="assist-settings" hidden>
+  <details id="binding-box" class="binding-box">
+   <summary id="binding-toggle">键位自定义</summary>
+   <p class="binding-note">选择一个操作，按下新的单键即可；有冲突时两个原键都不会变。</p>
+   <p id="binding-reserved" class="binding-note"></p>
+   <div id="binding-rows" class="binding-rows" aria-label="可自定义的操作"></div>
+   <p id="binding-notice" class="binding-notice" role="status" aria-live="polite">只调整按键，保留游戏成绩和外观。</p>
+   <p id="binding-storage" class="binding-note"></p>
+   <button id="binding-reset" type="button">恢复默认键位</button>
+  </details>
+  <label class="assist-field"><input id="comfort-sound" type="checkbox"><span><b>反馈声音</b><small>驾驶声、道具和任务动作。初始关闭；静音也能完整游玩。</small></span></label>
+  <label class="assist-field" for="comfort-volume"><span><b>驾驶与音效音量</b><small id="volume-detail">32%</small></span><input id="comfort-volume" type="range" min="0" max="100" step="1" value="32" aria-describedby="volume-detail"></label>
+  <label class="assist-field"><input id="comfort-road-noise" type="checkbox"><span><b>皮卡轮胎声</b><small>仅用于三岛海域的皮卡，实际滚动时随车速变化。跟随音效音量与静音。</small></span></label>
+  <label class="assist-field"><input id="comfort-reduce" type="checkbox"><span><b>减少镜头动效和闪光</b><small>舒缓追尾与换乘镜头，关闭撞击边框闪光。不改变操控。</small></span></label>
+  <label class="assist-field"><input id="comfort-guide" type="checkbox"><span><b>显示简短新手引导</b><small id="comfort-guide-hint"></small></span></label>
+  <label class="assist-field quality-select" for="comfort-driver-fov"><span><b>第一视角宽度</b><small id="driver-fov-hint">下次切入第一视角时生效，不改变操控。</small></span><select id="comfort-driver-fov" aria-describedby="driver-fov-hint"><option value="normal">标准（默认）</option><option value="wide">更宽</option></select></label>
+  <label class="assist-field quality-select" for="comfort-quality"><span><b>画质</b><small id="quality-detail"></small></span><select id="comfort-quality" aria-label="画质档" aria-describedby="quality-detail"></select></label>
+  <fieldset class="assist-sea">
+   <legend>原三岛画面 <span>只影响三岛海域</span></legend>
+   <label class="assist-field"><input id="comfort-sea" type="checkbox" aria-labelledby="comfort-sea-title" aria-describedby="comfort-sea-hint"><span><b id="comfort-sea-title">使用轻量海面</b><small id="comfort-sea-hint">改用旧海面，关闭新波面和动态尾迹；驾驶和计时不变。</small></span></label>
+   <p id="sea-availability" role="status" hidden></p>
+   <label class="assist-field sea-effect"><input id="comfort-optics" type="checkbox" aria-labelledby="comfort-optics-title" aria-describedby="sea-availability comfort-optics-hint"><span><b id="comfort-optics-title">外湾倒影与折射</b> <span class="sea-tag">试验</span><small id="comfort-optics-hint">在外湾水域使用，会增加显卡开销。</small></span><span class="sea-state" id="comfort-optics-state" aria-hidden="true"></span></label>
+   <label class="assist-field sea-effect"><input id="comfort-harbor" type="checkbox" aria-labelledby="comfort-harbor-title" aria-describedby="sea-availability comfort-harbor-hint"><span><b id="comfort-harbor-title">新港区与近岸水面</b> <span class="sea-tag">试验</span><small id="comfort-harbor-hint">用于码头和近岸，默认关闭，会增加显卡开销。</small></span><span class="sea-state" id="comfort-harbor-state" aria-hidden="true"></span></label>
+  </fieldset>
+ </div>
+ <p id="assist-status" role="status"></p>
+</section>

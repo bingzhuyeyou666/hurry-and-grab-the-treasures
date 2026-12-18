@@ -1,0 +1,66 @@
+[
+  {
+    "kind": "urban",
+    "texture": "plaster_nor_gl",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_plaster_nor_gl_1k.jpg",
+    "md5": "17cd57b1af85612484e1d5c04f3ae98c",
+    "sha256": "79cebca9b98dcb62efc5474a2d236c98a34b7260b58a65db24e501acf60de66c",
+    "length": 1003277
+  },
+  {
+    "kind": "urban",
+    "texture": "objects_nor_gl",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_objects_nor_gl_1k.jpg",
+    "md5": "e946b86448a627db9d7672a6d2cd3430",
+    "sha256": "e5bac0355cbacb09d4400398f7e5f159624fb0519d5c007b639da75e59137030",
+    "length": 544638
+  },
+  {
+    "kind": "urban",
+    "texture": "trim_01_nor_gl",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_01_nor_gl_1k.jpg",
+    "md5": "a9b1ec2e41fa1b3e2c857109ced93963",
+    "sha256": "65cf274a67914590329b67eb6d926377d5aa45fa326afb91caa8781a30c99160",
+    "length": 850037
+  },
+  {
+    "kind": "urban",
+    "texture": "trim_02_nor_gl",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_urban_apartments_facade/modular_urban_apartments_facade_trim_02_nor_gl_1k.jpg",
+    "md5": "613735836878414de4b3b1a8d07d53b9",
+    "sha256": "8a87d143725ec32951061b55935ffcef426755b0d11236d93e8b18cf94612498",
+    "length": 820776
+  },
+  {
+    "kind": "factory",
+    "texture": "brick_nor_gl",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_factory_facade/modular_factory_facade_brick_nor_gl_1k.jpg",
+    "md5": "83e7a81d1c675db96b7cdfb2d0ff7cfe",
+    "sha256": "1168796e949c5ce3957142e86bce1d09531466aaea90dc46cbc3f3225cbdd78e",
+    "length": 1052229
+  },
+  {
+    "kind": "factory",
+    "texture": "garage_nor_gl",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_factory_facade/modular_factory_facade_garage_nor_gl_1k.jpg",
+    "md5": "8633fc5d96f268b36a16a7f081270a81",
+    "sha256": "e8ac6265622fb8c8df454ae02a75746bc37ded0d4533dbe65fa275d0e40f28ba",
+    "length": 752068
+  },
+  {
+    "kind": "factory",
+    "texture": "windows_nor_gl",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_factory_facade/modular_factory_facade_windows_nor_gl_1k.jpg",
+    "md5": "0840bdc3c5b917607cb7c08816e34618",
+    "sha256": "4dc9e4a6b97d5384849faeebca87eae9f6736664971c6c10a41fc19bd01fc106",
+    "length": 612643
+  },
+  {
+    "kind": "factory",
+    "texture": "trim_01_nor_gl",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_factory_facade/modular_factory_facade_trim_01_nor_gl_1k.jpg",
+    "md5": "afc86cc035a9547145dac6033560f62d",
+    "sha256": "05441cf545c9d5f6786cd191e9b3b627668b1176e155d1fae7fbe28f6a8d3802",
+    "length": 827556
+  }
+]

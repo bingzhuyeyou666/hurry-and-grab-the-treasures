@@ -1,0 +1,115 @@
+{
+  "sha256": "0a913c37cd621d5966b4a7a267015423a06fc0fd260773a877466d6db220e596",
+  "bytes": 1405264,
+  "atlasSize": 2048,
+  "sources": {
+    "poly_urban/model.gltf": "1a5a17dffd27fb9e1236dea7e51c4e0393a9d88ed0885a0621e67a37f80b27eb",
+    "poly_urban/modular_urban_apartments_facade.bin": "f041e71b6bd31864f20dd64d3a82519454a603c300686161e0349ff44f838bf2",
+    "poly_factory/model.gltf": "41ff58b722f9cb3e9db8bcacae3163946603ae99a1d42bb6f9045d7c4ec0f179",
+    "poly_factory/modular_factory_facade.bin": "12702fb065a838695e0621e1aac3947af92d32c439fb965c8b0563ad691fed70",
+    "poly_urban/textures/modular_urban_apartments_facade_plaster_diff_1k.jpg": "aac6cb79d9a3f73ad360077a439e1b81b1e919d6ace658a27225b20858bcad3c",
+    "poly_urban/textures/modular_urban_apartments_facade_objects_diff_1k.jpg": "038083f96e63d92e6a30685f1a7f5b5b01a6448118dfecd6ed364d31088db7df",
+    "poly_urban/textures/modular_urban_apartments_facade_trim_01_diff_1k.jpg": "62510c9e167363da1ff101b03d0c7705c74cb0e20bb02fc7bc0596f9da26ac8c",
+    "poly_urban/textures/modular_urban_apartments_facade_trim_02_diff_1k.jpg": "10097392fa107eb3723fff229f1f9522dedd2f91e4bdc3eaac884325d42ddf8e",
+    "poly_factory/textures/modular_factory_facade_brick_diff_1k.jpg": "852b01c61efc07fd8e60e59767657ef51112bf65f5eaf184f02c27ea5170582d",
+    "poly_factory/textures/modular_factory_facade_windows_diff_1k.jpg": "d361dacbd23095dacf1d82eb5a509a305c44b007f8adfb221dc2e5efe56180e0",
+    "poly_factory/textures/modular_factory_facade_garage_diff_1k.jpg": "d1cf6239c7364900b02279600937a4c9bf0a21d315efabf18f16d5637020e39f",
+    "poly_factory/textures/modular_factory_facade_trim_01_diff_1k.jpg": "beff49832938c5493a4b5bbb82eeabd138c29c6523e5228e006f702859bbc87f",
+    "poly_factory/textures/modular_factory_facade_doors_diff_1k.jpg": "157b59b9d1c929e51e2747f4f9481389743acba539308cecbb98c17294b6c7e1",
+    "pavement.jpg": "e129ee6b59b6ed7f65b4c4c5ba9eb583d13d040ec26bef5d5d4e0080fe342e7a"
+  },
+  "models": {
+    "office": {
+      "height": 5.7,
+      "width": 3.7,
+      "depth": 3.4,
+      "vertices": 6330,
+      "triangles": 5599,
+      "sourceModuleNames": [
+        "door_window_small_03",
+        "wall_door_window_small_03"
+      ],
+      "bounds": [
+        [
+          -1.909999966621399,
+          -0.11999999731779099,
+          -1.7324999570846558
+        ],
+        [
+          1.909999966621399,
+          6.139999866485596,
+          1.9639999866485596
+        ]
+      ]
+    },
+    "workshop": {
+      "height": 3.65,
+      "width": 4.2,
+      "depth": 3.5,
+      "vertices": 3366,
+      "triangles": 2790,
+      "sourceModuleNames": [
+        "door_window_small_03",
+        "wall_door_window_small_03"
+      ],
+      "bounds": [
+        [
+          -2.1600000858306885,
+          -0.11999999731779099,
+          -1.7825000286102295
+        ],
+        [
+          2.1600000858306885,
+          3.880000114440918,
+          2.015000104904175
+        ]
+      ]
+    },
+    "warehouse": {
+      "height": 4.45,
+      "width": 4.3,
+      "depth": 3.75,
+      "vertices": 2991,
+      "triangles": 2972,
+      "sourceModuleNames": [
+        "door_garage_centered_01",
+        "wall_door_garage_centered_01"
+      ],
+      "bounds": [
+        [
+          -2.2100000381469727,
+          -0.11999999731779099,
+          -1.9075000286102295
+        ],
+        [
+          2.2100000381469727,
+          4.679999828338623,
+          2.1424999237060547
+        ]
+      ]
+    },
+    "cooperative": {
+      "height": 6.42,
+      "width": 3.92,
+      "depth": 3.7,
+      "vertices": 5465,
+      "triangles": 5584,
+      "sourceModuleNames": [
+        "door_centered_small_01",
+        "wall_door_centered_small_01"
+      ],
+      "bounds": [
+        [
+          -2.0199999809265137,
+          -0.11999999731779099,
+          -1.8825000524520874
+        ],
+        [
+          2.0199999809265137,
+          6.860000133514404,
+          2.117000102996826
+        ]
+      ]
+    }
+  }
+}

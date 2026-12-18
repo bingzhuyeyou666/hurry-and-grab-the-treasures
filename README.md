@@ -1,30 +1,31 @@
 # 群岛追缉
 
-当前版本：**驾驶体验第 20 轮（五图验收版）**。原三岛海域、潮汐货港、云脊水库、白礁泻湖和极夜灯湾都可从同一备战界面出发，每张地图包含空、陆、海三段。
+当前版本：**第 30 轮（五图验收版）**。原三岛海域、潮汐货港、云脊水库、白礁泻湖和极夜灯湾，共用备战入口，各含空、陆、海三段。
 
-- [第 20 轮源码与玩法说明](releases/driving-r20-five-maps/README.md)
+- [第 30 轮源码与玩法说明](releases/driving-r30-five-maps/README.md)
+- [第 20 轮源码存档](releases/driving-r20-five-maps/README.md)
 - [第 14 轮源码存档](releases/driving-r14-five-maps/README.md)
 - [R33 源码存档](releases/r33-five-maps/README.md)
 - [R26 源码存档](releases/r26-five-maps/README.md)
 - [R21 源码存档](releases/r21-five-maps/README.md)
-- [第三方素材与依赖许可](releases/driving-r20-five-maps/licenses/)
+- [第三方素材与依赖许可](releases/driving-r30-five-maps/licenses/)
 
-本版新增原三岛皮卡护距和撞停后脱困、单人艇触浅指引、极夜灯湾先绕浮台再补扫、潮汐货港 ATV 油刹冲突修复，以及云脊水库与实际水流一致的流痕。五图和旧存档已通过回归。山谷拓宽与载具外观候选未合入，云端测试不代表 Windows 硬件帧率。
+本版新增山谷实宽双车道、岩脚与路肩衔接、皮卡与摩托外观、登艇落脚动作，以及港区、水岸、云脊水库和极夜隧道的场景细节。五图胜负、同物重试与旧档已回归；本阶段未测试帧率。
 
 ## 构建当前版本
 
 使用 Node.js 24，在仓库根目录运行：
 
 ```sh
-cd releases/driving-r20-five-maps
-npm ci
+cd releases/driving-r30-five-maps
+npm ci --ignore-scripts
 npm run prepare:terrain
 npm run test:mission
 npm run test:parking
 npm run build:mission
 ```
 
-构建完成后，在桌面 Chrome 或 Edge 打开 `releases/driving-r20-five-maps/island-map/群岛追缉-五图联航.html` 离线试玩。生成后的 HTML、依赖和 ZIP 不提交到仓库。
+构建完成后，在桌面 Chrome 或 Edge 打开 `releases/driving-r30-five-maps/island-map/群岛追缉-五图联航.html` 离线试玩。生成的 HTML、依赖、发布 ZIP 不提交到仓库。
 
 ## 原山谷场景与早期原型
 
