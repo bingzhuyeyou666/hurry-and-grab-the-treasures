@@ -1,0 +1,9 @@
+/node_modules/
+*.log
+*.zip
+.env
+.env.*
+/island-map/assets/valley.json
+/island-map/群岛追缉-五图联航.html
+/island-map/mission/fleet/hero-assets.generated.js
+/island-map/mission/treasure-assets/catalog.generated.js

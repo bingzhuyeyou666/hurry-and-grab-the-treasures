@@ -1,0 +1,23 @@
+[
+  {
+    "path": "concrete_road_barrier_02_1k.gltf",
+    "sha256": "52d13b5105ce861db5dd1413a1a924ad5594dee5a8eb37dbe1a9df441fcd7caf",
+    "bytes": 2910,
+    "md5": "4e6ba4903224a56a2dc3ce4126529c1e",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/concrete_road_barrier_02/concrete_road_barrier_02_1k.gltf"
+  },
+  {
+    "path": "concrete_road_barrier_02.bin",
+    "sha256": "254ee05467733e224e127dc76e019e5b5211c0da4248fa3fc75117ec005d7c90",
+    "bytes": 542900,
+    "md5": "205f6effdf30936bd1db4ea7d56e179c",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/concrete_road_barrier_02/concrete_road_barrier_02.bin"
+  },
+  {
+    "path": "textures/concrete_road_barrier_02_diff_1k.jpg",
+    "sha256": "9329260ebfc8632a5d47d9b344ab6f916e26604e73ebd2c495fee544df4bdefa",
+    "bytes": 741673,
+    "md5": "f2f6eea94258691bc344441b9e6a15fc",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/concrete_road_barrier_02/concrete_road_barrier_02_diff_1k.jpg"
+  }
+]

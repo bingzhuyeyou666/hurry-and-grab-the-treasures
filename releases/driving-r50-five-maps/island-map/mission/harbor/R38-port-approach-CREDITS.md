@@ -1,0 +1,7 @@
+# PD port staging apron: artwork provenance
+
+The original Three Islands PD approach's concrete quay return and service-marshalling paint are original geometry, fitted to the pre-existing quay, cranes and deck. No expansion of the quay into navigable water or new traffic route. The previous quay's sea-facing wall, stairs and referenced CC0 scans remain intact.
+
+The five visual concrete lane-dividers use a reduced, rescaled, vertex-color derivative of [Amal Kumar, Concrete Road Barrier 02 (Poly Haven)](https://polyhaven.com/a/concrete_road_barrier_02), released under [CC0 1.0](https://polyhaven.com/license) ([legal text](https://creativecommons.org/publicdomain/zero/1.0/legalcode)). No real-world branding. Original scanned geometry and base color are used; UV color baked to vertices; material maps not shipped. Geometry reduced from 23,822 source glTF triangles to 1,461, source volume normalized, packed and then fitted to each dock lane. The same primary terrain material is used at runtime, so both fog and optional harbor reflection use the already-bound quay geometry. Author credited voluntarily; the released derivative remains CC0.
+
+The source file `port-barrier-r38.generated.mjs` is checked in; its offline game build does not need the original photographs or a network download. See `port-barrier-r38-source.json` for URLs/hashes, and `复建/bake-barrier-r38.py` in the private package to reproduce the vertex-color derivative when needed.
