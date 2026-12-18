@@ -1,0 +1,36 @@
+{
+  "components": [
+    "cornice01_standard_standard_01",
+    "cornice02_standard_standard_01",
+    "crown_standard_standard_01",
+    "dado_garage_centered_01",
+    "door_garage_centered_01",
+    "wall_door_garage_centered_01",
+    "wall_standard_standard_01",
+    "wall_window_centered_medium_01",
+    "wall_window_centered_medium_02",
+    "wall_window_centered_medium_03",
+    "window_centered_medium_01",
+    "window_centered_medium_02",
+    "window_centered_medium_03"
+  ],
+  "partCount": 27,
+  "fit": {
+    "HarborRepairWorks": {
+      "vertices": 13152,
+      "triangles": 19600,
+      "bounds": [
+        [
+          -3.3919999599456787,
+          0.0,
+          -2.8726000785827637
+        ],
+        [
+          3.3919999599456787,
+          5.0665998458862305,
+          2.4596400260925293
+        ]
+      ]
+    }
+  }
+}

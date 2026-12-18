@@ -1,0 +1,83 @@
+[
+  {
+    "name": "wall-diff.jpg",
+    "asset": "concrete_wall_008",
+    "license": "CC0",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_008/concrete_wall_008_diff_1k.jpg",
+    "sha256": "a203166d280d3cfc6a91bbc9ffdae406eb9555b4a4f658cd92619063eb17c147",
+    "md5": "6a0f87fbfea261d797661c47e05b25ad",
+    "bytes": 623051
+  },
+  {
+    "name": "wall-normal.jpg",
+    "asset": "concrete_wall_008",
+    "license": "CC0",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_008/concrete_wall_008_nor_gl_1k.jpg",
+    "sha256": "83cd3fa2c7cbf4c81402386065daf8fa6f72e1f1f77e02ccb1eedb28496909ae",
+    "md5": "ea22029834a78f549981196b3263aa78",
+    "bytes": 511519
+  },
+  {
+    "name": "wall-arm.jpg",
+    "asset": "concrete_wall_008",
+    "license": "CC0",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_008/concrete_wall_008_arm_1k.jpg",
+    "sha256": "12b8b88bd0a9b303150f45cf0080371d78b7f04744d4ab14030b8958ec7dc2e3",
+    "md5": "bebc69f0c73d251023abb9cb57545165",
+    "bytes": 667023
+  },
+  {
+    "name": "sand-diff.jpg",
+    "asset": "coast_sand_01",
+    "license": "CC0",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_diff_1k.jpg",
+    "sha256": "58af2e40100f7f405703a86d593af64379f822c4786850def23ecfc921450d54",
+    "md5": "a1e243fc8635806381505c7dc44b192a",
+    "bytes": 960614
+  },
+  {
+    "name": "sand-normal.jpg",
+    "asset": "coast_sand_01",
+    "license": "CC0",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_nor_gl_1k.jpg",
+    "sha256": "fe4d045aec99e71e80f682fcf0ad958d2dff1fe614b73178b304d1bac047b54a",
+    "md5": "38bbe6863249a3d20d8417c9db207780",
+    "bytes": 1146826
+  },
+  {
+    "name": "sand-arm.jpg",
+    "asset": "coast_sand_01",
+    "license": "CC0",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_arm_1k.jpg",
+    "sha256": "eeb552fb26de45ae5c52d3db6f96f8f0414fdbfa335c1d27ef5f59b6ef01a5c8",
+    "md5": "f044891a328d284c9e7cd46da12fa45d",
+    "bytes": 662421
+  },
+  {
+    "name": "boards-diff.jpg",
+    "asset": "weathered_planks",
+    "license": "CC0",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_planks/weathered_planks_diff_1k.jpg",
+    "sha256": "01c9a372cfd7a7bf471b59c2458ed3ccecc93448aebf7ba0cc5b3b5b6ed24349",
+    "md5": "5d7c9e7088bfa54490ba03ba15b660d8",
+    "bytes": 599581
+  },
+  {
+    "name": "boards-normal.jpg",
+    "asset": "weathered_planks",
+    "license": "CC0",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_planks/weathered_planks_nor_gl_1k.jpg",
+    "sha256": "381d298f3194ec4961b04b4912b9b6efea4b2ff7b914dac57e24c8b6b0be6a25",
+    "md5": "119541f6b143f21f0a6e9774e9208905",
+    "bytes": 681552
+  },
+  {
+    "name": "boards-arm.jpg",
+    "asset": "weathered_planks",
+    "license": "CC0",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_planks/weathered_planks_arm_1k.jpg",
+    "sha256": "f0d81d945dbb267ed8b411af4db55141ae52b87313403667dd06aead9532fbef",
+    "md5": "54f44833fd158b22c3419d416debc113",
+    "bytes": 528272
+  }
+]
