@@ -1,0 +1,189 @@
+{
+  "axes": {
+    "up": "+Y",
+    "front": "-Z",
+    "unit": "m"
+  },
+  "models": [
+    {
+      "id": "tide_compass",
+      "name": "潮汐罗盘",
+      "file": "tide_compass.glb",
+      "triangleCount": 1888,
+      "drawCalls": 2,
+      "bytes": 201260,
+      "dimensions_m": [
+        0.5197,
+        0.5849,
+        0.6777
+      ],
+      "origin_m": [
+        0,
+        0,
+        0
+      ],
+      "aabbMin_m": [
+        -0.2598,
+        0,
+        -0.3942
+      ],
+      "cameraTarget_m": [
+        0,
+        0.3,
+        0
+      ],
+      "displayAnchor": "display_anchor",
+      "showcaseScale": 0.915
+    },
+    {
+      "id": "star_chart",
+      "name": "星图仪",
+      "file": "star_chart.glb",
+      "triangleCount": 1760,
+      "drawCalls": 3,
+      "bytes": 192108,
+      "dimensions_m": [
+        0.515,
+        0.6069,
+        0.4085
+      ],
+      "origin_m": [
+        0,
+        0,
+        0
+      ],
+      "aabbMin_m": [
+        -0.2552,
+        0,
+        -0.2013
+      ],
+      "cameraTarget_m": [
+        0,
+        0.3,
+        0
+      ],
+      "displayAnchor": "display_anchor",
+      "showcaseScale": 1.022
+    },
+    {
+      "id": "obsidian_core",
+      "name": "玄岩晶芯",
+      "file": "obsidian_core.glb",
+      "triangleCount": 464,
+      "drawCalls": 3,
+      "bytes": 50464,
+      "dimensions_m": [
+        0.38,
+        0.6327,
+        0.3685
+      ],
+      "origin_m": [
+        0,
+        0,
+        0
+      ],
+      "aabbMin_m": [
+        -0.19,
+        0,
+        -0.2175
+      ],
+      "cameraTarget_m": [
+        0,
+        0.309,
+        0
+      ],
+      "displayAnchor": "display_anchor",
+      "showcaseScale": 0.98
+    },
+    {
+      "id": "coral_casket",
+      "name": "珊瑚匣",
+      "file": "coral_casket.glb",
+      "triangleCount": 1610,
+      "drawCalls": 2,
+      "bytes": 175528,
+      "dimensions_m": [
+        0.7759,
+        0.3267,
+        0.4679
+      ],
+      "origin_m": [
+        0,
+        0,
+        0
+      ],
+      "aabbMin_m": [
+        -0.3879,
+        0,
+        -0.2083
+      ],
+      "cameraTarget_m": [
+        0,
+        0.155,
+        0.016
+      ],
+      "displayAnchor": "display_anchor",
+      "showcaseScale": 0.799
+    },
+    {
+      "id": "bridge_plaque",
+      "name": "旧桥铭牌",
+      "file": "bridge_plaque.glb",
+      "triangleCount": 566,
+      "drawCalls": 2,
+      "bytes": 58384,
+      "dimensions_m": [
+        0.61,
+        0.4277,
+        0.2291
+      ],
+      "origin_m": [
+        0,
+        0,
+        0
+      ],
+      "aabbMin_m": [
+        -0.305,
+        0,
+        -0.134
+      ],
+      "cameraTarget_m": [
+        0,
+        0.214,
+        0
+      ],
+      "displayAnchor": "display_anchor",
+      "showcaseScale": 1.016
+    },
+    {
+      "id": "fog_beacon",
+      "name": "雾港航标",
+      "file": "fog_beacon.glb",
+      "triangleCount": 2780,
+      "drawCalls": 3,
+      "bytes": 306696,
+      "dimensions_m": [
+        0.316,
+        0.602,
+        0.316
+      ],
+      "origin_m": [
+        0,
+        0,
+        0
+      ],
+      "aabbMin_m": [
+        -0.158,
+        0,
+        -0.158
+      ],
+      "cameraTarget_m": [
+        0,
+        0.3,
+        0
+      ],
+      "displayAnchor": "display_anchor",
+      "showcaseScale": 1.03
+    }
+  ]
+}
