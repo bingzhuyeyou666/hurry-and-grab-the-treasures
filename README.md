@@ -1,8 +1,9 @@
 # 群岛追缉
 
-当前版本：**交互动画 A01（基于第 50 轮）**。原三岛海域、潮汐货港、云脊水库、白礁泻湖和极夜灯湾，共用备战入口，各含空、陆、海三段。
+当前版本：**交互动画 A02（基于第 50 轮）**。原三岛海域、潮汐货港、云脊水库、白礁泻湖和极夜灯湾，共用备战入口，各含空、陆、海三段。
 
-- [A01 源码、构建与验证说明](releases/interaction-a01-five-maps/README.md)
+- [A02 源码、构建与验证说明](releases/interaction-a02-five-maps/README.md)
+- [A01 源码存档](releases/interaction-a01-five-maps/README.md)
 - [第 50 轮源码存档](releases/driving-r50-five-maps/README.md)
 - [第 40 轮源码存档](releases/driving-r40-five-maps/README.md)
 - [第 30 轮源码存档](releases/driving-r30-five-maps/README.md)
@@ -13,6 +14,8 @@
 - [R21 源码存档](releases/r21-five-maps/README.md)
 - [第三方素材与依赖许可](releases/driving-r50-five-maps/licenses/)
 
+A02 补上目标皮卡从断电到尾板变形停稳的损毁动画，以及原扫描器的绕行方向和剩余时间提示。不改变追缉规则。
+
 A01 加入目标艇失力、宝物回收、维修包使用和上艇动作，保留原追缉规则与存档。未包含后续画质候选。
 
 第 41–50 轮打磨了云脊下水点与艇尾泡沫、白礁岸岩、极夜暖灯和雪岸、潮汐装卸场，以及原三岛的柏油、跑道接驳和木桩栈台。五图、旧档和离线入口已回归，本阶段未测试帧率。
@@ -22,7 +25,7 @@ A01 加入目标艇失力、宝物回收、维修包使用和上艇动作，保�
 使用 Node.js 24，在仓库根目录运行：
 
 ```sh
-cd releases/interaction-a01-five-maps
+cd releases/interaction-a02-five-maps
 npm ci --ignore-scripts
 npm run prepare:terrain
 npm run test:mission
@@ -30,7 +33,7 @@ npm run test:parking
 npm run build:mission
 ```
 
-构建完成后，在桌面 Chrome 或 Edge 打开 `releases/interaction-a01-five-maps/island-map/群岛追缉-五图联航.html` 离线试玩。生成的 HTML、依赖、发布 ZIP 不提交到仓库。
+构建完成后，在桌面 Chrome 或 Edge 打开 `releases/interaction-a02-five-maps/island-map/群岛追缉-五图联航.html` 离线试玩。生成的 HTML、依赖、发布 ZIP 不提交到仓库。
 
 ## 原山谷场景与早期原型
 

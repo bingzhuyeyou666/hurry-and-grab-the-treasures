@@ -1,0 +1,22 @@
+{
+  "kind": "archipelago-pursuit.progress",
+  "version": 1,
+  "runs": [
+    {
+      "id": "v1-real-legacy-receipt",
+      "outcome": "won",
+      "reason": "land-recovery",
+      "timeMs": 38125
+    }
+  ],
+  "purchased": [
+    "air-indigotide"
+  ],
+  "preferredLand": 2,
+  "equipped": {
+    "air-A": "air-indigotide",
+    "road-moto": null,
+    "pickup-v04": null,
+    "water-ski": null
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "kind": "archipelago-pursuit.progress",
+  "version": 2,
+  "runs": [
+    {
+      "id": "run-r12-compatibility-001",
+      "outcome": "won",
+      "reason": "land-recovery",
+      "timeMs": 32543,
+      "targetId": "obsidian_core",
+      "locationId": "land:AS"
+    }
+  ],
+  "purchased": [
+    "air-indigotide"
+  ],
+  "preferredLand": 2,
+  "rotation": {
+    "pool": 1,
+    "draws": 1,
+    "seed": 2705829396,
+    "lastTargetId": "obsidian_core",
+    "remaining": [
+      "fog_beacon",
+      "star_chart",
+      "bridge_plaque",
+      "tide_compass",
+      "coral_casket"
+    ]
+  },
+  "equipped": {
+    "air-A": "air-indigotide",
+    "road-moto": null,
+    "pickup-v04": null,
+    "water-ski": null
+  }
+}

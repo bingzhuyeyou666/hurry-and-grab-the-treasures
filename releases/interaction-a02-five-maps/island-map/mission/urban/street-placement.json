@@ -1,0 +1,160 @@
+{
+  "glbSHA256": "d7a7d061ef38209ba3d72c7fe49317c29117afee1d5949a7b673102e1b19d4a3",
+  "bytes": 2033884,
+  "rows": [
+    {
+      "id": "BridgeSupplyShop",
+      "center": [
+        510,
+        2.7070000667572023,
+        350
+      ],
+      "yaw": 2.61,
+      "minRoadAndBridgeLaneEdge_u": 2.0951850574227366,
+      "nearestSegment": [
+        "HT",
+        22.853988334708827
+      ],
+      "oldFactoryFootprintDistance_u": 16.247859356688554,
+      "oldSite": 2.9008352756500244,
+      "frontGround": [
+        2.680000066757202,
+        2.680000066757202
+      ],
+      "thresholdRange": [
+        2.5970000667572024,
+        2.7230000667572023
+      ],
+      "rawPositions": 9409,
+      "visibleProjectionPxBounds": {
+        "旧桥头进街": [
+          903,
+          166,
+          1280,
+          463
+        ]
+      },
+      "worldBounds": [
+        [
+          507.73249408225996,
+          2.5970000673532487,
+          347.5861486892535
+        ],
+        [
+          512.373903254384,
+          5.417000104904175,
+          352.1325702051933
+        ]
+      ]
+    },
+    {
+      "id": "HarborServiceOffice",
+      "center": [
+        525,
+        2.7362070605728643,
+        345
+      ],
+      "yaw": -0.41,
+      "minRoadAndBridgeLaneEdge_u": 2.2353619184540294,
+      "nearestSegment": [
+        "HT",
+        35.59227691471047
+      ],
+      "oldFactoryFootprintDistance_u": 1.1669818435211474,
+      "oldSite": 3.278555154800415,
+      "frontGround": [
+        2.680000066757202,
+        2.709207060572864
+      ],
+      "thresholdRange": [
+        2.6262070605728645,
+        2.7522070605728643
+      ],
+      "rawPositions": 14182,
+      "visibleProjectionPxBounds": {
+        "旧桥头进街": [
+          344,
+          200,
+          496,
+          384
+        ],
+        "两侧临街分流": [
+          0,
+          0,
+          359,
+          370
+        ]
+      },
+      "worldBounds": [
+        [
+          522.5618238820628,
+          2.626207061168911,
+          342.79559309866727
+        ],
+        [
+          527.3988487118947,
+          7.393706850764515,
+          347.49910119138303
+        ]
+      ]
+    },
+    {
+      "id": "FreightSwitchHouse",
+      "center": [
+        540,
+        2.5769999523162843,
+        370
+      ],
+      "yaw": 2.6,
+      "minRoadAndBridgeLaneEdge_u": 1.690569443282957,
+      "nearestSegment": [
+        "HF",
+        59.60842818115111
+      ],
+      "oldFactoryFootprintDistance_u": 20.213655238193084,
+      "oldSite": 2.549999952316284,
+      "frontGround": [
+        2.5499999523162837,
+        2.549999952316284
+      ],
+      "thresholdRange": [
+        2.4669999523162844,
+        2.5929999523162843
+      ],
+      "rawPositions": 5169,
+      "visibleProjectionPxBounds": {
+        "旧桥头进街": [
+          686,
+          303,
+          749,
+          358
+        ],
+        "两侧临街分流": [
+          691,
+          165,
+          785,
+          248
+        ],
+        "皮卡进入外弯": [
+          762,
+          220,
+          996,
+          401
+        ]
+      },
+      "worldBounds": [
+        [
+          537.3500046216418,
+          2.4669999529123308,
+          367.03201042741296
+        ],
+        [
+          542.8749614573959,
+          6.576999952316284,
+          372.57489014465057
+        ]
+      ]
+    }
+  ],
+  "methods": "Exact original R12 terrain topology/road stored in site-probe. Real meshes and rotated envelope tested against continuous route segments, widened old traffic widths. Projection of vertices, not actual pixel occupancy or windscreen occlusion. A projected corner does not prove readable texture in the ordinary viewport."
+}
