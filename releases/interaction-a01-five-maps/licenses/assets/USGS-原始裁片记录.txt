@@ -1,0 +1,6 @@
+USGS National Map — 3DEP Elevation
+https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer
+https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits
+GeoTIFF Float32 1320×835；EPSG:32611 (WGS 84 / UTM zone 11N)；输出像元 12.0875661198641m，输出裁片范围 xmin=259233.7803288095, ymin=4175711.273200062, xmax=275189.3676070301, ymax=4185804.3909101486。原数据范围921.57–2734.43m。
+GeoTIFF SHA256 611f479fd0dd905eeb4583c5d333dfa35344ccdc4d85d6568a99eaeaaef42b1e
+裁取原始公开高程到 142×67（公开数据，按构图缩放、展开，非原地点复刻）；这个原始裁片在主游戏原三岛重新变形，只展示在东侧 x≥1145 的场外背景，不进入车辆物理、航道或净空。

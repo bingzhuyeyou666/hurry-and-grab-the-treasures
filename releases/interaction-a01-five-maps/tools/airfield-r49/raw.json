@@ -1,0 +1,18 @@
+[
+  {
+    "local": "concrete-Diffuse.jpg",
+    "channel": "Diffuse",
+    "sha256": "6403524d194100d80e3040435b953ddf44e90069bd404cfb116204dec3c35df7",
+    "size": 1184196,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_03/concrete_floor_03_diff_1k.jpg",
+    "md5": "fcc1639eecf3b25e5e3ce6e4062d783e"
+  },
+  {
+    "local": "concrete-arm.jpg",
+    "channel": "arm",
+    "sha256": "baaea8404331ead21e12306ab5a890eb74b80cb8a2e508aa209cc9dfa4423fa1",
+    "size": 1048743,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_03/concrete_floor_03_arm_1k.jpg",
+    "md5": "47d465fd9b35a57bef07ad7eb22083e4"
+  }
+]
