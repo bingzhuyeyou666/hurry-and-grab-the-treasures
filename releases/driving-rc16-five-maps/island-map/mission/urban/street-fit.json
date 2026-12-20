@@ -1,0 +1,106 @@
+{
+  "bytes": 2033884,
+  "sha256": "d7a7d061ef38209ba3d72c7fe49317c29117afee1d5949a7b673102e1b19d4a3",
+  "exactImagesBytes": [
+    439344,
+    545028
+  ],
+  "atlasSizePx": [
+    2048,
+    2048
+  ],
+  "models": {
+    "BridgeSupplyShop": {
+      "vertices": 9409,
+      "triangles": 6265,
+      "bounds": [
+        [
+          -1.8777999877929688,
+          -0.10999999940395355,
+          -1.4977999925613403
+        ],
+        [
+          1.8777999877929688,
+          2.7100000381469727,
+          1.8049999475479126
+        ]
+      ],
+      "width": 3.32,
+      "depth": 2.56,
+      "exactCC0PartNames": [
+        "base_standard_01",
+        "crown_standard_standard_01",
+        "door_window_small_03",
+        "wall_door_window_small_03",
+        "wall_standard_standard_01",
+        "wall_window_centered_large_03",
+        "wall_window_centered_small_03",
+        "window_centered_large_03",
+        "window_centered_small_03"
+      ],
+      "source": "urban"
+    },
+    "HarborServiceOffice": {
+      "vertices": 14182,
+      "triangles": 11061,
+      "bounds": [
+        [
+          -2.0027999877929688,
+          -0.10999999940395355,
+          -1.6277999877929688
+        ],
+        [
+          2.0027999877929688,
+          4.65749979019165,
+          1.934999942779541
+        ]
+      ],
+      "width": 3.57,
+      "depth": 2.82,
+      "exactCC0PartNames": [
+        "crown_standard_standard_01",
+        "door_window_small_09",
+        "wall_door_window_small_09",
+        "wall_pier_standard_01",
+        "wall_standard_standard_01",
+        "wall_window_centered_large_03",
+        "wall_window_centered_small_03",
+        "window_centered_large_03",
+        "window_centered_small_03"
+      ],
+      "source": "urban"
+    },
+    "FreightSwitchHouse": {
+      "vertices": 5169,
+      "triangles": 3609,
+      "bounds": [
+        [
+          -2.045799970626831,
+          -0.10999999940395355,
+          -1.8257999420166016
+        ],
+        [
+          2.045799970626831,
+          4.0,
+          2.265000104904175
+        ]
+      ],
+      "width": 3.92,
+      "depth": 3.48,
+      "exactCC0PartNames": [
+        "cornice01_standard_standard_01",
+        "crown_standard_standard_01",
+        "door_garage_centered_01",
+        "wall_door_garage_centered_01",
+        "wall_standard_standard_01",
+        "wall_window_centered_large_01",
+        "wall_window_centered_medium_02",
+        "wall_window_centered_medium_03",
+        "window_centered_large_01",
+        "window_centered_medium_02",
+        "window_centered_medium_03"
+      ],
+      "source": "factory"
+    }
+  }
+}

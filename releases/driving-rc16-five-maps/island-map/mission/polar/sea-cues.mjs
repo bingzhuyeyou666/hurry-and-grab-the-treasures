@@ -1,0 +1,22 @@
+import {solids} from './routes.mjs';
+
+// The actual second float on the outside lane. Compare the far end of its
+// rotated collider to the farthest possible longitudinal reach of the ski
+// safety cuboid in sim.mjs (half width .462, half length 1.135; shape skin .014).
+const f=solids.find(o=>o.id==='float-rapid6');
+export const rapidSecondClear=-f.center.z+Math.abs(Math.sin(f.yaw))*f.half.x+
+ Math.abs(Math.cos(f.yaw))*f.half.z+Math.hypot(.462,1.135)+.014;
+
+// This helper only arranges HUD instructions. Scanning, collision and
+// identification stay in Race.step; a displayed cue never marks a boat.
+export function unconfirmedSeaCue(a,key){
+ if(a.confirmed||!a.sea||!(a.s>343))return null;
+ if(a.sea==='rapid'&&a.s<=rapidSecondClear){
+  const turn=a.side>-2.56?key('left')+' 先向左绕浮台':'先保持左线绕过浮台';
+  return {kind:'float',text:turn+' · 可用 '+key('brake')+' 减速'};
+ }
+ const braking=a.v>8.1;
+ if(a.s<353)return {kind:'prepare',text:'即将进入补扫区 · '+(braking?key('brake')+' 提前减速':'驶入后保持适速')};
+ if(!(a.objective> -3))return {kind:'passed',text:'已越过补扫区 · 尚未识别'};
+ return {kind:'scan',text:'补扫 '+Math.floor(a.decodeProgress/40*100)+'% · '+(braking?key('brake')+' 减到 29 km/h 内':a.v<2.2?'轻按 '+key('gas')+' 保持 8 km/h 以上':'保持速度，读取灯形和刻痕')};
+}
