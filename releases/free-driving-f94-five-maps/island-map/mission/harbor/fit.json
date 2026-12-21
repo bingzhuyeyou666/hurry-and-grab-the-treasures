@@ -1,0 +1,70 @@
+{
+  "model": "quay-near-pbr.glb",
+  "bytes": 5035832,
+  "sha256": "de69bb215ddf2b4a6c223fcb3a8273d21123e50a9108a32cd694ce0774f0c2ae",
+  "originWorld": [
+    750,
+    0,
+    430
+  ],
+  "axis": "+Y vertical; quay sea-facing +Z, jetty runs +Z",
+  "baseNearCap": 2.98,
+  "bounds": [
+    [
+      -8.494999885559082,
+      -1.2400000095367432,
+      -10.490500450134277
+    ],
+    [
+      10.494999885559082,
+      3.0,
+      11.699999809265137
+    ]
+  ],
+  "groups": {
+    "01_Quay_Cast": {
+      "draws": 2,
+      "triangles": 3740,
+      "vertices": 6984
+    },
+    "02_Fender_Iron": {
+      "draws": 2,
+      "triangles": 1800,
+      "vertices": 3360
+    },
+    "04_Submerged_Apron": {
+      "draws": 1,
+      "triangles": 300,
+      "vertices": 560
+    },
+    "03_Wood_Staging_West": {
+      "draws": 3,
+      "triangles": 26604,
+      "vertices": 23648
+    },
+    "03_Wood_Staging_East": {
+      "draws": 3,
+      "triangles": 26604,
+      "vertices": 23648
+    }
+  },
+  "sumTriangles": 59048,
+  "sumBatches": 11,
+  "deckContact": {
+    "centersX": [
+      -1,
+      4
+    ],
+    "stairTopStartZ": 2.6,
+    "stairPitchZ": 0.157,
+    "steps": 22,
+    "topDown": 0.113,
+    "firstTop": 3,
+    "floatTop": 0.48,
+    "floatZ": [
+      5.7,
+      11.7
+    ]
+  },
+  "urls": "verified/sources.json"
+}

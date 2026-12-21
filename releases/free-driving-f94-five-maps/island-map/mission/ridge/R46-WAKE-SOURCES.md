@@ -1,0 +1,4 @@
+# 云脊水库 · 艇尾泡沫
+- R45旧效果将85个径向软点整体 parent 到当前艇姿；转向时旧泡片被整批移动，速度为0时它们一起消失。R46仅替这个已存在的尾迹绘制，用固定步锁定真实船艉的世界点。船速和实际位移同时有效才生泡；转过之后只在旧锚旁展开，并按年龄变碎、变淡。松油、顶障、暂停、静止或离图不制造新泡。旧水面光、R20顺/逆流水纹和物理照常。
+- 技术研究的区分：[NVIDIA GPU Gems 2 §18：Yuri Kryachko](https://developer.nvidia.com/gpugems/gpugems2/part-ii-shading-lighting-and-shadows/chapter-18-using-vertex-texture-displacement) 中的泡沫生成衰减；[Epic Water System](https://dev.epicgames.com/documentation/en-us/unreal-engine/water-system-in-unreal-engine) 将随场景的移动物体扰动与水材质组合；[Nicolas Longchamps / Eidos Montréal，GDC 2017](https://media.gdcvault.com/gdc2017/Presentations/Longchamps_Nicolas_ShoreToHorizon_NOTES.pdf) 强调近水、远水以及岸边需连续。这里只借方法，代码和泡形均原创，没用外部模型、贴图、引擎代码或真实流体求解；未复制《Black Flag》、Epic 资产或用户视频。
+- 图元预算：原艇尾组最多85四边面，在场景内的一次现有绘制。新环缓存最多24组、每组最多3片，另有一组仅真推力时的船艉短连接，总共最多75片（流畅或减少动效最多51片），单个透明实例物件，未增加水、水下、投影或光学额外趟；无外部纹理读取。没有帧时、帧率或硬件结论。

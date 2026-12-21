@@ -1,0 +1,30 @@
+const {test}=require('node:test'),A=require('node:assert/strict');
+const {createProgress}=require('./progress.js');
+const won=(h,locationId)=>({id:h.id,targetId:h.targetId,outcome:'won',reason:'sea-recovery',timeMs:46400,locationId});
+const lost=(h,reason)=>({id:h.id,targetId:h.targetId,outcome:'lost',reason,timeMs:82000});
+test('V3 Tide harvest migrates to V4, Reservoir victory is portable, duplicates stay once',()=>{
+ const seed=createProgress({storage:null,requireHunt:true}),old=seed.beginHunt({id:'old-port'});
+ A.equal(seed.settleRun(won(old,'sea:tidal-inner')).reward,100);
+ const v3=JSON.parse(seed.exportSave());v3.version=3;
+ const p=createProgress({storage:null,requireHunt:true});A.equal(p.importSave(JSON.stringify(v3)).ok,true);
+ const first=p.beginHunt({id:'ridge-time-out'});A.notEqual(first.targetId,old.targetId);
+ A.equal(p.settleRun(lost(first,'ridge-timeout')).reward,0);
+ const now=p.beginHunt({id:'ridge-get',retryOf:first.id});
+ A.equal(now.targetId,first.targetId);A.equal(p.settleRun(won(now,'sea:ridge-rapid')).reward,100);
+ A.equal(p.settleRun(won(now,'sea:ridge-rapid')).reward,0);
+ const fresh=createProgress({storage:null});
+ const file=p.exportSave();A.equal(JSON.parse(file).version,5);
+ for(let i=0;i<2;i++)A.equal(fresh.importSave(file).ok,true);
+ A.equal(fresh.getState().balance,200);
+ A.equal(fresh.getCollection().items.find(x=>x.id===now.targetId).firstLocation,'云脊水库 · 顺流远线');
+});
+test('No false Ridge win on miss, third-map fields cannot mislabel an old V3 file',()=>{
+ const p=createProgress({storage:null,requireHunt:true});
+ const one=p.beginHunt({id:'ridge-miss'});A.equal(p.settleRun(lost(one,'ridge-missed')).reward,0);
+ A.equal(p.getCollection().discovered,0);
+ const two=p.beginHunt({id:'ridge-quiet'});
+ A.equal(p.settleRun(won(two,'land:ridge-quiet')).ok,false);
+ A.equal(p.settleRun(won(two,'sea:ridge-quiet')).reward,100);
+ const doc=JSON.parse(p.exportSave());doc.version=3;
+ A.equal(createProgress({storage:null}).importSave(JSON.stringify(doc)).code,'invalid-save');
+});

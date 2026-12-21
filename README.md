@@ -1,8 +1,9 @@
 # 群岛追缉
 
-当前版本：**自由驾驶 F91**。原三岛海域、潮汐货港、云脊水库、白礁泻湖和极夜灯湾，共用备战入口，各含空、陆、海三段。
+当前版本：**自由驾驶 F94**。原三岛海域、潮汐货港、云脊水库、白礁泻湖和极夜灯湾，共用备战入口，各含空、陆、海三段。
 
-- [F91 源码、构建与验证说明](releases/free-driving-f91-five-maps/README.md)
+- [F94 源码、构建与验证说明](releases/free-driving-f94-five-maps/README.md)
+- [F91 自由驾驶存档](releases/free-driving-f91-five-maps/README.md)
 - [F66 自由驾驶存档](releases/free-driving-f66-five-maps/README.md)
 - [RC16 驾驶迭代存档](releases/driving-rc16-five-maps/README.md)
 - [P06 恢复版源码存档](releases/recovery-p06-five-maps/README.md)
@@ -16,7 +17,9 @@
 - [R33 源码存档](releases/r33-five-maps/README.md)
 - [R26 源码存档](releases/r26-five-maps/README.md)
 - [R21 源码存档](releases/r21-five-maps/README.md)
-- [第三方素材与依赖许可](releases/free-driving-f91-five-maps/licenses/)
+- [第三方素材与依赖许可](releases/free-driving-f94-five-maps/licenses/)
+
+F94 继续保留五图自由驾驶，修正白礁隐藏的选路键影响下一段皮卡路线，以及原三岛皮卡撞停后点击切视角会吞掉重启键。皮卡重启通过普通练习和正式校准时钟实键对照；未完成本版普通原速整局，未测帧率。飞机鼠标自由视角候选未纳入。
 
 F91 保留五张地图的 17 个正式载具组合，修正改道后沿用首选路线、部分飞行信标无法绕回补穿、部分水域绕过已停目标被提前判负，以及原三岛点击切换驾驶视角后漏接换艇快捷键等问题。真实按键的正式分支测试部分使用校准游戏时钟，未验完普通原速全程，未测帧率。独立飞机键位和 ATV 车把握持候选未纳入。
 
@@ -37,13 +40,13 @@ A01 加入目标艇失力、宝物回收、维修包使用和上艇动作，保�
 使用 Node.js 24，在仓库根目录运行：
 
 ```sh
-cd releases/free-driving-f91-five-maps
+cd releases/free-driving-f94-five-maps
 npm ci --ignore-scripts
 npm run prepare:terrain
 npm run build:mission
 ```
 
-构建完成后，在桌面 Chrome 或 Edge 打开 `releases/free-driving-f91-five-maps/island-map/群岛追缉-五图联航.html` 离线试玩。生成的 HTML、依赖、发布 ZIP 不提交到仓库。
+构建完成后，在桌面 Chrome 或 Edge 打开 `releases/free-driving-f94-five-maps/island-map/群岛追缉-五图联航.html` 离线试玩。生成的 HTML、依赖、发布 ZIP 不提交到仓库。
 
 ## 原山谷场景与早期原型
 

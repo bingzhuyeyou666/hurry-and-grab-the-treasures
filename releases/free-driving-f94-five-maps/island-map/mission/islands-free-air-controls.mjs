@@ -1,0 +1,77 @@
+/* Fictional in-game chase: body orientation is independent of every route.
+ * World units and response curves are chosen for this game, not aviation. */
+export const AIR_AREA=Object.freeze({x0:-332,x1:1068,z0:-28,z1:772,bottom:13,ceiling:181,clearance:5.5});
+export const AIR_INPUT=Object.freeze({idle:8.1,brake:4.5,throttle:12.8,climb:8,rate:2.65});
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const easeTo=(from,to,step)=>from+clamp(to-from,-step,step);
+export const signedAngle=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+const finiteOr=(n,alt)=>(Number.isFinite(n)?n:alt);
+export const HYPOT=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+export const gameAirSpace=(ground)=>{
+ const low=(x,z)=>Math.max(AIR_AREA.bottom,finiteOr(ground(x,z),-3)+AIR_AREA.clearance);
+ const inFlat=(x,z)=>x>=AIR_AREA.x0&&x<=AIR_AREA.x1&&z>=AIR_AREA.z0&&z<=AIR_AREA.z1;
+ return {low,inFlat,legal:(x,y,z)=>inFlat(x,z)&&y>=low(x,z)-1e-8&&y<=AIR_AREA.ceiling};
+};
+function sweep(space,s,dx,dy,dz){
+ // Short world samples protect ridge/edge crossing, with no snapping to
+ // a course, hidden lane, waypoint, or re-orienting the player's nose.
+ const n=Math.ceil(Math.max(Math.abs(dx),Math.abs(dy),Math.abs(dz))/.085)||1;
+ let progress=0,limit=null;
+ for(let i=1;i<=n;i++){
+  const t=i/n,x=s.x+dx*t,y=s.y+dy*t,z=s.z+dz*t;
+  if(!space.legal(x,y,z)){limit=!space.inFlat(x,z)?'edge':y>AIR_AREA.ceiling?'ceiling':'ground';break;}
+  progress=t;
+ }
+ if(progress===1)return {progress,limit};
+ let lo=progress,hi=progress+1/n;
+ for(let k=0;k<9;k++){
+  const f=(lo+hi)*.5;
+  if(space.legal(s.x+dx*f,s.y+dy*f,s.z+dz*f))lo=f;else hi=f;
+ }
+ return {progress:lo,limit};
+}
+export function createWorldAirControl(start,space){
+ const p={x:start.x,y:start.y,z:start.z,h:signedAngle(start.h,0),speed:Math.max(0,start.speed||0),
+  pitch:0,bank:0,yawRate:0,verticalSpeed:0,track:0,boundary:null,ticks:0};
+ if(!space.legal(p.x,p.y,p.z))throw new Error('air start outside authored game volume');
+ function step(input,dt){
+  if(!(dt>0&&dt<=1/30))throw new RangeError('fixed flight delta required');
+  ++p.ticks;
+  const demand=input.brake?AIR_INPUT.brake:input.gas?AIR_INPUT.throttle:AIR_INPUT.idle;
+  const oldSpeed=p.speed;
+  p.speed=easeTo(oldSpeed,demand,AIR_INPUT.rate*dt);
+  const steering=Number(!!input.left)-Number(!!input.right);
+  const lift=Number(!!input.up)-Number(!!input.down);
+  const v=(oldSpeed+p.speed)*.5;
+  const authority=clamp(v/5.5,0,1);
+  const yawLimit=authority*(.86-.15*clamp(v/AIR_INPUT.throttle,0,1));
+  p.yawRate=easeTo(p.yawRate,steering*yawLimit,(steering?2.6:3.48)*dt);
+  const oldH=p.h,h=signedAngle(oldH+p.yawRate*dt,0);
+  const travel=v*dt,start={x:p.x,y:p.y,z:p.z},mid=oldH+.5*signedAngle(h,oldH);
+  p.verticalSpeed=easeTo(p.verticalSpeed,lift*AIR_INPUT.climb*authority,(lift?15:19)*dt);
+  const dx=Math.sin(mid)*travel,dz=Math.cos(mid)*travel;
+  const dy=clamp(p.verticalSpeed*dt,AIR_AREA.bottom-p.y,AIR_AREA.ceiling-p.y);
+  let allowed=sweep(space,p,dx,dy,dz);
+  if(allowed.limit){
+   // Actual ground/edge can refuse horizontal travel; legal climb and
+   // pointing back remain possible without a hidden course correction.
+   const vertical=sweep(space,p,0,dy,0);
+   if(vertical.progress>allowed.progress&&Math.abs(dy)>1e-8){
+    p.y+=dy*vertical.progress;
+    allowed=sweep(space,p,dx,0,dz);
+    p.x+=dx*allowed.progress;p.z+=dz*allowed.progress;
+   }else{p.x+=dx*allowed.progress;p.y+=dy*allowed.progress;p.z+=dz*allowed.progress;}
+  }else {p.x+=dx;p.y+=dy;p.z+=dz;}
+  p.h=h;
+  p.boundary=allowed.limit||((lift>0&&Math.abs(p.y-AIR_AREA.ceiling)<.01)?'ceiling':
+   (lift<0&&Math.abs(p.y-space.low(p.x,p.z))<.016)?'ground':null);
+  const py=p.y-start.y, distance=HYPOT(start,p);
+  if(Math.abs(py-dy)>1e-7&&p.boundary)p.verticalSpeed=0;
+  p.track+=distance;
+  const pitch=clamp(Math.atan2(py,Math.max(.001,distance)),-.24,.24);
+  p.pitch=easeTo(p.pitch,pitch,dt*1.81);
+  p.bank=easeTo(p.bank,-.34*steering*authority,dt*(steering?1.6:2.5));
+  return {...p,verticalActual:py/dt,horizontalActual:distance/dt};
+ }
+ return {step,read:()=>({...p})};
+}

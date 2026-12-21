@@ -1,0 +1,22 @@
+{
+  "clip": "ATVMount",
+  "duration_s": 1.02,
+  "starts_apron_s": 5.23,
+  "ends_apron_s": 6.25,
+  "root": "seat_driver plus .013 world unit along local Y",
+  "axes": "+Y up / -Z forward, metres",
+  "visual_scale": 0.64,
+  "standing_root_local_m": [
+    -1.05,
+    -0.959875,
+    0.19
+  ],
+  "end_pose_matches": "R17 hero-atv.glb",
+  "useClock": "R17 existing apron time in stage",
+  "skip": "jump to old static R17 seated Pose (no additional timer or simulation logic)",
+  "r17Sha256": {
+    "hero-transitions.glb": "ebc3c7e173da338cac950e953cd05919004ccdc6e7e3a72aa899a78806874996",
+    "trail-atv.glb": "051fcfc43a49f835cbe7eb2d4eb89c3bf353c180548cf69a22bd2ac03bd487c7",
+    "hero-atv.glb": "a4dbe0dfb1903ccee6a3d7f54fcb957b6df215171bd2ea4036ce813aa8d11370"
+  }
+}

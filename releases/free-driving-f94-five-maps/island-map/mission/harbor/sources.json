@@ -1,0 +1,86 @@
+[
+  {
+    "path": "modular_wooden_pier/modular_wooden_pier.gltf",
+    "size": 21127,
+    "sha256": "eeea9853deb63e43510f8d9d6af21963c88adab77e17ccac9f9b8d3a7d34a923",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/modular_wooden_pier/modular_wooden_pier_1k.gltf"
+  },
+  {
+    "path": "modular_wooden_pier/textures/modular_wooden_pier_poles_arm_1k.jpg",
+    "size": 813524,
+    "sha256": "dacaff86f936bef10220aa60843efadae53039f064ad1a6fad735b912f1ba285",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_wooden_pier/modular_wooden_pier_poles_arm_1k.jpg"
+  },
+  {
+    "path": "modular_wooden_pier/modular_wooden_pier.bin",
+    "size": 2651092,
+    "sha256": "6ec10b84aaaa02800b095850fc92cf850632e5becd76698dc6609f40f05e1b60",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/modular_wooden_pier/modular_wooden_pier.bin"
+  },
+  {
+    "path": "modular_wooden_pier/textures/modular_wooden_pier_planks_arm_1k.jpg",
+    "size": 722511,
+    "sha256": "4c03bcee7d0fb9708be5e5ebc4dd5fd73789f4eb24b6391dff6167f11c3ce95d",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_wooden_pier/modular_wooden_pier_planks_arm_1k.jpg"
+  },
+  {
+    "path": "modular_wooden_pier/textures/modular_wooden_pier_planks_diff_1k.jpg",
+    "size": 764066,
+    "sha256": "2670a7eae2a3104e8537e61d90a8d8b169c7eb0f69b51622bec10e9472dc4573",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_wooden_pier/modular_wooden_pier_planks_diff_1k.jpg"
+  },
+  {
+    "path": "modular_wooden_pier/textures/modular_wooden_pier_poles_diff_1k.jpg",
+    "size": 836152,
+    "sha256": "da9e017b41e052d5e47558bb98e61b577f66e9d44eb2d26dc9b085e317bede9e",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_wooden_pier/modular_wooden_pier_poles_diff_1k.jpg"
+  },
+  {
+    "path": "modular_wooden_pier/textures/modular_wooden_pier_poles_nor_gl_1k.jpg",
+    "size": 978238,
+    "sha256": "9b2d7ca04642e249428969fa32189f36fcea8577a282dbccca1ac15d59dce18e",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_wooden_pier/modular_wooden_pier_poles_nor_gl_1k.jpg"
+  },
+  {
+    "path": "modular_wooden_pier/textures/modular_wooden_pier_planks_nor_gl_1k.jpg",
+    "size": 1055218,
+    "sha256": "b23d7b0c23c9a41d50b7e1691e183902765aa4c21ac6ca6da678e874c4ddfb04",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_wooden_pier/modular_wooden_pier_planks_nor_gl_1k.jpg"
+  },
+  {
+    "path": "concrete_wall_008/albedo.jpg",
+    "size": 623051,
+    "sha256": "a203166d280d3cfc6a91bbc9ffdae406eb9555b4a4f658cd92619063eb17c147",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_008/concrete_wall_008_diff_1k.jpg"
+  },
+  {
+    "path": "concrete_wall_008/normal.jpg",
+    "size": 511519,
+    "sha256": "83cd3fa2c7cbf4c81402386065daf8fa6f72e1f1f77e02ccb1eedb28496909ae",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_008/concrete_wall_008_nor_gl_1k.jpg"
+  },
+  {
+    "path": "concrete_wall_008/arm.jpg",
+    "size": 667023,
+    "sha256": "12b8b88bd0a9b303150f45cf0080371d78b7f04744d4ab14030b8958ec7dc2e3",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_008/concrete_wall_008_arm_1k.jpg"
+  },
+  {
+    "path": "coast_sand_01/albedo.jpg",
+    "size": 960614,
+    "sha256": "58af2e40100f7f405703a86d593af64379f822c4786850def23ecfc921450d54",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_diff_1k.jpg"
+  },
+  {
+    "path": "coast_sand_01/normal.jpg",
+    "size": 1146826,
+    "sha256": "fe4d045aec99e71e80f682fcf0ad958d2dff1fe614b73178b304d1bac047b54a",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_nor_gl_1k.jpg"
+  },
+  {
+    "path": "coast_sand_01/arm.jpg",
+    "size": 662421,
+    "sha256": "eeb552fb26de45ae5c52d3db6f96f8f0414fdbfa335c1d27ef5f59b6ef01a5c8",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_arm_1k.jpg"
+  }
+]
