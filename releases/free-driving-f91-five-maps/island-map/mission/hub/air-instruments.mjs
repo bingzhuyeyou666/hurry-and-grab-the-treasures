@@ -1,0 +1,43 @@
+/* Original-islands game coordinates only. The overlay neither simulates flight
+   nor references any real systems, aircraft parameters, or scoring/aim logic. */
+const finite=Number.isFinite;
+const compass=['北','东北','东','东南','南','西南','西','西北'];
+const degree=n=>((Math.round(n)%360)+360)%360;
+export function flightDisplay({speedKmH,height,heading,phase,braking}={}){
+  const speed=finite(speedKmH)&&speedKmH>=0?String(Math.round(speedKmH)):'—';
+  const alt=finite(height)?String(Math.round(height)):'—';
+  let direction='';
+  if(finite(heading)){
+    const deg=degree(heading);
+    direction=compass[Math.round(deg/45)%8]+' '+String(deg).padStart(3,'0')+'°';
+  }
+  const state=phase==='climb'?'抬升':phase==='descend'?'下降':braking?'减速':'';
+  return {speed,height:alt,direction,state};
+}
+export function createAirInstruments(doc,onSwitch){
+  const id=k=>doc.getElementById(k);
+  const root=id('air-instruments'),button=id('air-view-control'),cap=id('air-view-key'),label=id('air-view-label');
+  const speedPanel=id('air-speed-panel'),heightPanel=id('air-height-panel'),speed=id('air-speed-value'),height=id('air-height-value');
+  const motion=id('air-motion'),heading=id('air-heading');
+  const hidden=(e,v)=>{if(e.hidden!==v)e.hidden=v};
+  const text=(e,v)=>{if(e.textContent!==v)e.textContent=v};
+  const data=(e,k,v)=>{if(e.dataset[k]!==v)e.dataset[k]=v};
+  const attr=(e,k,v)=>{if(v){if(e.getAttribute(k)!==v)e.setAttribute(k,v)}else if(e.hasAttribute(k))e.removeAttribute(k)};
+  button.addEventListener('click',()=>{if(!root.hidden)onSwitch()});
+  return {paint(next={}){
+    const available=!!next.possible,inside=available&&next.view==='cockpit';
+    hidden(root,!available);doc.body.classList.toggle('air-cockpit',inside);
+    if(!available)return;
+    data(root,'view',inside?'cockpit':'chase');
+    const key=next.key||'';
+    text(cap,key);hidden(cap,!key);
+    text(label,inside?'返回跟随':'进入座舱');
+    attr(button,'aria-label',(inside?'返回第三人称跟随':'切到飞行座舱')+(key?'（'+key+'）':''));
+    attr(button,'aria-keyshortcuts',/^[A-Za-z0-9]$/.test(key)?key.toUpperCase():'');
+    hidden(speedPanel,!inside);hidden(heightPanel,!inside);
+    if(!inside)return;
+    const d=flightDisplay(next);
+    text(speed,d.speed);text(height,d.height);text(motion,d.state);hidden(motion,!d.state);
+    text(heading,d.direction);hidden(heading,!d.direction);
+  }};
+}

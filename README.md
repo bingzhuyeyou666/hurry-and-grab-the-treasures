@@ -1,8 +1,9 @@
 # 群岛追缉
 
-当前版本：**自由驾驶 F66**。原三岛海域、潮汐货港、云脊水库、白礁泻湖和极夜灯湾，共用备战入口，各含空、陆、海三段。
+当前版本：**自由驾驶 F91**。原三岛海域、潮汐货港、云脊水库、白礁泻湖和极夜灯湾，共用备战入口，各含空、陆、海三段。
 
-- [F66 源码、构建与验证说明](releases/free-driving-f66-five-maps/README.md)
+- [F91 源码、构建与验证说明](releases/free-driving-f91-five-maps/README.md)
+- [F66 自由驾驶存档](releases/free-driving-f66-five-maps/README.md)
 - [RC16 驾驶迭代存档](releases/driving-rc16-five-maps/README.md)
 - [P06 恢复版源码存档](releases/recovery-p06-five-maps/README.md)
 - [A02 源码存档](releases/interaction-a02-five-maps/README.md)
@@ -15,7 +16,9 @@
 - [R33 源码存档](releases/r33-five-maps/README.md)
 - [R26 源码存档](releases/r26-five-maps/README.md)
 - [R21 源码存档](releases/r21-five-maps/README.md)
-- [第三方素材与依赖许可](releases/free-driving-f66-five-maps/licenses/)
+- [第三方素材与依赖许可](releases/free-driving-f91-five-maps/licenses/)
+
+F91 保留五张地图的 17 个正式载具组合，修正改道后沿用首选路线、部分飞行信标无法绕回补穿、部分水域绕过已停目标被提前判负，以及原三岛点击切换驾驶视角后漏接换艇快捷键等问题。真实按键的正式分支测试部分使用校准游戏时钟，未验完普通原速全程，未测帧率。独立飞机键位和 ATV 车把握持候选未纳入。
 
 F66 在五张地图的 17 个载具组合中实现了正式自由驾驶，并修正了刹停、换乘输入与极夜灯湾的手动后视。五图 20 条真实输入回归结果保持一致；专项使用受控游戏时钟，未完成全部普通原速关卡、未测帧率。原测试套件保留结果 382/397，另有 15 项未通过。
 
@@ -34,13 +37,13 @@ A01 加入目标艇失力、宝物回收、维修包使用和上艇动作，保�
 使用 Node.js 24，在仓库根目录运行：
 
 ```sh
-cd releases/free-driving-f66-five-maps
+cd releases/free-driving-f91-five-maps
 npm ci --ignore-scripts
 npm run prepare:terrain
 npm run build:mission
 ```
 
-构建完成后，在桌面 Chrome 或 Edge 打开 `releases/free-driving-f66-five-maps/island-map/群岛追缉-五图联航.html` 离线试玩。生成的 HTML、依赖、发布 ZIP 不提交到仓库。
+构建完成后，在桌面 Chrome 或 Edge 打开 `releases/free-driving-f91-five-maps/island-map/群岛追缉-五图联航.html` 离线试玩。生成的 HTML、依赖、发布 ZIP 不提交到仓库。
 
 ## 原山谷场景与早期原型
 

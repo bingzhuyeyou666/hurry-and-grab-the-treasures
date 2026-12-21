@@ -1,0 +1,260 @@
+import {releaseBrakeIntent} from '../maps/free-pickup-brake-intent.mjs'
+import {initTruck,tickTruck} from './default-pickup-contact.mjs'
+import {addWaterBoundaries,beginBoat,stopBoat,freeBoatStep,slowBoat,OUTLET} from './tidal-water-collision.mjs'
+import {placeParkedAirframe,clearParkedAirframe} from './parked-airframe.mjs'
+import {initialFlight,flightStep,flightAdvice} from './flight-world.mjs'
+import {ATV_DOCK,PICKUP_DOCK_MAX,atvDockWindow} from './atv-dock-feedback.mjs'
+import {beginPursuit,fleetPose,advancePursuit,catchWindow,pursuedExit,pursuitHint} from '../maps/sea-pursuit.mjs'
+import {freshIntercept,tickIntercept,interceptState} from './intercept.mjs'
+import R from '@dimforge/rapier3d-compat'
+import {V,DT,TIDE,LIMIT,SWITCH_A,SWITCH_B,clamp,ease,axis,point,margin,deck,solids,course,rings,target} from './routes.mjs'
+import {ATV,PICKUP} from './atv-course.mjs'
+import {addTrialCourse,spawnATV,stepATV,atvState} from './atv-physics.mjs'
+const Y=y=>({x:0,y:Math.sin(y*.5),z:0,w:Math.cos(y*.5)})
+let physics;
+export function initPhysics(){return physics??=R.init().then(()=>R.version())}
+export class Race{
+ constructor(options={}){
+  this.options={atvTrial:options.atvTrial===true,freeAir:options.freeAir===true,freeBoat:options.freeBoat===true,freeTruck:options.freeTruck===true};this.landVehicle=PICKUP;
+  const world=this.world=new R.World({x:0,y:-9.81,z:0});
+  world.timestep=DT;world.maxCcdSubsteps=4;
+  const ground=deck();this.floor=world.createCollider(R.ColliderDesc.trimesh(ground.position,ground.index,R.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(0).setContactSkin(.001));
+  this.refs=new Map;this.parkedBodies=[];
+  for(const o of solids){
+   const {center:c,half:h}=o;
+   const col=world.createCollider(R.ColliderDesc.cuboid(h.x,h.y,h.z).setTranslation(c.x,c.y,c.z).setRotation(Y(o.yaw)).setFriction(.25));
+   if(o.type==='gate')this.gate=col;
+   this.refs.set(col.handle,o);
+  }
+  if(this.options.atvTrial)this.trialObjs=addTrialCourse(this);
+  this.waterBoundaries=this.options.freeBoat?addWaterBoundaries(this):[];
+  this.reset()
+ }
+ free(){this.world.free()}
+ setIntercept(enabled,key=''){
+  if(this.stage!=='air'||this.ticks!==0)return false;
+  this.intercept=freshIntercept(enabled===true,key);return true
+ }
+ setLandVehicle(id){
+  if(!this.options.atvTrial||(id!==ATV&&id!==PICKUP)||this.stage!=='air'||this.ticks!==0)return false;
+  this.landVehicle=id;return true
+ }
+ rival(){return fleetPose(this.pursuit,target(this.t,this.token))}
+ reset(){
+  this.pursuit=null;this.recoveryPath=null;this.landingHeld=0;
+  this.parkedBodies=clearParkedAirframe(this,this.parkedBodies);
+  stopBoat(this);this.unload();this.stage='air';this.branch='air';this.t=0;this.ticks=0;this.s=-277;this.v=19;this.offset=0;this.steer=0;this.timeInStage=0;
+  this.dockTruck=null;this.dockATV=null;this.parkIntent=false;this.hit=null;this.strikes=0;this.passes=0;this.marks=[];this.events=[];this.preferLand='bank';this.preferSea='lock';this.land=null;this.sea=null;this.clamped=false;this.divert=false;this.tagged=false;
+  this.intercept=freshIntercept();
+  this.gate.setEnabled(false);this.location=point('air',this.s);this.initial='air';this.fly=this.options.freeAir?initialFlight(this.location,this.v):null;this.parkedAir=null;this.airFailure=null;this.airInteract=false;
+ }
+ event(id,args={}){this.events.push({id,t:+this.t.toFixed(3),s:+this.s.toFixed(2),...args})}
+ choose(which){
+  if(this.stage==='air'||this.stage==='apron'||(this.stage==='land'&&!this.land))this.preferLand=which===1?'yard':'bank';
+  if(this.stage==='dock'||(this.stage==='sea'&&!this.sea))this.preferSea=which===1?'lock':'ocean';
+ }
+ get permit(){return this.passes>=2}
+ get open(){if(this.boat)return this.waterAccess??(this.t<=TIDE||this.permit);return this.sea?this.sea==='lock':this.t<=TIDE||this.permit}
+ get done(){return ['won','lost'].includes(this.stage)}
+ unload(){if(this.body)this.world.removeRigidBody(this.body);this.body=this.collider=null;this.atv=null;this.truck=null;this.world.timestep=DT;this.world.numSolverIterations=4}
+ deploy(water){
+  this.unload();
+  if(!water&&this.landVehicle===ATV){spawnATV(this,0,this.s);return}
+  const [x,y,z]=water?[.46,.49,1.13]:[.536,.46,1.17];
+  this.lift=water?.315:y;this.height=water?.036:V+.004;
+  this.body=this.world.createRigidBody(R.RigidBodyDesc.dynamic()
+    .setTranslation(0,this.lift+this.height,-this.s).lockRotations().enabledTranslations(true,!water,true)
+    .setGravityScale(water?0:1).setCanSleep(false).setCcdEnabled(true));
+  this.shape=new R.Cuboid(x,y,z);
+  this.collider=this.world.createCollider(R.ColliderDesc.cuboid(x,y,z).setFriction(0).setRestitution(0),this.body);
+  this.world.step();
+  if(!water&&this.options.freeTruck&&this.landVehicle===PICKUP)initTruck(this);
+ }
+ // A key release can occur before the next fixed step. Re-arm only the
+ // released direction (or both when the input owner clears all held keys).
+ releaseControl(action){
+  // A true release may occur between two fixed updates. Leave the old
+  // rolling/rear-contact direction intact until its ordinary update.
+  if(action===undefined||action==='brake'){
+   if(this.atv)this.atv.brakeStop=false;
+   if(this.truck){releaseBrakeIntent(this.truck.brakeIntent);this.truck.reverseArm=0;}
+  }
+  if(action===undefined)this.landingHeld=0;
+  else if(action==='left')this.landingHeld&=~1;
+  else if(action==='right')this.landingHeld&=~2;
+ }
+ enter(stage){
+  this.landingHeld=0;
+  this.stage=stage;this.timeInStage=0;this.event(stage);
+  if(this.done){this.v=0;return}
+  this.unload();
+  this.offset=this.steer=this.v=0;
+  if(stage==='land'&&this.parkedAir)this.parkedBodies=placeParkedAirframe(this,this.parkedAir);
+  if(stage==='dock'||stage==='sea')this.parkedBodies=clearParkedAirframe(this,this.parkedBodies);
+  if(stage==='land'||stage==='sea'){
+   const sea=stage==='sea';this.s=sea?250:0;this.branch=sea?this.preferSea:this.preferLand;
+   this.location=point(this.branch,this.s);this.deploy(sea);if(sea){this.pursuit=beginPursuit('tidal',target(this.t,this.token));if(this.options.freeBoat)beginBoat(this)}
+  }
+ }
+ step(input={}){
+  if(this.done)return;
+  const gas=+!!input.gas,brake=+!!input.brake;
+  let direction=(+!!input.right)-(+!!input.left);
+  const old=this.s,trail=this.location;
+  this.t=++this.ticks*DT;this.timeInStage+=DT;
+  if(this.t>=LIMIT){this.enter('lost');return}
+  if(this.stage==='apron'){
+   if(this.timeInStage>=SWITCH_A){
+    this.enter('land');
+    this.landingHeld=(input.left?1:0)|(input.right?2:0);
+    // Carrying the aircraft brake through the handoff is not a new reverse press.
+    if(this.truck&&brake)Object.assign(this.truck.brakeIntent,{held:true,stopOnly:true});
+    if(this.atv&&brake)this.atv.brakeStop=true;
+   }
+   return
+  }
+  if(this.stage==='dock'){if(this.timeInStage>=SWITCH_B)this.enter('sea');return}
+  if(this.stage==='air'&&this.fly){
+   const f=this.fly,pressed=!!input.interact&&!this.airInteract;
+   this.airInteract=!!input.interact;
+   const result=flightStep(f,{...input,interact:pressed},(index,ok)=>{
+    if(ok)this.passes++;
+    this.event(ok?'signal':'miss',{passes:this.passes,index});
+   });
+   this.s=-f.z;this.offset=f.x;this.steer=f.turn;this.v=f.v;
+   this.location={x:f.x,y:f.y,z:f.z,yaw:f.yaw,pitch:f.pitch,ratio:1};
+   if(result==='parked'){
+    this.parkedAir={...this.location};this.enter('apron');
+   }else if(result){this.airFailure=result;this.enter('lost')}
+   return
+  }
+  if(this.stage==='air'){
+   // Preserve the existing brake-only approach even if throttle is still held.
+   // Leave the map's route guidance, landing, truck, ATV and water pedals untouched.
+   this.v=clamp(this.v+(gas&&!brake?7:-.8)*DT-(brake?13:0)*DT,12,30);
+   this.steer+=(direction*10-this.steer)*Math.min(1,DT*7);
+   this.s=Math.min(-10,this.s+this.v*DT/point('air',this.s).ratio);
+   const lim=margin('air',this.s);
+   this.offset=clamp(this.offset+this.steer*DT,-lim,lim);
+   this.location=point('air',this.s,this.offset);
+   for(const ring of rings)if(old<ring.s&&this.s>=ring.s){
+    const ok=Math.abs(this.offset-ring.lane)<=3.55;if(ok)this.passes++;
+    this.marks.push(ok);this.event(ok?'signal':'miss',{passes:this.passes})
+   }
+   if(this.s>=-10)this.enter('apron');
+   return
+  }
+  const water=this.stage==='sea';
+  // Steering the aircraft or holding a direction during exit does not preload
+  // the wheels. After takeover, either direction can be used afresh.
+  if(this.stage==='land'&&this.landingHeld){
+   this.landingHeld&=(input.left?1:0)|(input.right?2:0);
+   direction=(input.right&&!(this.landingHeld&2)?1:0)-(input.left&&!(this.landingHeld&1)?1:0);
+  }
+  if(!water&&!this.truck&&!this.atv&&!this.land&&this.s>=30){
+   this.land=this.branch=this.preferLand;this.event(this.branch);
+  }
+  if(water&&this.boat){
+   if(this.waterAccess===null&&this.s>=OUTLET.tidePost){
+    this.waterAccess=this.t<=TIDE||this.permit;this.gate.setEnabled(!this.waterAccess);
+    this.divert=!this.waterAccess&&this.preferSea==='lock';
+   }
+   const shore=(axis('lock',OUTLET.split)+axis('ocean',OUTLET.split))*.5;
+   if(!this.sea&&this.s>=OUTLET.split){
+    if(this.location.x>=shore)this.sea='ocean';
+    else if(this.waterAccess)this.sea='lock';
+    if(this.sea){
+     this.branch=this.sea;this.clamped=this.sea==='lock';
+     this.event(this.sea,{permit:this.permit,divert:this.divert});
+    }
+   }
+   freeBoatStep(this,gas,brake,direction);
+   this.offset=this.location.x-axis(this.branch,this.s);
+   this.finishWaterStep(trail,input);
+   if(!this.done&&(this.s<OUTLET.back||this.location.x<OUTLET.basinLeft||this.location.x>OUTLET.basinRight))this.enter('lost');
+   return
+  }
+  if(water&&!this.sea&&this.s>=281){
+   const isOpen=this.open;this.divert=this.preferSea==='lock'&&!isOpen;
+   this.sea=this.branch=this.divert?'ocean':this.preferSea;this.clamped=this.sea==='lock';this.gate.setEnabled(!this.clamped);
+   this.event(this.branch,{permit:this.permit,divert:this.divert})
+  }
+  const id=this.branch;
+  if(!water&&this.truck){
+   tickTruck(this,gas,brake,direction);
+   if(!this.land&&this.s>=66){
+    const x=this.location.x;this.land=this.branch=Math.abs(x-axis('yard',this.s))<Math.abs(x-axis('bank',this.s))?'yard':'bank';this.event(this.branch);
+   }
+   this.offset=this.location.x-axis(this.branch,this.s);
+   const approaching=atvDockWindow(this.s,this.location.x,this.location.y,V,this.truck.yaw,this.v);
+   this.parkIntent=approaching;
+   if(approaching&&this.v<=PICKUP_DOCK_MAX){
+    this.dockTruck={...this.location,s:this.s,wheels:{steer:this.truck.steer,spin:this.truck.spin}};
+    this.enter('dock');
+   }
+   return
+  }
+  if(!water&&this.atv){
+   stepATV(this,gas,brake,direction);
+   // Treat the player's chosen real branch as a fact. Menu preference and
+   // city signs are advisory, never a velocity or pose target.
+   if(!this.land&&this.s>=66){
+    const here=this.location.x;
+    this.land=this.branch=Math.abs(here-axis('yard',this.s))<Math.abs(here-axis('bank',this.s))?'yard':'bank';
+    this.event(this.branch);
+   }
+   const approaching=atvDockWindow(this.s,this.location.x,this.location.y,V,this.atv.yaw,this.v);
+   this.parkIntent=approaching;
+   if(approaching&&this.v<=ATV_DOCK.max){
+    this.dockATV={...this.location,s:this.s,view:atvState(this)};
+    this.location=point(id,239);this.enter('dock');
+   }
+   return
+  }
+  this.steer+=(direction*(water?5.2:3.7)-this.steer)*Math.min(1,DT*10);
+  let next,allowSteer=true;
+  if(this.hit){
+   const elapsed=this.t-this.hit.at;
+   this.v=0;this.steer=0;allowSteer=false;
+   next=this.hit.stop-this.hit.recoil*ease((elapsed-.40)/.96);
+   if(elapsed>1.36){this.hit=null;this.event('restart')}
+  }else{
+   const limit=water?(id==='ocean'?18:19):(id==='bank'?14:14.6);
+   this.v=clamp(this.v+DT*((gas?(water?11:9):-3)-(brake?20:0)),0,limit);
+   next=this.s+this.v*DT/point(id,this.s).ratio
+  }
+  const max=margin(id,next);
+  const lateral=clamp(this.offset+(allowSteer?this.steer*DT:0),-max,max);
+  const aim=point(id,next,lateral);
+  const raw=this.body.translation(), turn=Y(aim.yaw);
+  const vel={x:(aim.x-raw.x)/DT,y:0,z:(aim.z-raw.z)/DT};
+  const hit=this.world.castShape(raw,turn,vel,this.shape,.012,DT,true,undefined,undefined,this.collider,this.body,c=>this.refs.has(c.handle));
+  if(hit&&!this.hit&&(this.v>0||Math.abs(this.steer)>.1)){
+    const o=this.refs.get(hit.collider.handle);
+    this.hit={id:o.id,at:this.t,stop:this.s,recoil:Math.min(5.4,this.s-course[id][0])};
+    this.strikes++;this.v=this.steer=0;vel.x=vel.z=0;this.event('impact',{object:o.id})
+  }
+  this.body.setRotation(turn,true);
+  this.body.setLinvel({x:vel.x,y:this.body.linvel().y,z:vel.z},true);
+  this.world.step();
+  const pos=this.body.translation();
+  this.s=-pos.z;this.offset=pos.x-axis(id,this.s);
+  this.location={...point(id,this.s,this.offset),x:pos.x,y:pos.y-this.lift+(water?0:.003),z:pos.z};
+  if(!water&&this.s>=239){this.s=239;this.location=point(id,239);this.enter('dock');return}
+  if(water)this.finishWaterStep(trail,input);
+ }
+ finishWaterStep(trail,input){
+   tickIntercept(this,trail);slowBoat(this);
+   const player={s:this.s,x:this.location.x};
+   advancePursuit(this.pursuit,{player,real:target(this.t,this.token),input,step:DT,notify:(id,a)=>this.event(id,a)});
+   const f=this.rival();
+   if(catchWindow(this.pursuit,f,player,3.7,2.35)){this.recoveryPath=f.hp===0?'durability':'item';this.tagged=true;this.enter('won')}
+   else if(pursuedExit(this.pursuit)||this.s>f.s+3.7||this.s>course[this.branch][1]+.16)this.enter('lost')
+ }
+ flightRead(){return this.fly&&this.stage==='air'?flightAdvice(this.fly):null;}
+ pursuitRead(){return pursuitHint(this.pursuit,{s:this.s,x:this.location.x})}
+ snapshot(){
+  return {stage:this.stage,intercept:interceptState(this),landVehicle:this.landVehicle,atv:atvState(this),dockATV:this.dockATV,parkIntent:this.parkIntent,t:+this.t.toFixed(3),s:+this.s.toFixed(3),elapsed:+this.timeInStage.toFixed(3),offset:+this.offset.toFixed(3),v:+this.v.toFixed(3),strikes:this.strikes,passes:this.passes,permit:this.permit,land:this.land,sea:this.sea,divert:this.divert,tagged:this.tagged,open:this.open,location:this.location,events:this.events}
+ }
+}
+
