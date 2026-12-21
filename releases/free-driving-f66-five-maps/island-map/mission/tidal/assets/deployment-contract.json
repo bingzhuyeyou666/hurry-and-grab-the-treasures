@@ -1,0 +1,68 @@
+{
+  "source": {
+    "hero-transitions.glb": "ebc3c7e173da338cac950e953cd05919004ccdc6e7e3a72aa899a78806874996",
+    "hero-ski.glb": "d7d00a03d0ca410af673646a56d38c288e3a5af9bb0b0decc5fdb1daecf8c1ff",
+    "water-ski.glb": "bf284e7edfb8511a7fc1495c12d0981d0f0c7507506d6a5a315788a4b1db0cf4"
+  },
+  "unit": "metres, +Y up, -Z forward, no root motion",
+  "riderRoot": "water-ski seat_driver plus (0,.013,0) world, actual foe scale .64",
+  "duration_s": 1.8,
+  "warningDuration_s": 2.25,
+  "releaseFocus": 0.46,
+  "releaseSeconds": 1.0350000000000001,
+  "idleEndFocus": 0.8,
+  "minimumPoseHoldFocus": 0.21,
+  "guidance": "Use existing warning + HUD at original target zone. Play in existing warning only. Reduced motion keep original seated mesh and original stationary marker. A brief near-hull prop/water trailing cue is visual only. Do not move trigger or imply realistic long projectile.",
+  "clip": {
+    "R": {
+      "name": "RivalSetStarboard",
+      "handBone": "HandR",
+      "propLocalToHand_m": [
+        -0.055,
+        -0.069,
+        -0.005
+      ],
+      "propAtReleaseInSeat_m": [
+        0.7086913,
+        0.2823849,
+        0.2150139
+      ],
+      "propVisibleFromFocus": 0.26,
+      "propPreviewMaxScale": {
+        "barrier": 0.2,
+        "pulse": 0.35
+      },
+      "gloveGripCentreAtReleaseInSeat_m": [
+        0.6757504,
+        0.2959838,
+        0.2046299
+      ],
+      "releaseYawNote": "Keep prop oriented with surrounding water; follow palm location, not wrist rotation."
+    },
+    "L": {
+      "name": "RivalSetPort",
+      "handBone": "HandL",
+      "propLocalToHand_m": [
+        0.055,
+        -0.069,
+        -0.005
+      ],
+      "propAtReleaseInSeat_m": [
+        -0.7086913,
+        0.2823849,
+        0.2150139
+      ],
+      "propVisibleFromFocus": 0.26,
+      "propPreviewMaxScale": {
+        "barrier": 0.2,
+        "pulse": 0.35
+      },
+      "gloveGripCentreAtReleaseInSeat_m": [
+        -0.6757504,
+        0.2959838,
+        0.2046299
+      ],
+      "releaseYawNote": "Keep prop oriented with surrounding water; follow palm location, not wrist rotation."
+    }
+  }
+}

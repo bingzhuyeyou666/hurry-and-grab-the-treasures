@@ -1,0 +1,202 @@
+import * as T from 'three'
+import {bindPaint} from '../maps/paint.mjs'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {clone} from 'three/addons/utils/SkeletonUtils.js'
+import planeSrc from '../fleet/air-A.glb'
+import truckSrc from '../fleet/pickup-v04.glb'
+import jetSrc from '../fleet/water-ski.glb'
+import flyer from '../fleet/hero-fly.glb'
+import driver from '../fleet/hero-car.glb'
+import rider from '../fleet/hero-ski.glb'
+import transferSrc from '../fleet/hero-transitions.glb'
+import {embeddedBytes} from '../../embedded-assets.mjs'
+import assets,{fingerprints} from '../treasure-assets/catalog.generated.js'
+const entries=Object.entries(assets),ids=entries.map(([id])=>id);
+import {meshHeight as ground} from './terrain-data.mjs'
+import {ridgeForeshoreHeight62} from './foreshore-r62.mjs'
+import {boardingPath,standFromAircraft,standBefore,actorWalk,atSeat} from './apron.mjs'
+import {bindRidgeDockStep} from './dock-step.mjs'
+import {buildRidgeFootwellSeat} from './seat-feet.mjs'
+import {canopyAngle,doorAngle,startFor} from './transfer.mjs'
+import {V,SWITCH_A,SWITCH_B,clamp,ease,rampY,target,point,flightAttitude,firstRun,firstLand,lastLand,firstWater,course} from './routes.mjs'
+const vec=(...a)=>new T.Vector3(...a)
+export async function assemble(scene){
+ const loader=new GLTFLoader;
+ const parsed=await Promise.all([planeSrc,truckSrc,jetSrc,flyer,driver,rider,transferSrc,...entries.map(i=>i[1])].map(bytes=>loader.parseAsync(embeddedBytes(bytes),'')));
+ const [plane,truck,jet,pilot,motorist,mariner,actor,...allPrizes]=parsed.map(g=>g.scene);
+ const foe=jet.clone(true),guard=clone(mariner);
+ const objects=[plane,truck,jet,pilot,motorist,mariner,actor,foe,guard,...allPrizes];
+ for(const group of objects){
+  scene.add(group);
+  group.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+ }
+ for(const group of [foe,guard]){
+  group.traverse(o=>{if(!o.isMesh)return;
+   o.material=o.material.clone();
+   const c=o.material.color;if(c&&c.r>.2)c.lerp(new T.Color(0xc45143),.78)
+  })
+ }
+ plane.scale.setScalar(.78);truck.scale.setScalar(.394);jet.scale.setScalar(.64);foe.scale.setScalar(.64);
+ const canopy=plane.getObjectByName('canopy_hinge'),door=truck.getObjectByName('door_driver_hinge');
+ const wheels=['frontL','frontR','rearL','rearR'].map(s=>truck.getObjectByName(s));
+ const gear=plane.getObjectByName('LandingGear');
+ const mix=new T.AnimationMixer(actor);
+ const actions=parsed[6].animations.map(c=>{const a=mix.clipAction(c);a.setLoop(T.LoopOnce,1);a.clampWhenFinished=true;a.play();a.paused=true;return {a,name:c.name,t:c.duration}});
+ actor.clip=(clip,u,w=1)=>{
+  actor.motion=clip;actor.visible=true;
+  for(const {a,name,t} of actions){
+   const weight=name===clip?w:name==='Idle'?1-w:0;
+   a.enabled=weight>0;a.time=Math.min(t-.000001,clamp(u)*t);a.setEffectiveWeight(weight);a.paused=true
+  }
+  mix.update(0)
+ };
+ const place=(o,x,y,s,yaw=0)=>{o.position.set(x,y,-s);o.rotation.set(0,yaw,0,'YXZ');o.updateMatrixWorld(true)};
+ const seat=o=>{
+  const a=o.getObjectByName('seat_driver'),q=a.getWorldQuaternion(new T.Quaternion);
+  return {q,p:a.getWorldPosition(vec()).add(vec(0,.013,0).applyQuaternion(q)),scale:o.scale.x}
+ };
+ function sit(o,s,clip,time){
+  o.visible=true;o.position.copy(s.p);o.quaternion.copy(s.q);o.scale.setScalar(s.scale);
+  if(clip)o.clip(clip,time)
+ }
+ place(plane,...firstRun);place(truck,...firstLand);place(jet,...firstWater);
+ const planeSeat=seat(plane),carStart=seat(truck),exit=standFromAircraft(planeSeat),boot=standBefore(carStart),apron=boardingPath(plane,exit,boot);
+ place(truck,...lastLand);
+ let savedApron=null,savedLandingPose=null,seenDock=null,realDock=null;
+ const parked=seat(truck),carExit=standBefore(parked),waterSeat=seat(jet),jetStep=atSeat(waterSeat,startFor.SkiDockMount);
+ const dockWalk={pts:[carExit,vec(-1.02,V,-139.81),vec(-.82,V,-140.11),vec(0,rampY(140.65),-140.65),jetStep]};
+ dockWalk.lens=dockWalk.pts.slice(1).map((p,i)=>p.distanceTo(dockWalk.pts[i]));dockWalk.length=dockWalk.lens.reduce((a,b)=>a+b,0);
+ const player=vec(),fitDockStep=bindRidgeDockStep(actor,jet);
+ // Only the player's already-existing baked rider receives these leg vertices.
+ // The rival was cloned before this operation and has the original geometry.
+ const seatFeet=buildRidgeFootwellSeat(actor,mariner);
+ function update(camera,r,view,clock,selected,reduce=false){
+  fitDockStep.restore();seatFeet?.restore();
+  const index=ids.indexOf(selected),treasure=allPrizes[index];
+  if(!treasure)throw Error("水库实物不在共享目录");
+  const phase=r.done?r.events.filter(e=>['air','apron','land','dock','sea'].includes(e.id)).at(-2)?.id||'air':r.stage;
+  const mode=r.done?(r.ridgeSki||r.sea||r.branch==='lock'||r.branch==='ocean'?'sea':r.land||r.branch==='yard'||r.branch==='bank'?'land':'air'):phase;
+  const k=r.timeInStage,loc=r.location,s=r.s,d=r.d;
+  player.set(loc.x,loc.y,loc.z);
+  objects.forEach(o=>o.visible=false);
+  canopy.rotation.x=door.rotation.y=0;
+  if(r.actualPark)place(plane,r.actualPark.x,r.actualPark.y,-r.actualPark.z,r.actualPark.yaw);else place(plane,...firstRun);
+  place(truck,...firstLand);place(jet,...firstWater);
+  plane.visible=mode==='air'||mode==='apron'||(mode==='land'&&r.d<35);
+  truck.visible=mode==='land'||mode==='dock'||mode==='apron'||mode==='air'&&s>-80||mode==='sea'&&s<195;
+  jet.visible=mode==='sea'||mode==='dock'||mode==='land'&&s>110;
+  gear.visible=mode!=='air'||s>-76;
+  if(mode==='air'){
+   place(plane,loc.x,loc.y,s,loc.yaw);
+   const {bank,pitch}=r.ridgePlane?{bank:r.ridgePlane.bank*(reduce?.50:1),pitch:r.ridgePlane.pitch}:flightAttitude(d,r.steer,loc.pitch,r.vertical);
+   plane.rotation.z=bank;plane.rotation.x=pitch;
+   sit(pilot,seat(plane));
+  }else if(mode==='apron'){
+   if(r.actualPark&&r.actualPark!==savedApron){
+    savedApron=r.actualPark;const actual=seat(plane);savedLandingPose={s:actual,walk:boardingPath(plane,standFromAircraft(actual),boot)};
+   }
+   const origin=r.actualPark?savedLandingPose.s:planeSeat,walk=r.actualPark?savedLandingPose.walk:apron;
+   if(k<2){
+    canopy.rotation.x=canopyAngle(k*.5);sit(actor,origin,'ExitAircraft',k*.5)
+   }else if(k<4.59){
+    canopy.rotation.x=1.05*(1-ease((k-2.28)/1.14));actorWalk(actor,walk,(k-2)/2.59,origin,carStart,()=>26.6)
+   }else{
+    const u=clamp((k-4.59)/1.66);door.rotation.y=doorAngle(u);sit(actor,carStart,'PickupMount',u)
+   }
+   player.copy(actor.position)
+  }else if(mode==='land'){
+   place(truck,loc.x,loc.y,s,loc.yaw);
+   truck.rotation.x=loc.pitch;
+   for(let i=0;i<wheels.length;i++)wheels[i].rotation.set(r.ridgeTruck?r.ridgeTruck.spin:-d/.211,r.ridgeTruck&&i<2?r.ridgeTruck.steer:0,0,'YXZ');
+   truck.updateMatrixWorld(true);
+   sit(motorist,seat(truck))
+  }else if(mode==='dock'){
+   if(r.actualDock){
+    const p=r.actualDock;place(truck,p.x,p.y,-p.z,p.yaw);truck.rotation.x=p.pitch;truck.updateMatrixWorld(true);
+    if(seenDock!==r.actualDock){
+     seenDock=r.actualDock;const spot=seat(truck),stand=standBefore(spot),steps=[stand,vec(-1.02,V,-139.81),vec(-.82,V,-140.11),vec(0,rampY(140.65),-140.65),jetStep];
+     const lens=steps.slice(1).map((p,i)=>p.distanceTo(steps[i]));
+     realDock={spot,path:{pts:steps,lens,length:lens.reduce((a,b)=>a+b,0)}};
+    }
+   }else place(truck,...lastLand);
+   const parkSeat=r.actualDock?realDock.spot:parked,path=r.actualDock?realDock.path:dockWalk;
+   if(k<1.01){
+    const u=1-k/1.01;door.rotation.y=doorAngle(u);sit(actor,parkSeat,'PickupMount',u)
+   }else if(k<3.23){
+    actorWalk(actor,path,(k-1.01)/2.22,parkSeat,waterSeat,(_,z)=>rampY(-z))
+   }else sit(actor,waterSeat,'SkiDockMount',(k-3.23)/1.12);
+   fitDockStep(k,reduce);
+   if(k>3.788)seatFeet?.((k-3.23)/1.12);
+   player.copy(actor.position)
+  }else{
+   place(truck,...lastLand);
+   place(jet,loc.x,loc.y+.015*Math.sin(clock*9),s,loc.yaw);
+   jet.rotation.z=r.ridgeSki?r.ridgeSki.lean*(reduce?.42:1):-r.steer*.026;
+   if(r.ridgeSki)jet.rotation.x=r.ridgeSki.pitch*(reduce?.4:1);
+   sit(mariner,seat(jet))
+  }
+  if(mode==='sea'){
+   const f=r.rival();
+   foe.visible=guard.visible=true;
+   place(foe,f.x,.04,f.s);sit(guard,seat(foe));
+   treasure.visible=true;treasure.scale.setScalar(.72);
+   place(treasure,f.x,1.95+.1*Math.sin(clock*3),f.s,clock*.95)
+  }
+  let eye=vec(),aim=vec();
+  const follow=(dist,high,look,lift)=>{
+   const ahead=point(r.branch,Math.min(course[r.branch][1],d+look));
+   const fwd=vec(-Math.sin(loc.yaw),0,-Math.cos(loc.yaw));
+   eye.copy(player).addScaledVector(fwd,-dist);eye.y+=high;
+   aim.set(ahead.x+r.offset*.73,ahead.y+lift,ahead.z)
+  };
+  camera.fov=55;
+  if(view==='ready'){
+   plane.visible=true;truck.visible=false;gear.visible=false;
+   place(plane,-19,65,50,-.34);plane.rotation.z=-.086; sit(pilot,seat(plane));pilot.visible=true;
+   player.copy(plane.position);
+   eye.set(-27,69,-39);aim.set(-13,58,-63);camera.fov=48;
+  }else if(mode==='air'){
+   const easeIn=1-ease((d-course.air[1]+115)/66);
+   if(r.ridgePlane){const f=vec(-Math.sin(loc.yaw),0,-Math.cos(loc.yaw));eye.copy(player).addScaledVector(f,-13.4);eye.y+=5.02+easeIn*2;aim.copy(player).addScaledVector(f,23);}
+   else follow(13.4,5.02+easeIn*2,23,1.18);
+   aim.y=player.y+1.27-easeIn*4.5+loc.pitch*12.7;camera.fov=56
+  }else if(mode==='apron'){
+   const h=k<2?1.1:1.02;
+   aim.copy(player).add(vec(0,.41,0));
+   eye.copy(player).add(vec(-3.11,h+.32,-1.55));
+   const close=ease((k-3.9)/1.21);eye.lerp(vec(-2.49,26.6+1.61,-1.52),close);
+   const blend=ease((k-5.74)/.51);eye.lerp(vec(0,26.6+2.16,4.03),blend);
+   aim.lerp(vec(0,26.6+.61,-6),blend);camera.fov=51;
+  }else if(mode==='dock'){
+   const u=ease((k-2.23)/1.7);
+   aim.copy(player).add(vec(0,.51,0));
+   eye.copy(player).add(vec(-3.27,1.33,-2.01)).lerp(vec(-2.74,2.04,-147.9),u);
+   const b=ease((k-3.94)/.41);eye.lerp(vec(0,2.14,-146.3),b);aim.lerp(vec(0,.44,-157),b)
+  }else if(mode==='land'){
+   if(r.ridgeTruck){
+    const f=vec(-Math.sin(loc.yaw),0,-Math.cos(loc.yaw));
+    eye.copy(player).addScaledVector(f,-4.31);eye.y+=2.34;
+    aim.copy(player).addScaledVector(f,6.2);aim.y+=.52+loc.pitch*1.1;
+   }else follow(4.31,2.34,6.2,.5);eye.y=Math.max(eye.y,ground(eye.x,-eye.z)+.42)
+  }else {
+   if(r.ridgeSki){
+    const f=vec(-Math.sin(loc.yaw),0,-Math.cos(loc.yaw));eye.copy(player).addScaledVector(f,-4.62);eye.y+=2.09;
+    eye.y=Math.max(eye.y,ridgeForeshoreHeight62(eye.x,-eye.z)+.35);
+    aim.copy(player).addScaledVector(f,6);aim.y+=.48;
+   }else follow(4.62,2.09,6,.48);
+   camera.fov=59
+  }
+  if(view==='won'){
+   const a=.55+.14*Math.sin(clock*.6);
+   eye.copy(player).add(vec(-3.6*Math.cos(a),1.53,-3.3*Math.sin(a)));
+   aim.copy(player).add(vec(0,.82,0));camera.fov=47;
+   foe.visible=guard.visible=false;
+   treasure.scale.setScalar(.92);treasure.position.copy(player).add(vec(-.19,1.32,-.62));treasure.lookAt(eye);treasure.rotateY(.3*Math.sin(clock*1.5))
+  }
+  if(camera.aspect<1.22)camera.fov+=Math.min(23,(1.22-camera.aspect)*35);
+  camera.position.copy(eye);camera.lookAt(aim);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+  return {player,motion:actor.visible?actor.motion:mode,clear:apron.clearance,cargo:{id:selected,sha256:fingerprints[selected],visible:treasure.visible,where:view==='won'?'recovered':mode==='sea'?'enemy-boat':'in-transit'}}
+ }
+ return bindPaint(update,{'air-A':plane,'pickup-v04':truck,'water-ski':jet})
+}
+
