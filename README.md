@@ -1,7 +1,8 @@
 # 群岛追缉
 
-当前版本：**自由驾驶 F94**。原三岛海域、潮汐货港、云脊水库、白礁泻湖和极夜灯湾，共用备战入口，各含空、陆、海三段。
+当前可构建试玩：**五图累计预览**（非正式版）。已发布的**自由驾驶 F94**继续保留。原三岛海域、潮汐货港、云脊水库、白礁泻湖和极夜灯湾，共用备战入口，各含空、陆、海三段。
 
+- [五图累计试玩预览：源码、启动与验证边界](releases/free-driving-preview-five-maps/README.md)
 - [F94 源码、构建与验证说明](releases/free-driving-f94-five-maps/README.md)
 - [F91 自由驾驶存档](releases/free-driving-f91-five-maps/README.md)
 - [F66 自由驾驶存档](releases/free-driving-f66-five-maps/README.md)

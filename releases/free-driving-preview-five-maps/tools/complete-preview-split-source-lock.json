@@ -1,0 +1,185 @@
+{
+  "trackedFilesystemAssetsAndSources": 626,
+  "changedFromRepairVerified": {
+    "island-map/mission/hub/lobby.js": {
+      "beforeSHA256": "84019bdee902c0597af7590aec661c37092526045a1d16faf07febaa99a9890b",
+      "afterSHA256": "fcfe016c2cd9fdeb1834dabf9bd9e5811a048088d7d60c53b4342f39d879c52c"
+    },
+    "island-map/mission/vault-scene.js": {
+      "beforeSHA256": "b9b07edfbb82b145671e240fd3851c8fc87ffe8e346e0e98abfabcd3800b2a45",
+      "afterSHA256": "f600d503b89b739bca204503730ba5c5bfbf5e86b937182a339d7e338f03c90d"
+    },
+    "island-map/mission/fleet/runtime.js": {
+      "beforeSHA256": "6a67aab0d3ca3388b10e01f135e2daacb83d401d0818a36efb72fe6980a462e5",
+      "afterSHA256": "7360967c4aa9f6f0a62d1d23d182035a2e12ee0de6510f1fafafc6f6750b0fce"
+    },
+    "island-map/mission/hub/assist.inc.html": {
+      "beforeSHA256": "7efe808c99ad984cc0d76e0eac6b35fa01a13d3e6c8861fa7bf6ee577ecf3452",
+      "afterSHA256": "c22cdad1dc547706fff860004841b94a7312bcf1fc3f750dce230e36c4827f6b"
+    },
+    "island-map/mission/hub/assist.js": {
+      "beforeSHA256": "9040944a02db3ec0318d380f16578f4cfffa08ff0258a7fcb36a942fda276b57",
+      "afterSHA256": "11c1ff0621f8cee4cdfcdc95e49f3fcb8fede06e8b9b0db0bfb4b58824e5b7a8"
+    },
+    "island-map/mission/hub/drill.css": {
+      "beforeSHA256": "3ba489ac4bb432e78a9aba6a617cda17effce961973c1bdf970dd0cb64dffed7",
+      "afterSHA256": "031402028c60bb5be781ed67ff102f66c61838c382cff41f80c027343734db18"
+    },
+    "island-map/mission/islands-flight-practice.mjs": {
+      "beforeSHA256": null,
+      "afterSHA256": "9c948161c4b77efd66b15ec79e13dc7457924f891ac88168db67bad204be8a98"
+    },
+    "island-map/mission/islands-ski-practice.mjs": {
+      "beforeSHA256": null,
+      "afterSHA256": "1c46e886c9c60b87a87070e44ed8dac1f856815a2f2033b1c809719bbbd1ca69"
+    },
+    "island-map/mission/main.js": {
+      "beforeSHA256": "5fda57783e026f3df40504722ef697c2c910e1bed4d934f244e935bec3e5e987",
+      "afterSHA256": "40cb1d547a101dba2ba23730f98c3f86540d22d8d63a1382484b42155014be37"
+    },
+    "island-map/mission/maps/overlay.mjs": {
+      "beforeSHA256": "165373044e5d5d61b9f6758a0013b997f6e46c0d07e9911ec0062151845dbe4c",
+      "afterSHA256": "c64b6f103a5784417f5d21ea545e2fb94ef3b616c16f904747d22bf7ac3d8d3e"
+    },
+    "island-map/mission/maps/session.mjs": {
+      "beforeSHA256": "bd44b36fd3a0db1532e0935302200519ff2289d48824e7cc1e5b465b0c6267b4",
+      "afterSHA256": "e60b5418560cd54bb45ebaf7637f10fe5f17c59b7a351b7cc825602076324203"
+    },
+    "island-map/mission/tidal/fleet.mjs": {
+      "beforeSHA256": "6cd7672c19cd12be9c1845b96a069828e03e886b1c804a866163a2f6c17072d3",
+      "afterSHA256": "f01c1fc4e26741a992f0f394a57f57d742b3b1ebc0b27cbb9bcd13f5dd045181"
+    },
+    "island-map/mission/tidal/map.mjs": {
+      "beforeSHA256": "5063d60f4579c408729b1b1ad82877f97918b1ce79adc58c9155b319953f16eb",
+      "afterSHA256": "d45df0c7731b58370198ae10c508c3c83f896f17dc1329de70159d3a4c549120"
+    },
+    "island-map/mission/tidal/sim.mjs": {
+      "beforeSHA256": "b27890b130268847f961799d70ac8d78fd54ac95426afa925f96c4d43aafc338",
+      "afterSHA256": "b27890b130268847f961799d70ac8d78fd54ac95426afa925f96c4d43aafc338"
+    },
+    "island-map/mission/bike-cockpit-cluster.mjs": {
+      "beforeSHA256": null,
+      "afterSHA256": "0fbad132e9dbd07316cef15b935eac2cf850dfb1cf4a53a6d8564ea0519c0f66",
+      "bytes": 2110
+    },
+    "island-map/mission/build.cjs": {
+      "beforeSHA256": "2aca0608e7ec467f432826c6fad5989df6c0612548c8ad062764acf137e64cb0",
+      "afterSHA256": "b5e072d1682fbbd84d7cfb5b3990b5302ebcec557cacb89230234f8d746fba8a",
+      "bytes": 3964
+    },
+    "island-map/mission/fleet/Pickup-Exterior-Credits.md": {
+      "beforeSHA256": "6ea68358b89f61ac9dfd528531585d9101de1f40d7c6340b5090f871310e7238",
+      "afterSHA256": "8313c0afaaf380b8f9a701fa8c764c1d468961ce4706c85bd2b8ba3776f2be2c",
+      "bytes": 2646
+    },
+    "island-map/mission/fleet/fjordline-s.glb": {
+      "beforeSHA256": "d17c0d5fcf58ae14e61b68714770fa33894e28e8aafd2e95f783d455207e11e6",
+      "afterSHA256": "c34521c479e209701ad82c5a12eac659915c56618a1bfe0e8c0c74a3adec3fb3",
+      "bytes": 3192968
+    },
+    "island-map/mission/fleet/motorcycle-dual-instrument-pods.glb": {
+      "beforeSHA256": null,
+      "afterSHA256": "fe25e06274a0de0b649e03a513eb18ac7085cc34c13c3c93e7f334e6a051c4f1",
+      "bytes": 92696
+    },
+    "island-map/mission/hub/comfort.css": {
+      "beforeSHA256": "cdf84774488b677dbcfa538c9617660b42e71c4c7ef0a0f575c69c4d3e7ce2e0",
+      "afterSHA256": "91f1b258c256b12562aa30eea4d96ab164516f6b17d91bc1f527a36216909e40",
+      "bytes": 38845
+    },
+    "island-map/mission/shell.html": {
+      "beforeSHA256": "4e9167e9235f1bdddc3a0f0ab5e4b17f63e668fa8699d05aa3f0fe7b7e6803e5",
+      "afterSHA256": "47a859e56cd7825163e6b55e95e4ca6946e505f5f843ad7b1e79e4a43d5bde11",
+      "bytes": 8683
+    },
+    "licenses/Motopedia-Instrument-Pods-Attribution.md": {
+      "beforeSHA256": null,
+      "afterSHA256": "ea349161d3696db069c4d3a26e5c334b9b46926d40786d4ba306bdde4cf00160",
+      "bytes": 1060
+    },
+    "island-map/mission/tidal/routes.mjs": {
+      "beforeSHA256": "4e6e18f0ccefc2d62a47825c57c2d976d669617eb9db3e2778d95a1aae7380d7",
+      "afterSHA256": "c91dffb0b117c565ad6115e54765898a4705cdc8e2e0ade55ab3c21bfe86cb53"
+    },
+    "island-map/mission/tidal/time-budget.mjs": {
+      "beforeSHA256": null,
+      "afterSHA256": "1e296eae63b34d4755fdb2c2c109244abee75b84a6d4bfef0c5b1a3792b1189d"
+    },
+    "island-map/mission/tidal/physical-recovery.mjs": {
+      "beforeSHA256": "46e6120c8d7d317d762919b2c1f537fe131fdb867b4c69cf1635a58d273f9c5e",
+      "afterSHA256": "afed92b7f256e628dded06084a26b44096756cdb4e4dfd2b376546f829f78b9c"
+    },
+    "island-map/mission/tidal/rival-wreck-visual.mjs": {
+      "beforeSHA256": "ac046ed3fe504e4586520d76de7d99b0bf6ee8079b42991bbb5dd01de0681472",
+      "afterSHA256": "5240782e80e75a26cba105096e021f90f7cba59824cd3342b4282b0f4cf3d46f"
+    },
+    "island-map/mission/maps/rapier-water-recovery.mjs": {
+      "beforeSHA256": "86115daa8f7fa4f1e76f37f67bcbab785b1fda9ddd8c44fec9c0eafe8bd18596",
+      "afterSHA256": "46534086c35e1a2aad2fe273ec9df53e0f4f950f1c9de971e192ad25ae1ea59e"
+    },
+    "island-map/mission/maps/rival-wreck-visual.mjs": {
+      "beforeSHA256": null,
+      "afterSHA256": "67841e93f4a6d6e04b9f0bdf8b8f4886b8a03093431176f7d5a829eb584c2ae1"
+    },
+    "island-map/mission/reef/sim.mjs": {
+      "beforeSHA256": "ecb47958c500177f07ba5ccf860026bfe98c3631ddb866690fbc955459b8e758",
+      "afterSHA256": "1ee609eae3ae98a60439de2d57875cee741805acd020dde0f968fad849463c7b"
+    },
+    "island-map/mission/reef/map.mjs": {
+      "beforeSHA256": "449e58f44fa311a561638f59a0eb10b8f3fdbeb18b3ac0b87b006f45ba814495",
+      "afterSHA256": "66faa15ed079c459b0544156c2cb2986e82651c41e6878011db7056093202ff4"
+    },
+    "island-map/mission/reef/fleet.mjs": {
+      "beforeSHA256": "fdfe5326644bd8895da93219bb9ad064748560b3dfe59525de6b3f529eca7e29",
+      "afterSHA256": "9eeab08b60ca3feb6690d7d47eadd1f44891bdb4537a47a2fe55fc6fbf184472"
+    },
+    "island-map/mission/reef/physical-recovery.mjs": {
+      "beforeSHA256": null,
+      "afterSHA256": "5332c36e43697a911784a5b9dce338df9dfba0d156591bd72748d17e8504f3c4"
+    },
+    "island-map/mission/maps/scenario-water-recovery.mjs": {
+      "beforeSHA256": null,
+      "afterSHA256": "8b7c5b7d9f9520d5a5831ef833dd9fe7b99a7adf525bf79db472f5709840d3cc"
+    },
+    "island-map/mission/ridge/sim.mjs": {
+      "beforeSHA256": "bf48913ed70c240a94c12743426d9fad82c516e3b3231ba62fe1bb034bfa3b6d",
+      "afterSHA256": "e2de4a4a2c5f14d90ec765f343c00888d06bb83fee0ea4b8abaa3deaf776a9f1"
+    },
+    "island-map/mission/ridge/map.mjs": {
+      "beforeSHA256": "180aaa3f662ff647bc8a521f877ea8a184a9e6eb111b7c380b56e1ccb3557a55",
+      "afterSHA256": "40eac159e5e0bbfb5903472f836827b3dbae20da43d63ba4d0c08ac854d90d57"
+    },
+    "island-map/mission/ridge/fleet.mjs": {
+      "beforeSHA256": "bea00761bc4578a6f39d2a83cef89a77f89d3c04af21e2809257262226ced557",
+      "afterSHA256": "d08e87e01fe0ed7e8dfabbd12800502b609fec1d733b2bb2ec19a4ff1fce7586"
+    },
+    "island-map/mission/ridge/ridge-world-ski.mjs": {
+      "beforeSHA256": "47f834b45f52ab275d689193dffbe05b346240a0fc8d547a98c8617546e41da1",
+      "afterSHA256": "cbc91de9d7c4c3daedc8daf3d9003bac31073463e2f85855d9e18d1d0b3686b7"
+    },
+    "island-map/mission/polar/sim.mjs": {
+      "beforeSHA256": "f5d77831c174cc6b0a3869054e207a564909af0300e09b3824e6b73f841c0e8a",
+      "afterSHA256": "b4553887a21fcbeead87b8d45e25d1e51d6d71eefe06b608727eb1f2c33be987"
+    },
+    "island-map/mission/polar/map.mjs": {
+      "beforeSHA256": "343e9c4ae5da4275666730f071a2a8a6babecb1b3d97bd7b7781fd55d2ad4db8",
+      "afterSHA256": "356bb2f0a80b390f113fddac909cea758b8af9f8259937f0d0fe3359f0510737"
+    },
+    "island-map/mission/polar/fleet.mjs": {
+      "beforeSHA256": "09b7b113de84777cee6a1b106d9c38bf6d7ee220e6dc0686fb1248120f283d28",
+      "afterSHA256": "57342461184833aa282f4a5fd957d06d1e19dd9be35f1d24af5b102a99f0e4d0"
+    },
+    "island-map/mission/polar/polar-world-ski.mjs": {
+      "beforeSHA256": "188635354260167297e9170e81745160f86474d101183c12ac98ff4b3f558f15",
+      "afterSHA256": "ec9cac43d232141ed67752fb6702e5c7bf68ff25b973e001be2e7a8abae83e01"
+    }
+  },
+  "alreadyIntegrated": {
+    "island-map/mission/arcade-air-boost.mjs": "d4f3e90df2a55b3dd07470fd4ddc13078dbc69d94f84c3a207a28bacba79c13e",
+    "island-map/live-outer-bay.mjs": "28ebf9808d75f0f4ae861a9ec061428ed35e97686beb5f40f960224b96cac8a2",
+    "island-map/mission/hub/vehicle-bindings.mjs": "b8b141ca88bb1362c6243d6f44bb0ae04e8ac6fbc3e80d602231271975e75a94",
+    "island-map/mission/rules.mjs": "47741ba417253088e0e30f17aeda6d214e682d5a24edb5b84c9babec50514f0d",
+    "island-map/mission/islands-rapier-sea-bridge.mjs": "7bb0e29bd9b0b93838f2aae942b4c984b55d3ecfdfe335dc78f9f0c0019dd273"
+  },
+  "uiScope": "Existing graphics and legacy Three Islands experiment labels only; rendering state, preference values, and controls untouched."
+}

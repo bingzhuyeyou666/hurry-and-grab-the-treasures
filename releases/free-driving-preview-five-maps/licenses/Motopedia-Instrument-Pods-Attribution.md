@@ -1,0 +1,5 @@
+# Motorcycle instrument pods (separate asset)
+- Original: “Handlebar and controls”, **Motopedia / Transitions Lab**, [model entry](https://www.motopedia.org/models/#handlebar), [original GLB](https://www.motopedia.org/assets/models-download/handlebar.glb), [publisher licence and credits](https://www.motopedia.org/sources/).
+- Original and the adapted render meshes: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Original download SHA-256 b7638c911ab304385df7232a30e4e1a962c6500518d7fbf29fcfacbb3268cff4.
+- Changes: extracted the two instrument pods, lenses and mounting bracket; adapted scale, orientation, lens material and instrument UVs. No donor mirrors, controls, brand, logomark or baked instrument numbers imported.
+- Keep the asset notice and matching licence with edited .blend and .glb releases. This separate asset licence is not a relicensing notice for the game's code, stock motorcycle, maps, characters or unrelated models. The runtime instrument’s data must come from the actual game instrument state, not this mesh.

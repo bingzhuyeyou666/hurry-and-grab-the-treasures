@@ -1,0 +1,89 @@
+import {mapFor} from './map-catalog.mjs'
+
+export function handlingGuide(mapId,label){
+ const id=mapFor(mapId).id;
+ const k=(id,scope='common')=>String(label?.(id,scope)||'未绑定'),pair=(a,b,scope)=>k(a,scope)+' / '+k(b,scope),
+  pedals=pair('gas','brake'), turn=pair('left','right'),height=pair('up','down','flight'),
+  airTurn=pair('left','right','flight'), landTurn=pair('left','right','pickup'), waterTurn=pair('left','right','boat'),
+  waterPedals=pair('gas','brake','boat'),
+  confirm=k('interact'),airControls=pair('gas','brake','flight')+' 控速 · '+airTurn+' 转向 · '+height+' 升降';
+ const craft=waterPedals+' 加速／减速，'+waterTurn+' 转动艇艏。艇不倒车，静止打舵不会横移。';
+ const reward=k('jam')+' 连续两次减速，或让目标艇失去动力。符合条件后靠近自动回收。';
+ const runway='自己对正跑道，'+k('down','flight')+' 缓降、'+k('brake','flight')+' 减速；进入青框并停稳，再按 '+confirm+' 下机。';
+ const dock='驶进 B2 青框，用 '+k('brake','pickup')+' 停稳，再按 '+confirm+' 换艇。';
+ const lorry=landTurn+' 转动车头，松开 '+k('gas','pickup')+' 后，可在停车时按住 '+k('brake','pickup')+' 倒车。';
+ const handoffLorry=landTurn+' 转动车头。用 '+k('brake','pickup')+' 刹停；要倒车，停稳后先松开、再按住 '+k('brake','pickup')+'。';
+ const prep='1 / 2 可查看路线提示；不会替你打方向。';
+ let air='', land='', sea='', landRow='', interRow='', routeRow='';
+ switch(id){
+ case 'tidal-port':
+  air=airControls+'。实际穿过 2 座信标可保留潮门通行权。'+runway+' 看到预告可用 '+k('brake','flight')+' 先降到 20 km/h，再滑到停车提示。若在青框前提早停稳，'+k('gas','flight')+' 慢行入框，'+k('brake','flight')+' 停车。驶过青框后飞机不能倒车；'+k('pause')+' 暂停可返回备战。';
+  land=handoffLorry+' ATV 能走左窄门，皮卡从右侧绕；也可自行走外堤。在 B2 青框低速入位会自动换艇，不需要按 '+confirm+'。';
+  sea=craft+' 潮门关闭且无通行权时自行转向外海；全程 65 秒。'+reward;
+  landRow='皮卡：'+handoffLorry+' ATV '+pair('left','right','atv')+' 转向，'+pair('gas','brake','atv')+' 控速；倒车不要同时踩油门。';
+  interRow='仅在跑道青框停稳时下机。B2 是低速入框自动换艇。';
+  routeRow='航标与文字指路，不接管驾驶。潮窗条件决定内港是否可驶入。';
+  break;
+ case 'ridge-reservoir':
+  air=airControls+'。自行对准并穿过山谷信标。'+runway;
+  land=handoffLorry+' 回头弯前减速，或驶入较缓的观景长路。'+dock;
+  sea=craft+' 水流仍会推艇，顺／逆流都要自己绕开浮台；全程 82 秒。'+reward;
+  landRow='皮卡：'+lorry;
+  interRow='青框停稳后下机或登艇，不会替你停车。';
+  routeRow=prep;
+  break;
+ case 'white-reef-lagoon':
+  air=airControls+'。看圆圈内礁或菱形外沙洲，自行穿标。'+runway;
+  land=handoffLorry+' 湿沙减速；看到蓝标坡道，自己转上高架。'+dock;
+  sea=craft+' 红菱标是实体。若显示航迹前方水浅，先用 '+k('brake','boat')+' 减速；左前／右前按艇艏提示较深水面，需自行绕行。全程 86 秒。'+reward;
+  landRow='皮卡：'+lorry+' 按蓝标找高架坡道；按键不会把你挪到高架。';
+  interRow='青框停稳后下机或登艇，不会替你停车。';
+  routeRow=prep;
+  break;
+ case 'polar-lantern-bay':
+  air=airControls+'。穿过实框真信标，别跟断线 ×。'+runway;
+  land=handoffLorry+' 自驾扫灯近路或常亮隧道，扫灯实际照到锚点且站位正确才加 6 秒。'+dock;
+  sea=craft+' 真艇未辨认时先减速补扫，再看船灯形状和刻痕；基础 80 秒。'+reward;
+  landRow='皮卡：'+lorry;
+  interRow='青框停稳后下机或登艇，不会替你停车。';
+  routeRow=prep;
+  break;
+ default:
+  air=airControls+'。对手完成三圈后，自行从白塔岛跑道一端低速对正，按 '+confirm+' 确认降落。';
+  land='降落停稳后，1 选摩托、2 选皮卡，'+confirm+' 或空格换乘。皮卡刹停后松开、再按住 '+k('brake','pickup')+' 倒车；摩托停稳后用 '+k('reverse')+' / '+k('brake','bike')+' 慢挪。B2 青框停稳后换艇。';
+  sea=craft+' 换艇后才开始 120 秒。'+reward+' 自动回收距离 8 米。';
+  landRow='皮卡：刹停后松开，再按住 '+k('brake','pickup')+' 倒车。摩托停稳后用 '+k('reverse')+' / '+k('brake','bike')+' 低速挪车。';
+  interRow='对正跑道后确认降落；停稳后换车或登艇。也可用空格。';
+  routeRow='1 / 2 选择摩托或皮卡；公路岔口和水面航标只是指路。';
+ }
+ const keys=[
+  [pair('gas','brake','flight')+' · '+airTurn,'飞机：油门／刹车和转向。'],
+  [pair('gas','brake','pickup')+' · '+landTurn,'皮卡：踏板和前轮转向。'],
+  ...(id==='islands'?[[pair('gas','brake','bike')+' · '+pair('left','right','bike'),'摩托：油门、刹停和转向。']]:[]),
+  ...(id==='tidal-port'?[[pair('gas','brake','atv')+' · '+pair('left','right','atv'),'ATV：踏板和转向。']]:[]),
+  [waterPedals+' · '+waterTurn,'摩托艇：油门／减速和艇艏转向，不能倒车。'],
+  [height,'飞机抬升／下降；按实际高度和跑道位置降落。'],
+  [k('brake','pickup'),landRow],
+  [confirm+' / 空格',interRow],
+  ['1 / 2',routeRow],
+  [k('jam'),'海上使用缓速道具，连续生效两次才可正常靠近回收。'],
+  [k('action'),'游戏内原有脉冲可让目标载具失效。']
+ ];
+ if(id==='islands')keys.push([k('use'),'使用已拾取的道具。'],[k('skip'),'跳过当前换乘动画，不改变胜负。']);
+ keys.push([pair('weather','pause'),'切换天气／暂停或继续（Esc 也可暂停）。'],[k('help'),'打开或关闭操作指南。']);
+ return {air,land,sea,keys,quick:pair('gas','brake','flight')+' 飞机控速 · '+airTurn+' 转向 · '+height+' 升降'};
+}
+
+// Positive is player-left when looking along a boat traveling toward -Z.
+export function boatBearingFromBow(x,z,yaw,goalX,goalZ){
+ const dx=goalX-x,dz=goalZ-z;
+ if(![dx,dz,yaw].every(Number.isFinite)||Math.hypot(dx,dz)<.015)return null;
+ const a=Math.atan2(-dx,-dz)-yaw;return Math.atan2(Math.sin(a),Math.cos(a));
+}
+export function boatTurnHint(bearing,key){
+ if(!Number.isFinite(bearing))return '';
+ const brake=key('brake');
+ if(Math.abs(bearing)>2.87)return '目标在艇尾方向 · '+brake+' 减速后任选一侧转向';
+ if(Math.abs(bearing)<.22)return '目标在正前方 · 保持艇艏方向';
+ return '目标在'+(bearing>0?'左侧 · '+key('left'):'右侧 · '+key('right'))+' 转向';
+}

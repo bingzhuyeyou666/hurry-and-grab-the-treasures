@@ -1,0 +1,3 @@
+# 原三岛：跨海桥来源与许可
+
+- **Suspension Bridge**，作者 **vinish.dev**，原始列表 [Free Bridge 3D Models](https://vinish.dev/free-3d-models/bridges)，许可 [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/)（[法律文本](https://creativecommons.org/licenses/by/4.0/legalcode.en)）。作者原始公开文件： [suspension-bridge.glb](https://vinish-models.pages.dev/bridges/suspension-bridge.glb)，SHA-256 `77d5d57119f957e2966c99826d9d79a08ae7919d77da473a41fee7220f064583`；原 GLB 元数据也列明作者和许可。此项目修改：只取真实桥塔、斜撑、铆接与基础部件，剔除原模型道路、走道与碰撞风险部分，重新缩放、沿原游戏路径布置、更改颜色、简化数据和材质。适配后仍将派生素材按 CC BY 4.0 提供；需保留本条署名、链接和修改说明，不能以技术措施禁止所获许可。作者未背书游戏，也未复制真实桥地标。

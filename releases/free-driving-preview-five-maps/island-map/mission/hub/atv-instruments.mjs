@@ -1,0 +1,34 @@
+/* Tidal Port quad readout. Only live Rack/Rapier drive data enters here.
+   No invented gearbox, condition, or limits; route and recovery remain with the map. */
+const finite=Number.isFinite;
+export function atvDisplay({speedKmH,signedSpeed,blocked,braking}={}){
+  const speed=finite(speedKmH)&&speedKmH>=0?String(Math.round(speedKmH)):'—';
+  const backing=finite(signedSpeed)&&signedSpeed<-.05;
+  const action=backing?'reverse':blocked?'stopped':braking&&finite(signedSpeed)&&signedSpeed>.05?'brake':'';
+  const status={reverse:'倒车',stopped:'撞停',brake:'减速'}[action]||'';
+  return {speed,action,status};
+}
+export function createAtvInstruments(doc,toggle){
+  const id=k=>doc.getElementById(k);
+  const root=id('atv-instruments'),button=id('atv-view-control'),keycap=id('atv-view-key'),label=id('atv-view-label');
+  const panel=id('atv-speed-panel'),value=id('atv-speed-value'),motion=id('atv-motion');
+  const hidden=(e,v)=>{if(e.hidden!==v)e.hidden=v};
+  const text=(e,v)=>{if(e.textContent!==v)e.textContent=v};
+  const attr=(e,k,v)=>{if(v){if(e.getAttribute(k)!==v)e.setAttribute(k,v)}else if(e.hasAttribute(k))e.removeAttribute(k)};
+  button.addEventListener('click',()=>{if(!root.hidden)toggle()});
+  return {paint(next={}){
+    const available=!!next.possible,rider=available&&next.view==='rider';
+    hidden(root,!available);hidden(panel,!rider);doc.body.classList.toggle('atv-rider',rider);
+    if(!available)return;
+    const key=typeof next.key==='string'?next.key.trim():'';
+    text(keycap,key);hidden(keycap,!key);
+    text(label,rider?'返回跟随':'ATV 骑手视角');
+    attr(button,'aria-label',(rider?'返回 ATV 第三人称跟随':'切到 ATV 骑手视角')+(key?'（'+key+'）':''));
+    attr(button,'aria-keyshortcuts',/^[a-z0-9]$/i.test(key)?key.toUpperCase():'');
+    if(!rider)return;
+    const display=atvDisplay(next);
+    text(value,display.speed);
+    text(motion,display.status);hidden(motion,!display.status);
+    if(panel.dataset.action!==display.action)panel.dataset.action=display.action;
+  }};
+}
