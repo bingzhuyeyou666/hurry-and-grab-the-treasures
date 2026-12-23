@@ -1,0 +1,123 @@
+import R from '@dimforge/rapier3d-compat'
+import {DT,clamp,ease,axis,width,keel,minDraft,pockets,rampY} from './routes.mjs'
+import {reefVisualMarkers63,reefLighthouses63} from './marker-contact-r63.mjs'
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),toward=(a,b,c)=>a+clamp(b-a,-c,c);
+const orient=h=>({x:0,y:Math.sin(h*.5),z:0,w:Math.cos(h*.5)});
+const caps={reef:17.4,outer:18.3,lagoon:17.85};
+
+export function actualReefFixtures(r){
+ const parts=reefVisualMarkers63().map((p,i)=>({id:'channel-marker-'+i,x:p.x,z:-p.s,y:p.kind===3?.24:.19,rad:p.base,height:p.kind===3?.24:.225}));
+ for(const {x,s,r:r0,y}of reefLighthouses63)parts.push({id:'visible-reef-light-'+s,x,z:-s,y:y+.56,rad:r0*1.23,height:.57});
+ for(const x of [-7.46,7.45])parts.push({id:'visible-reef-entry-'+x,x,z:-248,y:1.15,rad:.145,height:1.155});
+ for(let s=216.1;s<224.88;s+=.172)if(Math.round(s*5)%6===0)for(const x of [-.94,.94]){
+  const h=rampY(s);
+  parts.push({id:'actual-boarding-piling-'+x+'-'+Math.round(s*1000),x,z:-s,y:h*.45,rad:.095,height:(h+.23)*.5});
+ }
+ return parts.map(p=>{
+  const c=r.world.createCollider(R.ColliderDesc.cylinder(p.height,p.rad).setTranslation(p.x,p.y,p.z).setFriction(.27));
+  r.refs.set(c.handle,p);c.setEnabled(false);return c;
+ });
+}
+function routeSense(x,s){
+ if(s<285||s>445)return null;
+ let result=null,d=Infinity;
+ for(const id of ['reef','outer']){
+  const dist=Math.abs(x-axis(id,s))/width(id,s);
+  if(dist<=1.09&&dist<d){result=id;d=dist;}
+ }
+ return result;
+}
+function addHistory(p,raw){
+ const last=p.trail.at(-1);if(last&&Math.hypot(last.x-raw.x,last.z-raw.z)<.071)return;
+ p.trail.push(raw);if(p.trail.length>119)p.trail.shift();
+}
+function prepareRetreat(p,origin,goal){
+ const q=[{...origin,d:0}];let progress=0;
+ for(let i=p.trail.length-1;i>=0&&progress<goal;i--){
+  const a=p.trail[i],b=q.at(-1),d=Math.hypot(a.x-b.x,a.z-b.z);
+  if(d<.005)continue;
+  const f=Math.min(1,(goal-progress)/d);progress+=d*f;
+  q.push({x:b.x+(a.x-b.x)*f,z:b.z+(a.z-b.z)*f,yaw:wrap(b.yaw+wrap(a.yaw-b.yaw)*f),d:progress,history:i});
+ }
+ return {list:q,span:progress};
+}
+function retreatPose(q,u){
+ const ask=q.span*ease(u),a=q.list;
+ if(a.length===1)return a[0];
+ for(let i=1;i<a.length;i++)if(ask<=a[i].d){
+  const x=a[i-1],y=a[i],f=clamp((ask-x.d)/(y.d-x.d));
+  return {x:x.x+(y.x-x.x)*f,z:x.z+(y.z-x.z)*f,yaw:wrap(x.yaw+wrap(y.yaw-x.yaw)*f)};
+ }
+ return a.at(-1);
+}
+export function startReefWater(r){
+ const x=r.location;
+ r.reefSki={yaw:x.yaw,motion:x.yaw,u:0,steer:0,roll:0,pitch:0,groundSpeed:0,trail:[x],course:{reef:0,outer:0},retreat:null,lateral:0};
+ r.lastReefContact=null;
+ for(const c of r.reefFixtures)c.setEnabled(true);
+}
+export function clearReefWater(r){
+ r.reefSki=null;for(const f of r.reefFixtures??[])f.setEnabled(false);
+}
+export function moveReefWater(r,{gas,brake,direction}){
+ const p=r.reefSki,raw=r.body.translation(),at=-raw.z;
+ const priorDepth=keel(raw.x,at,p.yaw),shallow=ease((.78-priorDepth)/(.78-minDraft));
+ const coil=gas&&!brake,drag=.59+shallow*5.65+.121*p.u;
+ const cap=caps[routeSense(raw.x,at)??'lagoon'];
+ const possible=clamp(p.u+DT*(brake?-19.2-drag:coil?12.05-shallow*3.08-.12*p.u:-drag),0,cap);
+ const power=clamp((possible-.13)/3.4),loss=1-.30*shallow;
+ let steer=toward(p.steer,direction,DT*(direction?4.74:6.56));
+ const authority=power*(coil?1:brake?.49:.69)*loss*1.63/(1+.029*possible);
+ let yaw=wrap(p.yaw-steer*authority*DT),motion=wrap(p.motion+clamp(wrap(yaw-p.motion),-(2.83-1.32*shallow)*DT,(2.83-1.32*shallow)*DT));
+ const isSolid=c=>r.refs.has(c.handle)&&c.isEnabled();
+ if(keel(raw.x,at,yaw)<minDraft||r.world.intersectionWithShape(raw,orient(yaw),r.shape,undefined,undefined,r.collider,r.body,isSolid)){
+  yaw=p.yaw;steer=0;motion=p.motion;
+ }
+ let u=possible,vr=(p.u+u)*.5,dx=-Math.sin(motion)*vr*DT,dz=-Math.cos(motion)*vr*DT;
+ const scan=()=>{
+  const bottom=keel(raw.x+dx,-raw.z-dz,yaw);
+  if(bottom<minDraft)return {id:'shallow-reef',type:'shoal',k:bottom};
+  const m=r.world.castShape(raw,orient(yaw),{x:dx/DT,y:0,z:dz/DT},r.shape,.003,DT,false,undefined,undefined,r.collider,r.body,isSolid);
+  if(m){const f=r.refs.get(m.collider.handle);return {id:f.id,type:f.type??'fixture',k:null};}
+  return null;
+ };
+ let retreat=p.retreat,trail=p.trail;
+ if(r.hit){
+  const age=r.t-r.hit.at,q=retreatPose(retreat,(age-.37)/.93);
+  dx=q.x-raw.x;dz=q.z-raw.z;yaw=q.yaw;
+  if(Math.hypot(dx,dz)>.001&&scan())dx=dz=0;
+  u=0;steer=0;motion=yaw;
+  if(age>1.30){
+   const end=retreat.list.at(-1), here={x:raw.x,z:raw.z,yaw};
+   // Only retain earlier genuine water crossings behind the reached end.
+   // A clipped/blocked retreat gets no remembered alternative path.
+   const prior=r.hit.type==='shoal'&&Math.hypot(raw.x-end.x,raw.z-end.z)<.055&&end.history!==undefined?trail.slice(Math.max(0,end.history-117),end.history+1):[];
+   trail=[...prior,here];r.hit=null;retreat=null;r.event('restart');
+  }
+ }else if(Math.hypot(dx,dz)>.00021){
+  const c=scan();
+  if(c){
+   if(u>.36&&r.lastReefContact!==c.id){
+    const span=c.type==='shoal'?5.60:4.65;
+    retreat=prepareRetreat(p,{x:raw.x,z:raw.z,yaw:p.yaw},span);
+    r.hit={id:c.id,type:c.type,at:r.t,stop:r.s,recoil:retreat.span};
+    r.lastReefContact=c.id;r.strikes++;
+    if(c.type==='shoal')r.groundings++;
+    r.event('impact',{object:c.id,depth:c.k});
+   }
+   dx=dz=0;u=0;motion=yaw=p.yaw;steer=0;
+  }else if(u>.46)r.lastReefContact=null;
+ }
+ r.body.setRotation(orient(yaw),true);r.body.setLinvel({x:dx/DT,y:0,z:dz/DT},true);r.world.step();
+ const q=r.body.translation(),dist=Math.hypot(q.x-raw.x,q.z-raw.z);
+ if(!r.hit&&!retreat&&dist>.0002)addHistory({trail},{x:q.x,z:q.z,yaw});
+ const choice=routeSense(q.x,-q.z),powerline=p.course;
+ if(choice)powerline[choice]+=Math.min(.247,dist);
+ const id=powerline.reef>powerline.outer+9.3?'reef':powerline.outer>powerline.reef+9.3?'outer':r.sea;
+ if(id&&id!==r.sea){r.sea=id;r.branch=id;r.event(id);}
+ r.reefSki={yaw,motion,u,steer,roll:toward(p.roll,steer*.22*power*(1-.32*shallow),DT*.78),
+   pitch:toward(p.pitch,clamp((u-p.u)*.17,-.034,.042),DT*.55),groundSpeed:dist/DT,trail,course:powerline,retreat,lateral:wrap(yaw-motion)};
+ r.s=-q.z;r.d+=dist;r.v=u;r.steer=steer;r.offset=q.x-axis(r.sea??r.branch,r.s);r.depth=keel(q.x,r.s,yaw);
+ r.location={x:q.x,y:q.y-r.lift,z:q.z,yaw,pitch:0,ratio:1,t:{x:-Math.sin(yaw),y:0,z:-Math.cos(yaw)}};
+}
+

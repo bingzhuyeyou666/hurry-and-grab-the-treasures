@@ -1,0 +1,164 @@
+/* Relative input splitter for the fictional game aircraft. It does not request locks itself. */
+export function createFlightPointerRoute(){
+ let active=false,watching=false,turn=0,lift=0,yaw=0,pitch=0,dxSum=0,dySum=0;
+ const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
+ const reset=()=>{turn=lift=yaw=pitch=dxSum=dySum=0;};
+ return {
+  setCapture(eligible){const next=eligible===true;if(active!==next){active=next;watching=false;reset();}},
+  observe(held){if(!active)return;const next=held===true;if(watching!==next){watching=next;reset();}},
+  motion({dx,dy,trusted}){
+   if(!active||trusted!==true||!Number.isFinite(dx)||!Number.isFinite(dy))return;
+   // Net relative travel comes before the stick limit; an opposite packet
+   // in the same update batch must not acquire a sign through saturation.
+   dxSum+=clamp(dx,-1000000,1000000);dySum+=clamp(dy,-1000000,1000000);
+  },
+  // The caller uses this only once per actual flight simulation tick.
+  tick(dt=1/60){
+   if(!active||watching)return {mouseSteer:0,mouseLift:0};
+   turn=clamp(turn-dxSum*.037,-1,1);lift=clamp(lift-dySum*.037,-1,1);
+   dxSum=dySum=0;
+   const out={mouseSteer:turn,mouseLift:lift};
+   // Same physical release time at islands' 60 Hz and Reef's 120 Hz.
+   const decay=.84**((Number.isFinite(dt)&&dt>0?Math.min(dt,1/30):1/60)*60);
+   turn=Math.abs(turn)<.0001?0:turn*decay;lift=Math.abs(lift)<.0001?0:lift*decay;
+   return out;
+  },
+  view(){
+   if(!active||!watching)return {yaw:0,pitch:0};
+   yaw=clamp(yaw-dxSum*.004,-1.35,1.35);pitch=clamp(pitch-dySum*.003,-.50,.50);
+   dxSum=dySum=0;
+   return {yaw,pitch};
+  }
+ };
+}
+
+// These four scenarios travel toward -Z with positive right input. The
+// original Three Islands game uses a separate signed flight controller.
+// Never read the mouse on wheels or let it override pressed keyboard axes.
+export function scenarioFlightAxes(input,airborne,dt){
+ const mouse=airborne&&typeof input.readFlightPointer==='function'?input.readFlightPointer(dt):null;
+ const axis=value=>Number.isFinite(value)?Math.max(-1,Math.min(1,value)):0;
+ return {turn:input.left||input.right?(+!!input.right)-(+!!input.left):-axis(mouse?.mouseSteer)||0,
+  lift:input.climb||input.descend?(+!!input.climb)-(+!!input.descend):axis(mouse?.mouseLift)};
+}
+
+const flightSeats=Object.freeze({
+ 'tidal-port':race=>race.fly?.ground===false,
+ 'ridge-reservoir':race=>race.ridgePlane?.ground===false,
+ 'white-reef-lagoon':race=>race.reefPlane?.onDeck===false,
+ 'polar-lantern-bay':race=>race.polarPlane?.onDeck===false,
+});
+export const hasScenarioFlightPointer=map=>Object.hasOwn(flightSeats,map);
+export function scenarioFlightPointerSeat(map,view,race){
+ return view==='run'&&race?.stage==='air'&&!race.done&&hasScenarioFlightPointer(map)&&flightSeats[map](race);
+}
+
+// Existing F94 default camera when unset. Apply the angular look only to
+// rendered points; never write to a player pose from this presenter.
+export function observeFlightChase(eye,target,pos,heading,view,ground){
+ if(!view.yaw&&!view.pitch)return false;
+ const range=Math.hypot(eye.x-pos.x,eye.y-pos.y,eye.z-pos.z);
+ if(!(range>0))return false;
+ const angle=heading+view.yaw;
+ const elevation=Math.max(-.40,Math.min(1.05,Math.asin((eye.y-pos.y)/range)-view.pitch));
+ const radius=range*Math.cos(elevation),sx=Math.sin(angle),sz=Math.cos(angle);
+ const x=pos.x-sx*radius,z=pos.z-sz*radius;
+ const floor=ground(x,z),height=Number.isFinite(floor)?Math.max(0,floor)+.90:.90;
+ eye.set(x,Math.max(height,pos.y+range*Math.sin(elevation)),z);
+ const lead=Math.hypot(target.x-pos.x,target.z-pos.z);
+ const f=Math.min(1,Math.max(Math.abs(view.yaw)/.75,Math.abs(view.pitch)/.50));
+ target.set(pos.x+sx*(lead+(1.10-lead)*f),target.y,pos.z+sz*(lead+(1.10-lead)*f));
+ return true;
+}
+
+export function bindFlightPointer({doc,win,canvas,button,label,panel,allowed,visible}){
+ const route=createFlightPointerRoute();
+ const owns=()=>doc.pointerLockElement===canvas;
+ let wanted=false,pending=0,serial=0,failed=false,timer=null,exiting=false;
+ let prior=null,anchor=null,first=false,lockedAt=0;
+ const point=e=>Number.isFinite(e?.clientX)&&Number.isFinite(e?.clientY)
+   ?[Math.round(e.clientX),Math.round(e.clientY)]:null;
+ const ready=()=>allowed()&&visible();
+ const held=()=>wanted&&owns()&&ready()&&doc.activeElement===canvas;
+ function paint(){
+  const show=ready(), on=held();
+  panel.hidden=!show;button.hidden=!show||on||!!pending;
+  const text=!show?'':on?'移动鼠标操纵飞机 · 按住左 Shift 观察':
+    pending?'正在请求锁定鼠标…':failed?'未能锁定鼠标 · 仍可用键盘，或点击重试':'点击获取鼠标 · 键盘仍可操纵';
+  if(label.textContent!==text)label.textContent=text;
+ }
+ function clearRequest(){
+  pending=0;if(timer!==null){win.clearTimeout(timer);timer=null;}
+ }
+ function release(){
+  wanted=false;clearRequest();failed=false;
+  route.setCapture(false);first=false;anchor=null;
+  if(owns()&&!exiting){exiting=true;try{doc.exitPointerLock();}catch{exiting=false;}}
+  paint();
+ }
+ function fail(token){
+  if(pending!==token)return;
+  wanted=false;clearRequest();route.setCapture(false);first=false;anchor=null;
+  failed=allowed();paint();
+ }
+ // Native start click/keydown is still handling a user gesture, but the
+ // flight HUD may not be drawn until the next frame. Manual re-capture
+ // requires a visible, actually running flight instead.
+ function request(event,fromLaunch=false){
+  if(event?.isTrusted!==true||event.pointerType==='touch'||!allowed()||(!fromLaunch&&!visible())||pending)return false;
+  if(wanted&&owns())return true;
+  if(typeof canvas.requestPointerLock!=='function'||typeof doc.exitPointerLock!=='function'){
+   failed=true;paint();return false;
+  }
+  if(!fromLaunch)canvas.focus?.({preventScroll:true});
+  const token=++serial;pending=token;wanted=true;failed=false;
+  anchor=event.detail>0?point(event)??prior:prior;
+  timer=win.setTimeout(()=>fail(token),1200);
+  try{
+   const value=canvas.requestPointerLock();
+   value?.catch?.(()=>fail(token));
+  }catch{fail(token);return false;}
+  paint();return true;
+ }
+ doc.addEventListener('pointerlockchange',e=>{
+  if(!owns()){exiting=false;release();return;}
+  if(!wanted||!allowed()||doc.activeElement!==canvas){release();return;}
+  clearRequest();failed=false;first=true;lockedAt=e.timeStamp;route.setCapture(true);paint();
+ });
+ doc.addEventListener('pointerlockerror',()=>{if(pending)fail(pending);});
+ doc.addEventListener('mousemove',e=>{
+  if(e.isTrusted!==true)return;
+  if(!owns()){prior=point(e);return;}
+  if(!held()||e.target!==canvas)return;
+  const dx=e.movementX,dy=e.movementY;
+  if(!Number.isFinite(dx)||!Number.isFinite(dy)||(!dx&&!dy)) return;
+  if(first){
+   // Reject only a known initial warp, not an arbitrary fast first move.
+   first=false;const since=e.timeStamp-lockedAt, a=anchor;
+   anchor=null;
+   if(a&&since>=0&&since<=140&&Math.hypot(...a)>=64&&Math.abs(dx+a[0])<=2&&Math.abs(dy+a[1])<=2)return;
+  }
+  route.motion({dx,dy,trusted:true});
+ });
+ win.addEventListener('keydown',e=>{
+  if(e.isTrusted===true&&!e.repeat&&!e.defaultPrevented&&e.code==='ShiftLeft'&&
+     !e.ctrlKey&&!e.metaKey&&!e.altKey&&held())route.observe(true);
+ });
+ win.addEventListener('keyup',e=>{if(e.isTrusted===true&&e.code==='ShiftLeft')route.observe(false);});
+ win.addEventListener('blur',release);
+ win.addEventListener('pagehide',release);
+ doc.addEventListener('visibilitychange',()=>{if(doc.hidden)release();});
+ canvas.addEventListener('blur',release);
+ canvas.addEventListener('click',e=>{if(!ownedByOther()&&!owns())request(e);});
+ button.addEventListener('click',e=>{if(!ownedByOther())request(e);});
+ function ownedByOther(){return !!doc.pointerLockElement&&!owns();}
+ return {
+  launch:event=>!ownedByOther()&&request(event,true),
+  release,
+  sync(){if((owns()||wanted||pending)&&(!allowed()||doc.activeElement!==canvas))release();else paint();},
+  permitsKeyboardLanding:focus=>focus===button&&!button.hidden&&!pending&&!doc.pointerLockElement&&ready(),
+  held,
+  readTick:dt=>held()?route.tick(dt):null,
+  view:()=>held()?route.view():{yaw:0,pitch:0},
+ };
+}

@@ -1,0 +1,15 @@
+# 原三岛 PD 港区引桥与城市轮廓
+- 建筑主体轮廓：© 3DBAG by tudelft3d and 3DGI，https://3dbag.nl/ 。许可 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。条款 https://docs.3dbag.nl/en/copyright/ 。
+- 固定下载样本：Dordrecht，3DBAG API CityJSON LoD2.2，RD [104920,425320,105290,425625]。https://api.3dbag.nl/collections/pand/items?bbox=104920,425320,105290,425625&limit=10 。实际 218,670 B，SHA-256 0dfb6a983121653d8c803d2ccffd91728aba0164d30f2129e509e743e6aba35c；原文件保存于恢复包。保留 0505100000013314、0505100000013333、0505100000013335、0505100000013316 四个模型的地上壳体。按虚构城市原街块归一、转向、非等比缩放，三角化，控制原街区屋顶与建筑比例，移除地面盖；另行原创窗台门窗和材质。不是城市复刻、扫描纹理或品牌资产。
+- 既有近景海港修造铺和街角保留原工程 Poly Haven CC0 Modular Factory Facade（James Ray Cock）等档案，不新复制。来源 https://polyhaven.com/a/modular_factory_facade ，许可 https://polyhaven.com/license 。
+- PD 引桥用游戏原桥实际边缘、墩站、床面自制模拟纵梁、盖梁、双墩、岸接。结构关系只读参考 NCDOT《Bridge Elements》 https://www.ncdot.gov/initiatives-policies/Transportation/bridges/Documents/elementsdiagram.pdf ；不复制原图、工程模型或现实桥梁。其他跨海桥的已有 vinish.dev 分件不改，原 CC BY 4.0 来源见 ASSET-CREDITS.md。
+- 既有路宽、护栏、轮胎支撑、泊位、水深和玩法不重新设计。高度图变化限桥岛一侧被替换楼块的视觉阴影，原碰撞注册与物理地形不读取这张贴图。用于虚构游戏图形，不是现实结构设计或施工文件。Blender 图未验游戏 FFT、普通 WebGL 或操控。
+
+## 独立城市天际线试配（未并入五图预览）
+- 其余影视/游戏参考无资产复用。本试配另用 © 3DBAG by tudelft3d and 3DGI，CC BY 4.0，https://docs.3dbag.nl/en/copyright/ 。官方文件：https://api.3dbag.nl/collections/pand/items?bbox=92990,436555,93270,436876&limit=15 ，SHA-256 34b43caf3b3e4e2f13617b3e10fc8708048653b913aac97908006de4e71ad977 。五个非品牌的地上壳体按真实比例缩放，保项目既有楼盘槽位，通过原形体的基座、退台及高度梯度构成虚构港口，不完整复刻现实城区或使用街道/品牌资料，立面另做几何。外墙：Poly Haven《Concrete Wall 008》，Charlotte Baglioni（摄影）、Dario Barresi（处理），CC0，https://polyhaven.com/a/concrete_wall_008 与 https://polyhaven.com/license 。从游戏已经保留的 quay-near-pbr.glb 抽取同样的真实外墙底色、切线法线、ARM 绿通道粗糙度并降至 768 像素；未使用线上获取失败的 Wall 009 或过暗的 Tile Facade。贴图实际通过 StandardMaterial 实现，原版环境光照和空气透视沿用，远端窗口模型细节按距离关闭，屋顶主轮廓一直保留。
+
+- 主城区构成混合组团：真实较低的 CityJSON 壳体保持原高宽深比例，不强制拉高。原先已有塔楼的路段选三个本项目原创、上层逐步收窄的混凝土写实形体。新占地不超过旧楼，顶位不高于所替换旧楼，并另限制在 Y≤11.15 和实际可飞高度间。试查的两批公开数据中过大的建筑底盘、无法判真建筑的细长部件均不使用；没有描摹参考场景或使用用户视频材质。
+
+## Original Islands civic street ground finish (independent skyline follow-up)
+- Reuses the project's exact prior R49 packed real [Poly Haven Concrete Floor 03](https://polyhaven.com/a/concrete_floor_03) of Matterfield (photography) and Rob Tuytel (processing), [CC0](https://polyhaven.com/license), at `island-map/mission/relief/assets/a-concrete-scan-r49.png`. The first channel supplies diffuse variation and the second the measured roughness, remapped into standalone swatches. No publisher preview images, external requests or additional worldwide assets.
+- Original restrained, fictional civic grading: retain road, turnouts, medians, deck, existing buildings, trees and approved skyline; use the old dry terrain geometry under planar sidewalk finishes, narrow drainage-colored strip, yards and a retained planted verge. The original ground is the sole collision surface; the rendering skin offset stays at 0.005 game units and provides no solid raised curb or new traversable surface. Near and distant parts are visually tested in the same existing in-world coordinates and colors with Blender, not validated as browser render output.
