@@ -1,0 +1,50 @@
+import test from 'node:test';
+import A from 'node:assert/strict';
+import fs from 'node:fs';
+import * as T from 'three';
+import {TIDAL_SKI_EYE,tidalSkiEyes} from './tidal/tidal-ski-eyes.mjs';
+import {createAtvInstruments} from './hub/atv-instruments.mjs';
+const near=(a,b)=>A.ok(Math.abs(a-b)<1e-11,[a,b]);
+
+test('Tide Port actual rider eye and bow yaw follow the boat while the camera never rewrites boat motion',()=>{
+ const rider=new T.Group(),eye=new T.Vector3(),aim=new T.Vector3(),cam=new T.PerspectiveCamera();
+ rider.position.set(-2,.4,-13);rider.scale.setScalar(.64);rider.rotation.set(.1,-.52,-.18,'YXZ');
+ const motion=Object.freeze({yaw:-.52,pitch:.08,bank:-.18,vx:7,vz:-14});
+ const expected=rider.localToWorld(new T.Vector3(...TIDAL_SKI_EYE));
+ tidalSkiEyes(eye,aim,cam,rider,motion,false,'normal');
+ A.deepEqual(eye.toArray(),expected.toArray());
+ near(aim.x-eye.x,-5*Math.sin(motion.yaw));near(aim.z-eye.z,-5*Math.cos(motion.yaw));
+ A.ok(aim.y<eye.y&&cam.near>0);
+ const fov=cam.fov, basePitch=aim.y-eye.y;
+ tidalSkiEyes(eye,aim,cam,rider,motion,true,'wide');
+ A.deepEqual(eye.toArray(),expected.toArray());A.equal(cam.fov-fov,8);
+ A.notEqual(aim.y-eye.y,basePitch);
+ A.deepEqual(motion,{yaw:-.52,pitch:.08,bank:-.18,vx:7,vz:-14});
+});
+test('Tide Port view eligibility starts after legal water entry, never through dock transfer, recovery or results',()=>{
+ const s=fs.readFileSync(new URL('./tidal/map.mjs',import.meta.url),'utf8'),a=s.indexOf(' driverView:');
+ const eligible=Function('ATV','PICKUP','return '+s.slice(a+' driverView:'.length,s.indexOf(' pace:',a)).trim().replace(/,$/,''))('trail_atv','pickup');
+ const r={boat:{yaw:0},options:{freeBoat:true}};
+ A.equal(eligible({...r,stage:'sea'}),true);
+ A.equal(eligible({...r,stage:'sea',boat:null}),false);
+ A.equal(eligible({...r,stage:'sea',options:{freeBoat:false}}),false);
+ A.equal(eligible({...r,stage:'sea',physicalRecovery:{contact:true}}),false);
+ for(const stage of ['air','apron','dock','lost','won'])A.equal(eligible({...r,stage}),false);
+ A.equal(eligible({...r,stage:'land',landVehicle:'trail_atv',atv:{}}),true);
+});
+test('actual HUD uses the occupied seat, current camera shortcut and true speed, without ATV labeling on the boat',()=>{
+ const ids=new Map();const el=()=>{const m=new Map();return {dataset:{},hidden:true,textContent:'',getAttribute:k=>m.get(k),hasAttribute:k=>m.has(k),removeAttribute:k=>m.delete(k),setAttribute:(k,v)=>m.set(k,v),addEventListener(){}}};
+ const doc={getElementById:k=>{if(!ids.has(k))ids.set(k,el());return ids.get(k)},body:{classList:{toggle(){}}}};
+ const hud=createAtvInstruments(doc,()=>{});
+ const src=fs.readFileSync(new URL('./main.js',import.meta.url),'utf8'),at=src.indexOf(' const viewPossible=a.driverViewAvailable'),end=src.indexOf(" if(st==='run')",at);
+ const paint=Function('a','liveMap','atvInstruments','truckKey','formatCode','vk',src.slice(at,end));
+ const p={driverViewAvailable:true,driverEye:'rider',v:17.63};
+ paint(p,{id:'tidal-port',inputVehicle:()=> 'boat'},hud,()=> 'KeyM',()=> 'M',()=>false);
+ A.equal(ids.get('atv-unit-vehicle').textContent,'摩托艇');A.equal(ids.get('atv-speed-value').textContent,'63');
+ A.equal(ids.get('atv-view-control').getAttribute('aria-keyshortcuts'),'M');
+ A.match(ids.get('atv-view-control').getAttribute('aria-label'),/返回摩托艇第三人称/);
+ paint({...p,driverEye:'chase'},{id:'tidal-port',inputVehicle:()=> 'boat'},hud,()=> 'KeyM',()=> 'M',()=>false);
+ A.equal(ids.get('atv-speed-panel').hidden,true);A.match(ids.get('atv-view-control').getAttribute('aria-label'),/切到摩托艇艇首/);
+ paint(p,{id:'tidal-port',inputVehicle:()=> 'pickup'},hud,()=> 'KeyB',()=> 'B',()=>false);
+ A.equal(ids.get('atv-unit-vehicle').textContent,'皮卡');A.equal(ids.get('atv-view-control').getAttribute('aria-keyshortcuts'),'B');
+});

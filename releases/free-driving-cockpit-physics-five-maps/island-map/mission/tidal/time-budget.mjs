@@ -1,0 +1,1 @@
+export const TIDE=42, LIMIT=65, ASSISTED_LIMIT=70;

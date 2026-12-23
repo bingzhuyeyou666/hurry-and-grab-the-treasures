@@ -1,0 +1,44 @@
+{
+  "originalFaceCount": 7102,
+  "metadata": "stock jacket surface/collar and two sleeves only. Original undershirt, all skin/head/hair/hands/gloves/trousers/boots are retained, plus all untouched index validity and weights.",
+  "ranges": [
+    [
+      168,
+      1070
+    ],
+    [
+      3098,
+      3470
+    ],
+    [
+      5116,
+      5456
+    ]
+  ],
+  "keepTriangles": 5488,
+  "removeTriangles": 1614,
+  "oldSourceSHA": "8ec569b44728e92750b1d4509cd1193dce11b10a71d9961b9c2da4a9ef61727c",
+  "oldGLBSHA": "ebc3c7e173da338cac950e953cd05919004ccdc6e7e3a72aa899a78806874996",
+  "bindPoseExactMatchMaxMetres": 0,
+  "runtimeBoneOrder": [
+    "Hips",
+    "Spine",
+    "Head",
+    "UpperArmR",
+    "ForearmR",
+    "HandR",
+    "FingersR",
+    "TipsR",
+    "ThighR",
+    "ShinR",
+    "FootR",
+    "UpperArmL",
+    "ForearmL",
+    "HandL",
+    "FingersL",
+    "TipsL",
+    "ThighL",
+    "ShinL",
+    "FootL"
+  ]
+}

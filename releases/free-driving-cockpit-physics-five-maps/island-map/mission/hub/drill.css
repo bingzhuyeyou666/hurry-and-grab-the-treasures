@@ -1,0 +1,31 @@
+/* Local UI for the optional training session. No simulated action or key
+   binding in this file. Orange remains reserved for starting the real run. */
+ #deck-launch-slot .practice-invite{display:flex;flex-wrap:wrap;align-items:center;gap:.64em;min-width:0;padding:.12em 0 .66em .28em;color:var(--mist);pointer-events:auto}
+#practice-launch,#free-practice-launch,#bike-practice-launch,#air-practice-launch,#ski-practice-launch,#contact-practice-launch,#atv-practice-launch,#physical-pickup-practice-launch,#physical-ski-practice-launch,#physical-bike-practice-launch{display:inline-flex;align-items:center;justify-content:center;gap:.38em;min-height:36px;padding:.44em .7em;background:#101c20ef;color:#e8f2e8;border:1px solid #a3c7b69b;font-size:clamp(13px,min(1.04vw,1.91vh),17px);font-weight:760;white-space:nowrap;text-shadow:none}
+#practice-launch:hover:not(:disabled),#free-practice-launch:hover:not(:disabled),#bike-practice-launch:hover:not(:disabled),#air-practice-launch:hover:not(:disabled),#ski-practice-launch:hover:not(:disabled),#contact-practice-launch:hover:not(:disabled),#atv-practice-launch:hover:not(:disabled),#physical-pickup-practice-launch:hover:not(:disabled),#physical-ski-practice-launch:hover:not(:disabled),#physical-bike-practice-launch:hover:not(:disabled){background:#22352f;color:#f2fff6}
+#practice-launch:focus-visible,#free-practice-launch:focus-visible,#bike-practice-launch:focus-visible,#air-practice-launch:focus-visible,#ski-practice-launch:focus-visible,#contact-practice-launch:focus-visible,#atv-practice-launch:focus-visible,#physical-pickup-practice-launch:focus-visible,#physical-ski-practice-launch:focus-visible,#physical-bike-practice-launch:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#practice-invite-policy,.practice-invite>small{min-width:0;font-size:clamp(12px,min(.92vw,1.69vh),15px);line-height:1.32;color:#dfebe0;white-space:normal;text-shadow:0 1px 3px #0a1415}
+#practice-strip{display:none}
+body.dock-practice #practice-strip{position:absolute;display:inline-flex;align-items:center;min-height:29px;gap:.55em;left:var(--safe-edge);top:calc(var(--top) + var(--head) + .6em);max-width:min(49vw,365px);padding:.32em .52em;background:#101c20f5;color:#f0fbf4;border-left:2px solid #a0d7c0;text-shadow:none;line-height:1.2;font-size:clamp(13px,min(1.02vw,1.88vh),17px);pointer-events:none}
+#practice-strip b{color:#bce3d0;font-weight:850;white-space:nowrap}
+#practice-strip>span{white-space:normal}
+#practice-strip .practice-steps{display:none;align-items:center;gap:3px;flex-shrink:0}
+#practice-strip[data-step] .practice-steps{display:inline-flex}
+#practice-strip .practice-steps i{display:block;width:.46em;height:3px;background:#8fa19a72}
+#practice-strip[data-step="1"] .practice-steps i:first-child,#practice-strip[data-step="2"] .practice-steps i:nth-child(-n+2),#practice-strip[data-step="3"] .practice-steps i{background:#bce3d0}
+body.dock-practice:not(.contact-practice) #hud #enemy,body.dock-practice:not(.air-practice,.contact-practice) #hud #target,body.dock-practice:not(.contact-practice) #hud #slot,
+body.dock-practice #hud #truck-nav-pod,body.dock-practice:not(.contact-practice) #hud #ski-target-repeater{display:none}
+body.dock-practice.contact-practice #practice-strip{display:none}
+body.atv-practice #hud #enemy,body.atv-practice #hud #target,body.atv-practice #hud #slot{display:none}
+@media(max-height:620px){#deck-launch-slot .practice-invite{padding-bottom:.52em}}
+@media(max-width:560px){#deck-launch-slot .practice-invite{gap:.5em}body.dock-practice #practice-strip{max-width:58vw}}
+
+/* Train toward the actual B2 rectangle, not a suggested steering input. */
+#practice-berth-cue{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;
+ font-size:clamp(11px,1.65vmin,15px);font-weight:720;line-height:1.25;
+ padding:.28em .53em;color:#e8fff6;background:#102220ee;border:1px solid #9ce5c9;
+ border-radius:3px;text-shadow:none;pointer-events:none;z-index:2}
+body:not(.dock-practice) #practice-berth-cue,body[data-stage="paused"] #practice-berth-cue,#practice-berth-cue[hidden]{display:none}
+#practice-berth-cue[data-kind=world]:after{content:'';position:absolute;left:50%;top:100%;
+ transform:translateX(-50%);border:.32em solid transparent;border-top-color:#9ce5c9}
+#practice-berth-cue[data-kind=offscreen]{transform:translate(-50%,-50%)}

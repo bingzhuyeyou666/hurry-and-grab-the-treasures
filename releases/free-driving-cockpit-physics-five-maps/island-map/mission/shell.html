@@ -1,0 +1,77 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>群岛追缉 · 五图联航</title>
+<style>/*deck-style*/
+/*comfort-style*/
+/*drill-style*/
+/*atv-style*/</style>
+<canvas id="view" aria-label="群岛追缉 3D 实况"></canvas><div id="fx"></div><div id="impact"></div>
+<div id="labels" inert><div class="head-controls"><button id="weatherToggle" title="切换天气">天气：落日</button> <button id="audio">声音：关</button> <button id="assistHelp" aria-controls="assist-panel" aria-expanded="false" title="查看操作">操作</button><button id="assistSettings" title="游戏设置" aria-controls="assist-panel" aria-expanded="false">设置</button><button id="pause" hidden>暂停</button></div></div>
+<div id="hud" hidden><div class="panel" id="goal"><div id="leg" aria-hidden="true"></div><div id="phase"></div><div id="lap"></div><div id="tidal-clock"></div></div>
+<div id="practice-strip"><b>练习</b><span>不计正式成绩或奖励</span><i class="practice-steps" aria-hidden="true"><i></i><i></i><i></i></i></div>
+<div id="practice-berth-cue" hidden></div>
+<button id="scenario-rear-control" type="button" aria-label="查看车尾近景" aria-pressed="false" hidden><kbd id="scenario-rear-key" aria-hidden="true" hidden></kbd><span id="scenario-rear-label">车尾近景</span></button>
+<section id="flight-pointer-panel" hidden aria-label="飞机鼠标操控"><span id="flight-pointer-label" role="status"></span><button id="flight-pointer-button" type="button">获取鼠标</button></section><div class="panel" id="player"><div id="vehicle"></div><div id="speed"><b id="velocity"></b><span id="unit"> km/h</span></div><div class="tach" aria-hidden="true"><i id="tach-fill"></i></div><span class="entry" id="driver-row">载具耐久　<span id="driverHealth"></span></span><div class="bar" id="driver-bar-row"><i id="driverBar"></i></div><div id="engineState" hidden><b id="engineIcon" aria-hidden="true"></b><span id="engineText"></span></div></div><div class="panel" id="enemy"><span class="entry">目标距离</span><div id="gap"><b id="metres"></b> m</div><span id="enemyCargo"></span><span class="entry" id="enemy-hp">目标耐久　<span id="hp"></span></span><div class="bar" id="enemy-bar-row"><i id="hpbar"></i></div><span id="rival-stop-state" hidden></span><div id="bike-bearing-row" hidden><i id="bike-bearing-icon" aria-hidden="true"></i><span id="bike-bearing"></span><span id="bike-fork" hidden></span></div><div id="tidal-figures"></div></div>
+<section id="truck-instruments" aria-label="皮卡驾驶仪表" hidden>
+<div id="truck-view-actions">
+<button id="truck-rear-control" type="button" aria-label="查看车尾近景" aria-pressed="false" hidden><kbd id="truck-rear-key" hidden></kbd><span id="truck-rear-label">车尾近景</span></button>
+<button id="truck-view-control" type="button" aria-label="切到驾驶席"><kbd id="truck-view-key"></kbd><span id="truck-view-label">驾驶席</span></button>
+</div>
+<small id="truck-inspect-hint" aria-label="按住键可低头观察原车仪表和方向盘，松开回道路" hidden><kbd id="truck-inspect-key"></kbd> 按住低头</small>
+<div class="truck-pod" id="truck-speed-pod" hidden>
+ <span id="truck-state" class="truck-stamp" hidden></span>
+ <div class="truck-speed-row"><b id="truck-speed-value"></b><span>km/h</span></div>
+ <div class="truck-health-row"><span>耐久</span><span class="truck-health-track" aria-hidden="true"><i id="truck-health-bar"></i></span><b id="truck-health-value"></b></div>
+</div>
+<div class="truck-pod" id="truck-nav-pod" hidden>
+ <div class="truck-nav-head"><i id="truck-bearing-icon" aria-hidden="true"></i><span id="truck-bearing"></span><b id="truck-range"></b></div>
+ <div class="truck-nav-target"><span id="truck-target"></span><span id="truck-target-health"></span></div>
+ <div id="truck-route" hidden></div>
+</div>
+</section>
+<section id="ski-instruments" aria-label="水上摩托艇驾驶仪表" hidden>
+<button id="ski-view-control" type="button" aria-label="切到艇首视角"><kbd id="ski-view-key"></kbd><span id="ski-view-label">艇首视角</span></button>
+<div id="ski-telemetry" hidden>
+ <div class="ski-speedline"><b id="ski-speed-value"></b><span>km/h</span><span id="ski-status" hidden></span></div>
+</div>
+<div id="ski-target-repeater" hidden>
+ <div class="ski-aimline"><i id="ski-aim-icon" aria-hidden="true"></i><span id="ski-bearing"></span><b id="ski-distance"></b></div>
+ <div class="ski-target-detail"><span id="ski-target-name"></span><span id="ski-target-health" hidden></span></div>
+</div>
+</section>
+<section id="bike-instruments" aria-label="摩托骑行仪表" hidden>
+<button id="bike-view-control" type="button" aria-label="切到骑手视角"><kbd id="bike-view-key"></kbd><span id="bike-view-label">骑手视角</span></button>
+<div id="bike-speed-panel" hidden>
+ <div class="bike-plate-speed"><b id="bike-speed-value"></b><span>km/h</span><span id="bike-motion" hidden></span></div>
+ <div class="bike-plate-condition"><span>车况</span><b id="bike-integrity"></b><span class="bike-plate-track" aria-hidden="true"><i id="bike-integrity-fill"></i></span></div>
+</div>
+</section>
+<section id="atv-instruments" aria-label="ATV 地面仪表" hidden>
+<button id="atv-view-control" type="button" aria-label="切到 ATV 骑手视角"><kbd id="atv-view-key" hidden></kbd><span id="atv-view-label">ATV 骑手视角</span></button>
+<div id="atv-speed-panel" hidden>
+ <div class="atv-unit-name"><b id="atv-unit-vehicle">ATV</b> <span>地速</span></div>
+ <div class="atv-speed-readout"><b id="atv-speed-value">—</b><span>km/h</span><span id="atv-motion" hidden></span></div>
+</div>
+</section>
+<aside id="rival-inset" hidden aria-hidden="true"><span>对手动作</span></aside>
+<section id="air-instruments" aria-label="飞行座舱仪表" hidden>
+<button id="air-view-control" type="button" aria-label="切到飞行座舱"><kbd id="air-view-key"></kbd><span id="air-view-label">进入座舱</span></button>
+<div class="air-strip" id="air-speed-panel" hidden>
+ <div class="air-strip-name">飞行速度 <span id="air-motion" hidden></span></div>
+ <div class="air-strip-value"><b id="air-speed-value"></b><span>km/h</span></div>
+ <div id="air-terrain-gap" hidden></div>
+ <div id="air-route-guidance" hidden></div>
+</div>
+<div class="air-strip" id="air-height-panel" hidden>
+ <div class="air-strip-name">游戏高度<span id="air-heading" hidden></span></div>
+ <div class="air-strip-value"><b id="air-height-value"></b><span>u</span></div>
+ <div id="air-attitude" hidden></div>
+</div>
+</section>
+<div id="slot" aria-label="单槽道具"><i id="item-icon" class="mark" aria-hidden="true"></i><b id="slot-name">空槽</b><span id="slot-key"></span><span id="slot-effect"></span><div id="scan-response" aria-hidden="true" hidden><i></i></div><div id="repair-response" hidden><b id="repair-gain"></b><small id="repair-values"></small><i aria-hidden="true"></i></div></div><div id="quiet" role="status"></div><div id="target"></div><section id="nextAction" aria-label="当前关键操作" hidden><div><kbd id="nextKey"></kbd><button class="primary" id="swap" hidden></button><span id="nextWait" hidden></span><button id="skipTransfer" type="button" hidden>跳过</button></div><small id="nextDetail"></small></section><div id="lesson"><button id="info" type="button" aria-describedby="guide" aria-expanded="false"></button><span id="sea-input-note" role="status" hidden></span><span id="guide" role="tooltip" class="field-sheet" hidden></span><span id="stallHint" hidden></span><div id="tidal-choice" hidden><button id="tidal-route-1" type="button"></button><button id="tidal-route-2" type="button"></button></div><span id="map-route-desc-1" hidden></span><span id="map-route-desc-2" hidden></span><span id="map-route-info" class="field-sheet" role="tooltip" hidden></span></div></div>
+<!--deck-shell-->
+<!--assist-shell-->
+<div id="cover" hidden><section id="card" aria-labelledby="headline"><div id="eyebrow"></div><h1 id="headline">群岛追缉</h1><div id="trophy" hidden></div><p id="summary"></p>
+<div id="resultStats" class="deck-summary-box" hidden></div><p id="resultIssue" role="status" class="warning" hidden></p>
+<p id="collector-desk-caption" role="status" hidden>回港后 · 藏品收纳，不另计分。</p>
+<div id="resultActions"><button id="resultAction" class="primary">继续</button><button id="collector-desk-button" type="button" aria-pressed="false" hidden>查看回港交接</button><button id="resultCollection" data-mark="cube" hidden>查看收藏</button><button id="skipRecovery" type="button" hidden>跳过回收动作</button><button id="resultBack" hidden>返回备战</button><button id="restart" hidden>另开一局 · 换目标</button></div></section></div>
+<div id="load"><div><b>群岛追缉</b><p id="load-step" role="status">准备 3D 画面…</p></div></div><div id="err" hidden></div>
+<script>performance.mark("relay-shell");</script><script>/*bundle*/</script></html>

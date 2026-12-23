@@ -1,0 +1,23 @@
+<section id="deck" class="deck" aria-label="码头备战" hidden>
+ <header class="port-head">
+  <div class="wordmark"><svg class="wings" width="58" height="40" viewBox="0 0 58 40" aria-hidden="true"><path fill="#ff862f" d="M0 2h20L28 12 43 0h14L27 25Z"/><path fill="currentColor" d="M2 13h6l19 16L42 17h7L27 36ZM8 33l8-6 4 4-9 6H1Z"/><path fill="currentColor" d="m44 26 2 5 6 1-6 1-2 5-1-5-6-1 6-1z"/></svg><h1>群岛追缉</h1></div>
+  <nav id="deck-tabs" class="deck-tabs" aria-label="备战功能">
+   <button type="button" data-tab="brief">备战</button><button type="button" data-tab="garage">仓库</button><button type="button" data-tab="shop">商城</button><button type="button" id="vault-tab" data-tab="collection">收藏室</button><button type="button" data-tab="save">存档</button>
+  </nav>
+ </header>
+ <div class="deck-frame">
+  <div id="deck-content" class="deck-content"></div>
+  <div id="deck-launch-slot"></div>
+  <div id="save-alert" class="save-alert" hidden><span id="save-alert-text"></span><button type="button" id="save-alert-action">打开存档</button></div>
+  <div id="deck-notice" class="deck-notice" role="status" aria-live="polite"></div>
+ </div>
+ <span class="creditBadge" data-mark="coin"><b id="credits">0</b>追缉点</span>
+ <section class="preview-tools" aria-label="三维预览控制">
+  <div class="preview-meta"><div><small id="preview-category"></small><b id="preview-name">云隼飞机</b><span id="preview-skin"></span><span id="ride-detail"></span></div>
+  <span class="preview-orbit"><button id="orbit-left" type="button" aria-label="旋转视角向左">‹</button><span data-mark="spin"></span><button id="orbit-right" type="button" aria-label="旋转视角向右">›</button><button id="preview-person" data-mark="av" type="button" aria-pressed="false">角色</button><button id="preview-gallery-back" type="button" hidden>返回座驾</button></span></div>
+  <div class="preview-vehicles" id="preview-vehicles" aria-label="选择预览载具"></div>
+  <div class="preview-hint" id="preview-note"></div>
+ </section>
+ <input id="import-file" type="file" accept=".json,application/json" hidden>
+</section>
+
