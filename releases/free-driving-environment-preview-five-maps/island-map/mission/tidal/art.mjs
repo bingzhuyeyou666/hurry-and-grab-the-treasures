@@ -6,7 +6,7 @@ import {addFreightCourt} from './freight-court.mjs'
 import {interceptView} from './intercept-view.mjs'
 import {rivalInset} from './rival-inset.mjs'
 import * as T from 'three'
-import {approachLights,approachShips,runwaySlab,runwayStores,runwayTower} from './approach-art.mjs'
+import {approachLights,approachShips,runwaySlab,portSlabVertical,runwayStores,runwayTower} from './approach-art.mjs'
 import {RUNWAY,airBeacons} from './flight-world.mjs'
 import {WATER_BOUNDARIES} from './tidal-water-collision.mjs'
 import {V,clamp,ease,deck,axis,width,point,altitude,rings,solids,rampY,margin,course,target} from './routes.mjs'
@@ -97,7 +97,7 @@ export async function buildWorld(scene){
   if(close&&rand()>.51)pad(scene,x,m+.065,s-d*.51,w*.63,h*.39,labels[Math.floor(rand()*labels.length)])
  };
  const slabs=[runwaySlab,[-11,116,61,214],[37,119,32,116],[3,229,69,28]];
- for(const [x,s,w,d] of slabs)box(0x878985,x,.21,s,w,2.398,d,0,false);
+ for(const [x,s,w,d] of slabs)box(0x878985,x,portSlabVertical.centre,s,w,portSlabVertical.height,d,0,false);
  for(const s of [45,55,65,176,187,197,207]){
   const x=axis('bank',s);box(0x45545a,x,.41,s,4,.86,1.62);
   box(0x4c5559,x,1.24,s,7,.25,1.68)

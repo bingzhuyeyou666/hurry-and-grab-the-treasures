@@ -1,5 +1,6 @@
 /* Fictional in-game chase: body orientation is independent of every route.
  * World units and response curves are chosen for this game, not aviation. */
+import {keyboardFlightAxes,keyboardBank} from './keyboard-led-flight.mjs';
 export const AIR_AREA=Object.freeze({x0:-332,x1:1068,z0:-28,z1:772,bottom:13,ceiling:181,clearance:5.5});
 export const AIR_INPUT=Object.freeze({idle:8.1,brake:4.5,throttle:12.8,climb:8,rate:2.65});
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -38,22 +39,25 @@ export function createWorldAirControl(start,space,boost=null){
   if(!(dt>0&&dt<=1/30))throw new RangeError('fixed flight delta required');
   ++p.ticks;
   const demand=input.brake?AIR_INPUT.brake:input.gas?AIR_INPUT.throttle:AIR_INPUT.idle;
+  const kb=input.airControlMode==='keyboard';
   const oldSpeed=p.speed;
   const normal=easeTo(boost?.normalSpeed(oldSpeed)??oldSpeed,demand,AIR_INPUT.rate*dt);
-  p.speed=normal+(input.allowAirBoost===true?boost?.step(dt,{allowed:p.y>16,brake:!!input.brake,normalSpeed:normal,ground:false})??0:0);
+  p.speed=normal+(input.allowAirBoost===true?boost?.step(dt,{allowed:p.y>16,brake:!!input.brake,normalSpeed:normal,ground:false,held:kb&&input.airBoostHeld===true})??0:0);
   // Read the optional relative pointer channel once at the fixed simulation step.
-  const pointer=input.readFlightPointer?.(dt);
-  const steering=input.left||input.right?Number(!!input.left)-Number(!!input.right):clamp(finiteOr(pointer?.mouseSteer,0),-1,1);
-  const lift=input.up||input.down?Number(!!input.up)-Number(!!input.down):clamp(finiteOr(pointer?.mouseLift,0),-1,1);
+  // This map's world heading uses the opposite yaw sign to the four scenario maps.
+  const modern=kb?keyboardFlightAxes({...input,climb:input.up,descend:input.down},true,dt):null;
+  const pointer=kb?null:input.readFlightPointer?.(dt);
+  const steering=kb?-modern.turn:input.left||input.right?Number(!!input.left)-Number(!!input.right):clamp(finiteOr(pointer?.mouseSteer,0),-1,1);
+  const lift=kb?modern.lift:input.up||input.down?Number(!!input.up)-Number(!!input.down):clamp(finiteOr(pointer?.mouseLift,0),-1,1);
   const v=(oldSpeed+p.speed)*.5;
   const authority=clamp(v/5.5,0,1);
-  const yawLimit=authority*(.86-.15*clamp(v/AIR_INPUT.throttle,0,1));
-  p.yawRate=easeTo(p.yawRate,steering*yawLimit,(steering?2.6:3.48)*dt);
+  const yawLimit=authority*(.86-.15*clamp(v/AIR_INPUT.throttle,0,1))*(kb?1.36:1);
+  p.yawRate=easeTo(p.yawRate,steering*yawLimit,(steering?(kb?3.61:2.6):(kb?3.92:3.48))*dt);
   const oldH=p.h,h=signedAngle(oldH+p.yawRate*dt,0);
   const travel=v*dt,start={x:p.x,y:p.y,z:p.z},mid=oldH+.5*signedAngle(h,oldH);
   p.verticalSpeed=easeTo(p.verticalSpeed,lift*AIR_INPUT.climb*authority,(lift?15:19)*dt);
   const dx=Math.sin(mid)*travel,dz=Math.cos(mid)*travel;
-  const dy=clamp(p.verticalSpeed*dt,AIR_AREA.bottom-p.y,AIR_AREA.ceiling-p.y);
+  const dy=clamp(p.verticalSpeed*dt,(space.bottom??AIR_AREA.bottom)-p.y,AIR_AREA.ceiling-p.y);
   let allowed=sweep(space,p,dx,dy,dz);
   if(allowed.limit){
    // Actual ground/edge can refuse horizontal travel; legal climb and
@@ -73,7 +77,7 @@ export function createWorldAirControl(start,space,boost=null){
   p.track+=distance;
   const pitch=clamp(Math.atan2(py,Math.max(.001,distance)),-.24,.24);
   p.pitch=easeTo(p.pitch,pitch,dt*1.81);
-  p.bank=easeTo(p.bank,-.34*steering*authority,dt*(steering?1.6:2.5));
+  p.bank=easeTo(p.bank,kb?keyboardBank(-.34*steering*authority,modern.roll):-.34*steering*authority,dt*(kb?2.36:steering?1.6:2.5));
   return {...p,verticalActual:py/dt,horizontalActual:distance/dt};
  }
  return {step,read:()=>({...p})};

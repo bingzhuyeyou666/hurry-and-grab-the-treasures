@@ -1,4 +1,5 @@
 import {createAirBoost,AIR_BOOST_PROFILE} from '../arcade-air-boost.mjs'
+import {createHeldFlightEnergy} from '../keyboard-led-flight.mjs'
 import {canBoostReefCraft} from './reef-world-flight.mjs'
 import {clearReefRecovery,prepareReefRecovery,contactReefRecovery,finishReefRecovery,reefRecoveryRead} from './physical-recovery.mjs'
 import {actualReefFixtures,startReefWater,clearReefWater,moveReefWater} from './reef-ski-world.mjs'
@@ -23,6 +24,7 @@ export class Race{
   for(const f of solids){
    const {center:p,half:h}=f,c=w.createCollider(R.ColliderDesc.cuboid(h.x,h.y,h.z).setTranslation(p.x,p.y,p.z).setRotation(q(f.yaw,f.pitch)));
    this.refs.set(c.handle,f)
+   if(this.freeWater&&f.id==='reef-352')this.reef352Legacy=c;
   }
   this.reefFixtures=this.freeWater?actualReefFixtures(this):[];
   this.reset()
@@ -32,10 +34,14 @@ export class Race{
   if(this.stage!=='air'||this.ticks!==0||!this.freeWater)return false;
   this.physicalFinish=enabled===true;return true
  }
+ setReefRecoveryShell(asset){
+  if(this.stage!=='air'||this.ticks!==0||!this.physicalFinish||typeof asset!=='function')return false;
+  this.reefRecoveryShell=asset;return true
+ }
  collisionRecoveryRead(){return reefRecoveryRead(this)}
  reset(){
-  this.airBoost?.release();this.airBoost=this.freeFlight?createAirBoost(AIR_BOOST_PROFILE.reef):null;
-  clearReefRecovery(this);this.physicalFinish=false;
+  this.airBoost?.release();this.keyboardAir=false;this.airBoost=this.freeFlight?createAirBoost(AIR_BOOST_PROFILE.reef):null;
+  clearReefRecovery(this);this.physicalFinish=false;this.reefRecoveryShell=null;
   this.pursuit=null;this.recoveryPath=null;clearReefTruck(this);clearReefWater(this);this.actualDock=null;
   this.unload();this.stage='air';this.branch='airReef';this.preferAir='airReef';this.airline=null;
   this.t=this.ticks=this.d=0;this.s=route.airReef[0];this.v=21;this.offset=this.steer=this.vertical=this.height=0;this.timeInStage=0;
@@ -44,7 +50,15 @@ export class Race{
   this.reefPlane=this.freeFlight?startReefCraft():null;this.actualPark=null;this.airFailure=null;this.airInteract=false;
  }
  free(){if(this.world){clearReefRecovery(this);this.unload();this.world.free();this.world=null}}
- unload(){if(this.world&&this.body)this.world.removeRigidBody(this.body);this.body=this.collider=null}
+ unload(){
+  // Reef removes the player body on the result transition, unlike Tide.
+  // Restore the original filters while both original endpoints still exist.
+  if(this.world&&this.physicalRecovery?.exact){
+   this.physicalRecovery.exact.revert();this.physicalRecovery.exact=null;
+  }
+  if(this.world&&this.body)this.world.removeRigidBody(this.body);
+  this.body=this.collider=null
+ }
  event(id,args={}){this.events.push({id,t:+this.t.toFixed(3),s:+this.s.toFixed(2),...args})}
  choose(x){
   if(this.stage==='air'&&!this.airline){this.preferAir=x===1?'airReef':'airCape';return}
@@ -92,6 +106,7 @@ export class Race{
  get caution(){return advisory(this.branch,this.s,this.t)}
  get wetness(){return this.stage==='land'&&this.branch==='sand'?wet(this.s,this.t):0}
  step(input={}){
+  if(this.stage==='air'&&this.t===0&&input.airControlMode==='keyboard')this.setKeyboardAir();
   if(this.done)return;
   if(this.physicalRecovery?.contact){
    if(finishReefRecovery(this)){
@@ -231,7 +246,12 @@ export class Race{
     if(pursuedExit(this.pursuit)||(dz< -3.8&&!canTurnBack)||this.s>(this.reefSki?540:route[this.branch][1])+.15)this.enter('lost');
    }
  }
- queueAirBoost(brake=false){return this.stage==='air'&&this.airBoost?.queue({allowed:canBoostReefCraft(this.reefPlane),brake})===true;}
+ setKeyboardAir(){
+  if(this.stage!=='air'||this.t!==0||!this.reefPlane)return false;
+  if(!this.keyboardAir){this.airBoost=createHeldFlightEnergy(AIR_BOOST_PROFILE.reef);this.keyboardAir=true;}
+  return true;
+ }
+ queueAirBoost(brake=false){return this.stage==='air'&&this.airBoost?.queue?.({allowed:canBoostReefCraft(this.reefPlane),brake})===true;}
  clearAirBoostRequest(){this.airBoost?.clearPending();}
  boostRead(){return this.stage==='air'&&this.reefPlane&&!this.reefPlane.onDeck?this.airBoost?.read(canBoostReefCraft(this.reefPlane)):null;}
  flightRead(){return this.reefPlane&&this.stage==='air'?reefFlightRead(this.reefPlane,this.preferAir):null;}

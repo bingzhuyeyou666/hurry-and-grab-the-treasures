@@ -1,6 +1,7 @@
 import {IslandsFreeAirMission,islandAirGate} from './islands-free-air-mission.mjs';
 import {createWorldAirControl} from './islands-free-air-controls.mjs';
 import {createAirBoost,AIR_BOOST_PROFILE} from './arcade-air-boost.mjs';
+import {createHeldFlightEnergy} from './keyboard-led-flight.mjs';
 import {nodes} from '../routes.js';
 const DT=1/60, RUNWAY='A', LANDED=660;
 // A deliberately short independent in-air training start, outside the same
@@ -17,10 +18,11 @@ export function trainingAirStart(space){
 }
 export class IslandsFlightPractice extends IslandsFreeAirMission{
  constructor(options){super(options);this.airDrill=true;}
- go(){
+ go(mode=this.preferredAirMode){
   if(this.stage!=='ready')return false;
   const start=trainingAirStart(this.freeAirSpace);if(!start)return false;
-  this.airBoost=createAirBoost(AIR_BOOST_PROFILE.islands);
+  this.preferredAirMode=mode==='keyboard'?'keyboard':'legacy';
+  this.airBoost=this.preferredAirMode==='keyboard'?createHeldFlightEnergy(AIR_BOOST_PROFILE.islands):createAirBoost(AIR_BOOST_PROFILE.islands);
   this.flight=createWorldAirControl(start,this.freeAirSpace,this.airBoost);
   // Only the genuine return/landing permission is enabled. No rival, pursuit
   // interactions, checkpoint, challenge time, inventory or settlement exists.
@@ -35,7 +37,7 @@ export class IslandsFlightPractice extends IslandsFreeAirMission{
  airTick(input){
   // The same fixed flight steering, world collision volume and boost as the
   // normal original-islands return leg. Do not step or spawn a chase carrier.
-  this.syncPilot(this.flight.step({...input,allowAirBoost:true},DT));
+  this.syncPilot(this.flight.step({...input,allowAirBoost:true,airControlMode:this.preferredAirMode},DT));
   if(input.interact&&!this.previous.interact)this.requestAirLanding();
  }
  landingTick(){

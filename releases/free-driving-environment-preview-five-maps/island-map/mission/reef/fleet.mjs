@@ -1,3 +1,4 @@
+import {reefWingMayContact} from './reef-world-flight.mjs'
 import {tidalSkiEyes as stockSkiEyes} from '../tidal/tidal-ski-eyes.mjs'
 import {bindStockPickupCab} from '../tidal/tidal-pickup-cab.mjs'
 import cabCluster from '../fleet/pickup-cab-cluster.glb'
@@ -13,6 +14,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import planeSrc from '../fleet/air-A.glb'
 import truckSrc from '../fleet/pickup-v04.glb'
 import jetSrc from '../fleet/water-ski.glb'
+import {originalSkiHull} from '../tidal/physical-ski-body.mjs'
 import flyer from '../fleet/hero-fly.glb'
 import driver from '../fleet/hero-car.glb'
 import rider from '../fleet/hero-ski.glb'
@@ -29,6 +31,13 @@ import {V,SWITCH_A,SWITCH_B,clamp,ease,rampY,target,point,flightAttitude,firstRu
 // The same stock air-A seating anchor, with room to see both physical reef gates.
 const reefAirLens=Object.freeze({neutralPitch:-.022,fov:70});
 const vec=(...a)=>new T.Vector3(...a)
+export function reefDisplayedGroundSpeed(r){
+ // After actual contact the normal hull updater is bypassed in White
+ // Reef; the old groundSpeed sample freezes. The player now coasts in
+ // the same Rapier world, so read that velocity, never the enemy's.
+ const v=r.physicalRecovery?.contact&&r.body?.linvel();
+ return v?Math.hypot(v.x,v.z):r.reefSki?.groundSpeed;
+}
 export async function assemble(scene){
  const loader=new GLTFLoader;
  const parsed=await Promise.all([planeSrc,truckSrc,jetSrc,flyer,driver,rider,transferSrc,...entries.map(i=>i[1])].map(bytes=>loader.parseAsync(embeddedBytes(bytes),'')));
@@ -95,7 +104,7 @@ export async function assemble(scene){
   gear.visible=mode!=='air'||s>-76;
   if(mode==='air'){
    place(plane,loc.x,loc.y,s,loc.yaw);
-   const {bank,pitch}=r.reefPlane?{bank:r.reefPlane.bank*(reduce?.48:1),pitch:r.reefPlane.pitch}:flightAttitude(s,r.steer,loc.pitch);
+   const {bank,pitch}=r.reefPlane?{bank:r.reefPlane.bank*((reduce&&!reefWingMayContact(r.reefPlane))?.48:1),pitch:r.reefPlane.pitch}:flightAttitude(s,r.steer,loc.pitch);
    plane.rotation.z=bank;plane.rotation.x=pitch;
    sit(pilot,seat(plane));
   }else if(mode==='apron'){
@@ -143,7 +152,7 @@ export async function assemble(scene){
   pickupCab.update(cabActive,r.reefTruck?.v,r.reefTruck?.steer);
   let physicalRivalDraw=null;
   const realContact=r.collisionRecoveryRead?.();
-  const bowActive=!!(r.reefSki&&mode==='sea'&&!r.done&&!realContact?.contact&&driverEye==='rider'&&(view==='run'||view==='paused'));
+  const bowActive=!!(r.reefSki&&mode==='sea'&&!r.done&&driverEye==='rider'&&(view==='run'||view==='paused'));
   if(realContact?.contact&&!rivalWreckVisual)rivalWreckVisual=createRivalWreckVisual(scene,foe);
   const wreck=rivalWreckVisual?.(mode==='sea'?realContact:null,reduce);
   if(mode==='sea'){
@@ -210,7 +219,9 @@ export async function assemble(scene){
    if(r.reefSki){const f=vec(-Math.sin(loc.yaw),0,-Math.cos(loc.yaw));eye.copy(player).addScaledVector(f,-4.62);eye.y+=2.09;aim.copy(player).addScaledVector(f,6);aim.y+=.48;}
    else follow(4.62,2.09,6,.48);camera.fov=59
   }
-  if(realContact?.contact&&(view==='run'||view==='paused'||view==='won')&&!reduce)frameWaterRecovery(eye,aim,player,foe.position,loc.yaw,realContact.ticks);
+  // The established two-boat frame stays on chase and results. Do
+  // not apply that external framing to the actual player's eye.
+  if(realContact?.contact&&!bowActive&&(view==='run'||view==='paused'||view==='won')&&!reduce)frameWaterRecovery(eye,aim,player,foe.position,loc.yaw,realContact.ticks);
   if(view==='won'&&!realContact?.contact){
    const a=.55+.14*Math.sin(clock*.6);
    eye.copy(player).add(vec(-3.6*Math.cos(a),1.53,-3.3*Math.sin(a)));
@@ -224,8 +235,11 @@ export async function assemble(scene){
    visualBank:seatBank,glass:flightGlass.count,body:plane.visible,pilot:pilot.visible,model:plane.position.toArray()}
    :r.reefTruck&&mode==='land'?{view:cabActive?'cab':'chase',eye:eye.toArray(),aim:aim.toArray(),
    near:camera.near,fov:camera.fov,frontSteer:r.reefTruck.steer,bodyPitch:loc.pitch,cab:pickupCab.read()}:r.reefSki&&mode==='sea'?{view:bowActive?'bow':'chase',eye:eye.toArray(),aim:aim.toArray(),
-   near:camera.near,fov:camera.fov,yaw:r.reefSki.yaw,rudder:r.reefSki.steer,groundKmH:r.reefSki.groundSpeed*3.6}:null,motion:actor.visible?actor.motion:mode,clear:apron.clearance,cargo:{id:selected,sha256:fingerprints[selected],visible:treasure.visible,where:view==='won'?'recovered':mode==='sea'?'enemy-boat':'in-transit'}}
+   near:camera.near,fov:camera.fov,yaw:r.reefSki.yaw,rudder:r.reefSki.steer,groundKmH:reefDisplayedGroundSpeed(r)*3.6}:null,motion:actor.visible?actor.motion:mode,clear:apron.clearance,cargo:{id:selected,sha256:fingerprints[selected],visible:treasure.visible,where:view==='won'?'recovered':mode==='sea'?'enemy-boat':'in-transit'}}
  }
+ // Use this map's actual rendered jet source. It is the same asset whose
+ // lower-hull convex fit is already derived in the Tide Port build.
+ update.reefContactHull=()=>originalSkiHull(embeddedBytes(jetSrc))
  return bindPaint(update,{'air-A':plane,'pickup-v04':truck,'water-ski':jet})
 }
 

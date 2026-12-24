@@ -1,3 +1,4 @@
+import {conformRidgeMergeSurface} from './ridge-merge-road.mesh.mjs';
 // Cloud Ridge Reservoir: original fantasy coordinates, world +Y up; input p=[x,y,s] for s=-z.
 import {Vector3,CatmullRomCurve3} from 'three'
 export const DT=1/120, LIMIT=82, SWITCH_A=6.25, SWITCH_B=4.35, V=2.06, TIDE=0;
@@ -105,6 +106,8 @@ function strip(id,d0,d1,steps=1){
  }
  return {pos,uv,idx}
 }
+// Original visible runway concrete slab, also the game tyre support.
+export const RIDGE_RUNWAY_SLAB=Object.freeze([0,25.92,-37,21,1.18,79]);
 export function deck(){
  // Merge tied edge vertices at fork and docking entry; there is one index buffer, not overlapping lane strips.
  const splits=[['scenic',0,landCommit],['scenic',landCommit,course.scenic[1]-sharedEnd],['switchback',landCommit,course.switchback[1]-sharedEnd],['scenic',course.scenic[1]-sharedEnd,course.scenic[1]]];
@@ -125,7 +128,7 @@ export function deck(){
  // A broad apron is isolated from the spline road; both contact surfaces are flushed at the join.
  const off=vertices.length/3;vertices.push(-10,26.6,72,10,26.6,72,-3.18,26.6,0,3.18,26.6,0);
  uv.push(-2,-14.4,2,-14.4,-.636,0,.636,0);index.push(off,off+1,off+2,off+1,off+3,off+2);
- return {position:new Float32Array(vertices),uv:new Float32Array(uv),index:new Uint32Array(index)}
+ return conformRidgeMergeSurface({position:new Float32Array(vertices),uv:new Float32Array(uv),index:new Uint32Array(index)})
 }
 export const solids=[];
 function add(id,type,x,y,z,hx,hy,hz,yaw=0,pitch=0){
@@ -145,6 +148,12 @@ for(const [id,s,l] of [['quiet',3,1.05],['rapid',4,-2.1],['rapid',6,2.2]]){
  add('float-'+id+s,'float',a.x,.38,a.z,id==='quiet'?1.35:1.62,.54,1.68,a.yaw)
 }
 for(const x of [-63,77])add('arch-pier-'+x,'support',x,4.52,-278,2.93,5.29,5.82)
+// Exact visible waterline base on the east end of the arch bridge.
+export const eastBridgeAbutment=Object.freeze({
+ id:'east-bridge-abutment',type:'support',
+ center:Object.freeze({x:100,y:5.2,z:-278}),
+ half:Object.freeze({x:7,y:5.15,z:6})
+});
 export const obstacles=solids.filter(p=>p.type==='float');
 export const mission={key:'ridge-reservoir',title:'云脊水库',legends:label,course,point,deck,solids,obstacles,rings,target,width,margin,stations:{airToLand:[firstRun,firstLand],landToSea:[lastLand,firstWater]}};
 

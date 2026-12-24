@@ -1,9 +1,11 @@
+import {keyboardFlightAxes,keyboardTurnProfile,keyboardBank} from '../keyboard-led-flight.mjs'
 import {scenarioFlightAxes} from '../game-flight-pointer.mjs'
+import {LEFT_WING_BOUNDARY} from '../air-a-wing-boundary.mjs'
 // Arcade model for the existing fictional Tidal Port player craft. State and
 // collision envelope are world coordinates; scenery beacons are only missions.
-import {V,DT,clamp,point,altitude,axis,rings} from './routes.mjs'
+import {V,DT,clamp,ease,point,altitude,axis,rings,deck} from './routes.mjs'
 import {FIT_AIRFRAME} from './airframe-contact.mjs'
-import {approachLights,approachShips,runwaySlab,runwayStores,runwayTower} from './approach-art.mjs'
+import {approachLights,approachShips,runwaySlab,portSlabVertical,runwayStores,runwayTower} from './approach-art.mjs'
 const move=(x,to,max)=>x+clamp(to-x,-max,max);
 const angle=x=>Math.atan2(Math.sin(x),Math.cos(x));
 export const AIR_BOX=Object.freeze({minX:-69,maxX:76,far:328,near:4,high:78});
@@ -50,6 +52,68 @@ function obstacle(x,y,z,yaw,pitch,bank){
  }
  return null;
 }
+// Reuse the actual road/contact trimesh and visible concrete slab. No
+// changes to the original wheel qualification, approach envelope or route.
+const [slabX,slabStation,slabWidth,slabLength]=runwaySlab;
+const slabTop=portSlabVertical.centre+portSlabVertical.height/2;
+const runwayRows=(()=>{
+ const mesh=deck(),rows=new Map();
+ for(let i=0;i<mesh.position.length;i+=3){
+  const x=mesh.position[i],y=mesh.position[i+1],z=mesh.position[i+2];
+  if(z<0)continue;
+  let row=rows.get(z);if(!row)rows.set(z,row={z,min:x,max:x,y});
+  row.min=Math.min(x,row.min);row.max=Math.max(x,row.max);
+ }
+ return [...rows.values()].sort((a,b)=>a.z-b.z);
+})();
+function slabOutside(x,z){
+ return Math.max(0,Math.abs(x-slabX)-slabWidth/2,Math.abs(z+slabStation)-slabLength/2);
+}
+export function tideWingMayContact({x,y,z}){
+ return y<=V+6.8&&slabOutside(x,z)<=6.8;
+}
+function pavement(x,z){
+ let height=slabOutside(x,z)===0?slabTop:-Infinity;
+ if(z<runwayRows[0].z||z>runwayRows.at(-1).z)return height;
+ let lo=0,hi=runwayRows.length-1;
+ while(hi-lo>1){const mid=(lo+hi)>>1;if(z<runwayRows[mid].z)hi=mid;else lo=mid;}
+ const a=runwayRows[lo],b=runwayRows[hi],u=(z-a.z)/(b.z-a.z);
+ if(x>=a.min+(b.min-a.min)*u&&x<=a.max+(b.max-a.max)*u)height=Math.max(height,a.y+(b.y-a.y)*u);
+ return height;
+}
+export function tidalWingClearance(p){
+ if(!tideWingMayContact(p))return null;
+ const c=Math.cos(p.bank),s=Math.sin(p.bank),cp=Math.cos(p.pitch),sp=Math.sin(p.pitch),cy=Math.cos(p.yaw),sy=Math.sin(p.yaw);
+ let nearest=null;
+ for(const [l,h,u] of LEFT_WING_BOUNDARY)for(const side of [-1,1]){
+  const x0=side*l*c-h*s,y0=side*l*s+h*c,z0=y0*sp+u*cp;
+  const x=p.x+x0*cy+z0*sy,z=p.z-x0*sy+z0*cy,y=p.y+y0*cp-u*sp;
+  const surface=pavement(x,z),depth=y-surface;
+  if(Number.isFinite(depth)&&(!nearest||depth<nearest.depth))nearest={x,y,z,surface,depth};
+ }
+ return nearest;
+}
+// A/D heading corrections should not silently add an excessive *automatic*
+// wing tilt close to the actual slab. Fade only the turn-added bank target,
+// within the original smoothing law. Full player-requested Q/E (and mouse
+// micro-roll) remains separate; no movement, yaw, pitch or input is replaced.
+export function tidalAutomaticBankWeight(p){
+ const near=1-ease(slabOutside(p.x,p.z)/6.8);
+ const height=ease((p.y-V-.48)/3.10);
+ return 1-near*(1-height);
+}
+function firstWingContact(old,next){
+ if((tidalWingClearance(next)?.depth??Infinity)>0)return null;
+ const pose=t=>({x:old.x+(next.x-old.x)*t,y:old.y+(next.y-old.y)*t,z:old.z+(next.z-old.z)*t,
+  yaw:angle(old.yaw+angle(next.yaw-old.yaw)*t),bank:old.bank+(next.bank-old.bank)*t,pitch:old.pitch+(next.pitch-old.pitch)*t});
+ if((tidalWingClearance(old)?.depth??Infinity)<=0)return pose(0);
+ let lo=0,hi=1;
+ for(let k=0;k<13;k++){
+  const t=(lo+hi)*.5;
+  if((tidalWingClearance(pose(t))?.depth??Infinity)<=0)hi=t;else lo=t;
+ }
+ return pose(hi);
+}
 function signed(a,b){return -(a.x-b.x)*Math.sin(b.yaw)-(a.z-b.z)*Math.cos(b.yaw);}
 export function crossedBeacon(a,b,g){
  const d0=signed(a,g),d1=signed(b,g);
@@ -66,25 +130,34 @@ export function flightAdvice(f){
  const index=f.rings.findIndex(v=>v===null),q=airBeacons[index],look=q?angle(Math.atan2(-(q.x-f.x),f.z-q.z)-f.yaw):0;
  const room=f.x< AIR_BOX.minX+13||f.x>AIR_BOX.maxX-13||f.z>AIR_BOX.far-13||f.z<AIR_BOX.near+1;
  const stopRoom=Math.max(0,(f.v*f.v-.85*.85)/(2*23.20));
+ // Advisory only: a brief continuation of the actual descent plus either
+ // permitted game roll at the current visible pavement, never a motion command.
+ const cautionPose={...f,y:f.y+Math.min(0,f.dy)*.35};
  return {degree,height:f.y,vertical:f.dy,index,look,near,ground:f.ground,park:f.park,room,stopRoom,
   lateral:f.x,speed:f.v,onApproach:f.y<15&&Math.abs(f.x)<4.6&&Math.cos(f.yaw)>.974,
   runwayAligned:Math.abs(f.x)<=1.05&&Math.cos(f.yaw)>.990,runwayDistance:f.z-RUNWAY.parkFrom,
-  pastParkBox:f.ground&&f.z<RUNWAY.parkTo};
+  pastParkBox:f.ground&&f.z<RUNWAY.parkTo,
+  wingAdvisory:!f.ground&&tideWingMayContact(cautionPose)&&[-.82,.82].some(bank=>(tidalWingClearance({...cautionPose,bank})?.depth??Infinity)<1.25),
+  wingRisk:!f.ground&&Math.abs(f.bank)>.13&&(tidalWingClearance(f)?.depth??Infinity)<1.35};
 }
 export function flightStep(f,input,onMark=()=>{},boost=null){
- const before={x:f.x,y:f.y,z:f.z},oldGround=f.ground,brake=!!input.brake,gas=!!input.gas&&!brake;
- const {turn:control,lift}=scenarioFlightAxes(input,!oldGround,DT);
+ const before={x:f.x,y:f.y,z:f.z,yaw:f.yaw,bank:f.bank,pitch:f.pitch},oldGround=f.ground,brake=!!input.brake,gas=!!input.gas&&!brake;
+ const kb=input.airControlMode==='keyboard'&&!oldGround;
+ const {turn:control,lift,roll}=kb?keyboardFlightAxes(input,true,DT):scenarioFlightAxes(input,!oldGround,DT);
  const lo=f.ground?0:12,hi=30;
  const initial=oldGround?f.v:(boost?.normalSpeed(f.v)??f.v);
  const normal=clamp(initial+(gas?(f.ground?(initial<19?3.8:-1.7):8.2):f.ground?-1.7:-.9)*DT-(brake?(f.ground?21.5:13):0)*DT,lo,hi);
- f.v=normal+(boost?.step(DT,{allowed:f.y>6&&!oldGround,brake,normalSpeed:normal,ground:oldGround})??0);
- const want=control*(oldGround?.52*clamp(f.v/5):.62-.17*clamp((f.v-12)/18));
- f.turn=oldGround&&f.v<.03?0:move(f.turn,want,DT*(want*f.turn<0?2.55:control?1.62:2.49));
+ f.v=normal+(boost?.step(DT,{allowed:f.y>6&&!oldGround,brake,normalSpeed:normal,ground:oldGround,held:kb&&input.airBoostHeld===true})??0);
+ const want=control*(oldGround?.52*clamp(f.v/5):(.62-.17*clamp((f.v-12)/18))*(kb?keyboardTurnProfile.rateScale:1));
+ const cross=want*f.turn<0,slew=cross?2.55:control?1.62:2.49;
+ const feel=kb?(cross?keyboardTurnProfile.reverseScale:control?keyboardTurnProfile.riseScale:keyboardTurnProfile.releaseScale):1;
+ f.turn=oldGround&&f.v<.03?0:move(f.turn,want,DT*slew*feel);
  f.yaw=angle(f.yaw-f.turn*DT);
  f.dy=oldGround?0:move(f.dy,lift*(lift<0?14.8:10.1),DT*(lift?29:30));
  const yHigh=f.y>=AIR_BOX.high&&f.dy>0;
  if(yHigh)f.dy=0;
- f.bank=move(f.bank,oldGround?0:-f.turn*.49,.66*DT);
+ const autoBank=tidalAutomaticBankWeight(f);
+ f.bank=move(f.bank,oldGround?0:kb?keyboardBank(-f.turn*.38*autoBank,-roll):-f.turn*.49*autoBank,(kb?2.36:.66)*DT);
  f.pitch=move(f.pitch,oldGround?0:.015*f.dy,.79*DT);
  const x=f.x-Math.sin(f.yaw)*f.v*DT,z=f.z-Math.cos(f.yaw)*f.v*DT;
  if(x<AIR_BOX.minX||x>AIR_BOX.maxX||z>AIR_BOX.far||z<AIR_BOX.near)return 'outside';
@@ -97,9 +170,11 @@ export function flightStep(f,input,onMark=()=>{},boost=null){
  if(object)return object;
  if(!strip&&y<=V+.01&&Math.abs(x)<=runwaySlab[2]/2&&Math.abs(z+runwaySlab[1])<=runwaySlab[3]/2)return 'off-runway';
  if(y<.44)return 'water-contact';
+ const contact=firstWingContact(before,{x,y,z,yaw:f.yaw,bank:f.bank,pitch:f.pitch});
+ if(contact){Object.assign(f,contact);return 'wing-touch';}
  if(!oldGround&&strip&&y<=RUNWAY.y){
   if(f.v>22.6||Math.cos(f.yaw)<.969||f.dy< -5.9)return 'hard-landing';
-  y=RUNWAY.y;f.ground=true;f.dy=0;f.pitch=0;f.bank=0;f.touchAt=z;
+  y=RUNWAY.y;f.ground=true;f.dy=0;f.touchAt=z;
  }
  f.x=x;f.y=y;f.z=z;
  if(!oldGround)for(const [i,g]of airBeacons.entries()){

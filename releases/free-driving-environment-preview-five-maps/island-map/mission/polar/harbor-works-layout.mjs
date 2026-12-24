@@ -7,6 +7,11 @@ export const pods=Object.freeze([
  {a:8.1,l:5.00,w:3.60,h:2.51,z:.36,tone:0x546275},
  {a:13.45,l:3.85,w:3.30,h:1.89,z:.17,tone:0x4c586a}
 ].map(Object.freeze));
+// Real waterline parts shared by the visible mesh and the free-water colliders.
+export const wharfWaterSlab=Object.freeze({id:'harbor-works-slab',a:.05,y:.12,z:0,w:32.9,h:.47,d:8.30});
+export const wharfWaterFenders=Object.freeze(Array.from({length:10},(_,i)=>Object.freeze({
+ id:'harbor-works-fender-'+i,a:-14.75+i*3.22,y:.015,z:4.17,w:.42,h:.53,d:.22
+})));
 export const localToWorld=(a,y,z)=>{
  const C=Math.cos(wharf.angle),S=Math.sin(wharf.angle);return [wharf.x+a*C+z*S,y,-wharf.s-a*S+z*C];
 };

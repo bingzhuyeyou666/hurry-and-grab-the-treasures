@@ -1,11 +1,11 @@
 /* Original offline sound design for Archipelago Pursuit. No samples, network or game logic. */
 export const DEFAULT_VOLUME = .32;
 export const CUE_SECONDS = Object.freeze({
-  pickup:.21, use:.33, collision:.29, stalled:.48, restart:.43, swap:.38,
+  pickup:.21, use:.33, collision:.29, stopped:.19, stalled:.48, restart:.43, swap:.38,
   confirm:.13, warning:.30, tick:.14, final:.27, success:.44, failed:.42
 });
-const PRIORITY = {pickup:2,use:2,collision:2,stalled:3,restart:3,swap:3,confirm:1,warning:1,tick:1,final:2,success:3,failed:3};
-const REFRACTORY = {pickup:.14,use:.18,collision:.20,stalled:.38,restart:.27,swap:.36,confirm:.16,warning:.8,tick:.59,final:.46,success:.6,failed:.6};
+const PRIORITY = {pickup:2,use:2,collision:2,stopped:2,stalled:3,restart:3,swap:3,confirm:1,warning:1,tick:1,final:2,success:3,failed:3};
+const REFRACTORY = {pickup:.14,use:.18,collision:.20,stopped:.54,stalled:.38,restart:.27,swap:.36,confirm:.16,warning:.8,tick:.59,final:.46,success:.6,failed:.6};
 const ENGINES = {
   // Hz at idle, speed span, throttle lift, harmonics, loaded color, airflow band, gain.
   air:   {base:48, span:42, lift:6, partials:[1,.48,.18,.05,.18,.03,.10], color:540, breath:840, tone:.090, wind:.071, chop:4, depth:.08},
@@ -171,6 +171,8 @@ export function createDriveGraph(ctx, {analyzer=false, destination=ctx.destinati
       case 'pickup': tone(.105,680,760,.105);tone(.13,980,1060,.102,.068);break;
       case 'use': tone(.16,560,340,.105,0,'triangle');tone(.16,445,420,.09,.092);tone(.14,610,570,.07,.171);break;
       case 'collision': puff(.195,203,.16);tone(.25,108,54,.113,0,'sine',.018);break;
+      // Remote hull lost power. A short falling tone, not another crash, win or warning.
+      case 'stopped': tone(.17,418,189,.079,0,'triangle',.021);break;
       case 'stalled': puff(.145,190,.154);tone(.23,125,48,.139,0,'triangle',.017);tone(.17,85,48,.103,.17,'triangle');tone(.13,61,36,.078,.31);break;
       case 'restart': puff(.18,370,.063);tone(.205,57,117,.11,0,'triangle');tone(.23,110,166,.104,.171,'triangle');tone(.061,422,448,.063,.32);break;
       case 'swap': tone(.199,278,290,.076);tone(.188,420,443,.105,.051,'triangle');tone(.188,646,630,.094,.117);break;
@@ -314,6 +316,13 @@ export function createDriveAudio({onStatus, contextFactory}={}) {
     current=current.filter(g=>g.end>t);
     if(t-(history[name]??-Infinity)<REFRACTORY[name])return false;
     if(name==='collision'&&current.some(g=>g.name==='stalled'))return false;
+    // If the real impact follows immediately, play that clear feedback in
+    // preference to layering the remote power-loss tone with it.
+    if(name==='stopped'&&current.some(g=>g.name==='collision'||g.name==='stalled'))return false;
+    if(name==='collision'||name==='stalled'){
+      for(const g of current)if(g.name==='stopped')g.cut(t);
+      current=current.filter(g=>g.name!=='stopped');
+    }
     if(name==='stalled'){
       for(const g of current)if(g.name==='collision')g.cut(t);
       current=current.filter(g=>g.name!=='collision');

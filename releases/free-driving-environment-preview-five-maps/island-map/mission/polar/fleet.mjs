@@ -1,9 +1,10 @@
+import {polarWingMayContact} from './polar-world-flight.mjs'
 import {createRivalWreckVisual,frameWaterRecovery} from '../maps/rival-wreck-visual.mjs'
 import {AIR_EYE,AIR_LENS,airViewAim} from '../air-view.mjs'
 import {cabGlassOnly} from '../truck-view.mjs'
 import {driverLensFov} from '../driver-lens.mjs'
 import {observeFlightChase} from '../game-flight-pointer.mjs'
-import {tidalSkiEyes as stockSkiEyes} from '../tidal/tidal-ski-eyes.mjs'
+import {tidalSkiEyes as stockSkiEyes,TIDAL_SEATED_SKI_PROFILE} from '../tidal/tidal-ski-eyes.mjs'
 import {bindTidalPickupCab as bindVerifiedStockPickupCab} from '../tidal/tidal-pickup-cab.mjs'
 import cabCluster from '../fleet/pickup-cab-cluster.glb'
 import {makePickupFrame58,posePickupLamps58} from './pickup-light-r58.mjs'
@@ -14,6 +15,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import planeSrc from '../fleet/air-A.glb'
 import truckSrc from '../fleet/pickup-v04.glb'
 import jetSrc from '../fleet/water-ski.glb'
+import {originalSkiHull} from '../tidal/physical-ski-body.mjs'
 import flyer from '../fleet/hero-fly.glb'
 import driver from '../fleet/hero-car.glb'
 import rider from '../fleet/hero-ski.glb'
@@ -30,10 +32,10 @@ import {polarLookback,POLAR_LOOKBACK} from './lookback.mjs'
 // illuminated snow horizon and high approach gates, not brighter scene lights.
 const polarAirLens=Object.freeze({neutralPitch:.022,fov:68});
 const vec=(...a)=>new T.Vector3(...a)
-// The shipped hull/seat and rider model are byte-identical to Tide Port's.
-// Keep the real eye and a level horizon with slightly more sky above the
-// lights across the fjord, without changing exposure or the water.
-const polarSkiLens=Object.freeze({slope:-.54,fov:81,pitchCarry:.43});
+// The shipped hull and baked rider are exactly the verified Tide Port assets.
+// Use their actual seated face correspondence, but Polar's own fixed pitch
+// leaves the real symbol above the pursuit boat readable at close approach.
+const polarSkiLens=Object.freeze({eye:TIDAL_SEATED_SKI_PROFILE.eye,slope:-.48,fov:81,pitchCarry:.43});
 export async function assemble(scene,options={}){
  const loader=new GLTFLoader;
  const parsed=await Promise.all([planeSrc,truckSrc,jetSrc,flyer,driver,rider,transferSrc,...entries.map(i=>i[1])].map(bytes=>loader.parseAsync(embeddedBytes(bytes),'')));
@@ -108,7 +110,7 @@ export async function assemble(scene,options={}){
   gear.visible=mode!=='air'||s>-76;
   if(mode==='air'){
    place(plane,loc.x,loc.y,s,loc.yaw);
-   const {bank,pitch}=r.polarPlane?{bank:r.polarPlane.bank*(reduce?.46:1),pitch:r.polarPlane.pitch}:flightAttitude(d,r.steer,loc.pitch,r.vertical);
+   const {bank,pitch}=r.polarPlane?{bank:r.polarPlane.bank*(reduce&&!polarWingMayContact(r.polarPlane) ? .46 : 1),pitch:r.polarPlane.pitch}:flightAttitude(d,r.steer,loc.pitch,r.vertical);
    plane.rotation.z=bank;plane.rotation.x=pitch;
    sit(pilot,seat(plane));
   }else if(mode==='apron'){
@@ -191,7 +193,7 @@ export async function assemble(scene,options={}){
   };
   const cabActive=!!(cab&&r.polarTruck&&mode==='land'&&!r.done&&!lookRear&&driverEye==='rider'&&
     (view==='run'||view==='paused'));
-  const skiEye=!!(mode==='sea'&&r.polarSki&&!r.done&&!realContact?.contact&&driverEye==='rider'&&
+  const skiEye=!!(mode==='sea'&&r.polarSki&&!r.done&&driverEye==='rider'&&
     (view==='run'||view==='paused'));
   cab?.update(cabActive,r.polarTruck?.v,r.polarTruck?.steer);
   camera.fov=55;
@@ -253,7 +255,9 @@ export async function assemble(scene,options={}){
     aim.copy(player).addScaledVector(f,6.0);aim.y+=.48;
    }else follow(4.62,2.09,6,.48);camera.fov=59
   }
-  if(realContact?.contact&&(view==='run'||view==='paused'||view==='won')&&!reduce)frameWaterRecovery(eye,aim,player,foe.position,loc.yaw,realContact.ticks);
+  // A live contact does not change the selected seat. Frame both hulls
+  // only from chase or the existing results view, never from the bow eye.
+  if(!skiEye&&realContact?.contact&&(view==='run'||view==='paused'||view==='won')&&!reduce)frameWaterRecovery(eye,aim,player,foe.position,loc.yaw,realContact.ticks);
   if(view==='won'&&!realContact?.contact){
    const a=.55+.14*Math.sin(clock*.6);
    eye.copy(player).add(vec(-3.6*Math.cos(a),1.53,-3.3*Math.sin(a)));
@@ -273,6 +277,8 @@ export async function assemble(scene,options={}){
    yaw:r.polarSki.yaw,rudder:r.polarSki.rud,groundKmH:r.polarSki.groundSpeed*3.6
   }:null,opticalExclusions:[foe,falseBoat,guard,glance,treasure],motion:actor.visible?actor.motion:mode,clear:apron.clearance,cargo:{id:selected,sha256:fingerprints[selected],visible:treasure.visible,where:view==='won'?'recovered':mode==='sea'?'enemy-boat':'in-transit'}}
  }
+ // Obtain the exact stock hull the Polar fleet actually drew at .64.
+ update.polarContactHull=()=>originalSkiHull(embeddedBytes(jetSrc))
  return bindPaint(update,{'air-A':plane,'pickup-v04':truck,'water-ski':jet})
 }
 

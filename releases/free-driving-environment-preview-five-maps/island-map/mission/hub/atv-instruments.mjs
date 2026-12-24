@@ -1,11 +1,11 @@
 /* Tidal Port quad readout. Only live Rack/Rapier drive data enters here.
    No invented gearbox, condition, or limits; route and recovery remain with the map. */
 const finite=Number.isFinite;
-export function atvDisplay({speedKmH,signedSpeed,blocked,braking}={}){
+export function atvDisplay({speedKmH,signedSpeed,blocked,braking,impactCoast}={}){
   const speed=finite(speedKmH)&&speedKmH>=0?String(Math.round(speedKmH)):'—';
   const backing=finite(signedSpeed)&&signedSpeed<-.05;
-  const action=backing?'reverse':blocked?'stopped':braking&&finite(signedSpeed)&&signedSpeed>.05?'brake':'';
-  const status={reverse:'倒车',stopped:'撞停',brake:'减速'}[action]||'';
+  const action=impactCoast&&blocked?'impact-coast':backing?'reverse':blocked?'stopped':braking&&finite(signedSpeed)&&signedSpeed>.05?'brake':'';
+  const status={reverse:'倒车',stopped:'撞停',brake:'减速','impact-coast':'碰后漂移'}[action]||'';
   return {speed,action,status};
 }
 export function createAtvInstruments(doc,toggle){
@@ -15,7 +15,7 @@ export function createAtvInstruments(doc,toggle){
   const hidden=(e,v)=>{if(e.hidden!==v)e.hidden=v};
   const text=(e,v)=>{if(e.textContent!==v)e.textContent=v};
   const attr=(e,k,v)=>{if(v){if(e.getAttribute(k)!==v)e.setAttribute(k,v)}else if(e.hasAttribute(k))e.removeAttribute(k)};
-  button.addEventListener('click',()=>{if(!root.hidden)toggle()});
+  button.addEventListener('click',event=>{if(!root.hidden)toggle(event)});
   return {paint(next={}){
     const available=!!next.possible,rider=available&&next.view==='rider';
     const pickup=next.kind==='pickup',boat=next.kind==='boat';

@@ -2,7 +2,8 @@ import {physicalSkiPracticeClass} from './physical-ski-practice.mjs'
 import {deployFormalSki} from './formal-rapier-ski.mjs'
 import {deployFormalPickup} from './formal-rapier-pickup.mjs'
 import {physicalPickupPracticeClass} from './physical-pickup-practice.mjs'
-import {createAirBoost} from '../arcade-air-boost.mjs'
+import {createAirBoost,AIR_BOOST_PROFILE} from '../arcade-air-boost.mjs'
+import {createHeldFlightEnergy} from '../keyboard-led-flight.mjs'
 import {clearPhysicalRecovery,preparePhysicalRecovery,admitPhysicalContact,stepPhysicalFinish,physicalRecoveryPose} from './physical-recovery.mjs'
 import {releaseBrakeIntent} from '../maps/free-pickup-brake-intent.mjs'
 import {initTruck,tickTruck} from './default-pickup-contact.mjs'
@@ -54,6 +55,10 @@ export class Race{
   if(this.stage!=='air'||this.ticks!==0||this.intercept.enabled||!this.options.freeBoat||(!enabled&&this.formalRapierSki))return false;
   this.physicalFinish=enabled===true;return true
  }
+ setTidalContactGeometry(resources){
+  if(this.stage!=='air'||this.ticks!==0||!this.physicalFinish||typeof resources!=='function')return false;
+  this.tidalExactContactSource=resources;return true;
+ }
  collisionRecoveryRead(){return physicalRecoveryPose(this)}
  setLandVehicle(id){
   if(!this.options.atvTrial||(id!==ATV&&id!==PICKUP)||this.stage!=='air'||this.ticks!==0)return false;
@@ -71,8 +76,8 @@ export class Race{
  }
  rival(){return fleetPose(this.pursuit,target(this.t,this.token))}
  reset(){
-  this.airBoost?.release();this.airBoost=this.options.freeAir?createAirBoost():null;
-  clearPhysicalRecovery(this);this.physicalFinish=false;
+  this.airBoost?.release();this.keyboardAir=false;this.airBoost=this.options.freeAir?createAirBoost():null;
+  clearPhysicalRecovery(this);this.physicalFinish=false;this.tidalExactContactSource=null;
   this.pursuit=null;this.recoveryPath=null;this.landingHeld=0;this.formalRapierPickup=false;this.formalRapierSki=false;this.formalSkiResources=null;this.dockEntryPhysical=null;
   this.parkedBodies=clearParkedAirframe(this,this.parkedBodies);
   stopBoat(this);this.unload();this.stage='air';this.branch='air';this.t=0;this.ticks=0;this.s=-277;this.v=19;this.offset=0;this.steer=0;this.timeInStage=0;
@@ -108,6 +113,12 @@ export class Race{
  // released direction (or both when the input owner clears all held keys).
  releaseControl(action){
   this.formalRigidSki?.release(action);
+  // The ATV arms reverse only during one continuous brake-only hold.
+  // A pedal edge or input-owner clear can arrive between fixed updates.
+  // Re-arm from zero without touching drive momentum, pose or contact.
+  if(this.atv&&(action===undefined||action==='brake'||action==='gas')){
+   this.atv.reverseHeld=0;this.atv.reversing=false;
+  }
   // A true release may occur between two fixed updates. Leave the old
   // rolling/rear-contact direction intact until its ordinary update.
   if(action===undefined||action==='brake'){
@@ -137,6 +148,7 @@ export class Race{
  }
  step(input={}){
   if(this.done)return;
+  if(this.ticks===0&&input.airControlMode==='keyboard')this.setKeyboardAir();
   if(this.physicalRecovery?.contact){
    if(stepPhysicalFinish(this)){
     this.recoveryPath=this.physicalRecovery.contact.method;this.tagged=true;this.enter('won');
@@ -310,7 +322,12 @@ export class Race{
    if(!this.physicalFinish&&catchWindow(this.pursuit,f,player,3.7,2.35)){this.recoveryPath=f.hp===0?'durability':'item';this.tagged=true;this.enter('won')}
    else if(pursuedExit(this.pursuit)||this.s>f.s+3.7||this.s>course[this.branch][1]+.16)this.enter('lost')
  }
- queueAirBoost(brake=false){return this.stage==='air'&&!!this.fly&&this.airBoost?.queue({allowed:!this.fly.ground&&this.fly.y>6,brake})===true;}
+ setKeyboardAir(){
+  if(this.stage!=='air'||this.ticks!==0||!this.fly)return false;
+  if(!this.keyboardAir){this.airBoost=createHeldFlightEnergy(AIR_BOOST_PROFILE.tidal);this.keyboardAir=true;}
+  return true;
+ }
+ queueAirBoost(brake=false){return this.stage==='air'&&!!this.fly&&this.airBoost?.queue?.({allowed:!this.fly.ground&&this.fly.y>6,brake})===true;}
  clearAirBoostRequest(){this.airBoost?.clearPending();}
  flightRead(){return this.fly&&this.stage==='air'?{...flightAdvice(this.fly),boost:this.fly.ground?null:this.airBoost?.read(this.fly.y>6)}:null;}
  pursuitRead(){return pursuitHint(this.pursuit,{s:this.s,x:this.location.x})}

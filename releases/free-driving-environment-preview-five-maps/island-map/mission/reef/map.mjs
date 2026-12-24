@@ -1,35 +1,51 @@
 import {airBoostText} from '../arcade-air-boost.mjs'
 import {buildWorld} from './art.mjs'
-import {assemble} from './fleet.mjs'
+import {assemble,reefDisplayedGroundSpeed} from './fleet.mjs'
 import {initPhysics,Race} from './sim.mjs'
 import {DT,LIMIT,stageName,label,pockets,rings,target,clamp} from './routes.mjs'
 import {pilot} from './pilot.mjs'
-import {canReefDock} from './reef-world-pickup.mjs'
+import {canReefDock,reefDockCue} from './reef-world-pickup.mjs'
 import {reefShoalGuide} from './shoal-guide.mjs'
 import {reefFixtureLookahead,waterFixtureText} from '../maps/water-fixture-lookahead.mjs'
 // The air route is only selectable while its own two cards are shown.
 const hasAirRouteChoice=r=>r.stage==='air'&&!r.airline&&(!r.reefPlane||r.s< -229);
+function reefDockText(cue,key){
+ const brake=key('brake');
+ if(cue==='past-brake')return '已驶过 B2 青框 · '+brake+' 先刹停';
+ if(cue==='past-stopped')return '已驶过 B2 青框 · 停稳后松开 '+brake+'，再长按倒回框内';
+ if(cue==='past-returning')return '正在倒回 B2 · 入框后松开 '+brake+'，等车停稳';
+ if(cue==='in-frame-returning')return '已倒入 B2 青框 · 松开 '+brake+'，等车停稳';
+ if(cue==='past-realign')return '已驶过 B2 青框 · 先停稳，看清空间后低速重新对准';
+ if(cue==='beside')return '车在 B2 青框旁 · 低速对准框内再停车';
+ if(cue==='in-frame-heading')return '车头未对正 B2 · 停稳后松开 '+brake+'，再长按倒出，沿码头方向重新驶入';
+ if(cue==='in-frame-backing-out')return '正倒出 B2 · 退到有空间处，再低速对准驶入';
+ if(cue==='in-frame-realign')return '车头未对正 B2 · 看清周围空间，低速重新对准';
+ return '';
+}
 export const reef=Object.freeze({
  availableRouteChoice:r=>r.stage!=='air'||hasAirRouteChoice(r),
- id:'white-reef-lagoon',prepare:(r,_key,settings)=>r.setPhysicalFinish(settings.physicalFinish===true),options:Object.freeze({freeFlight:true,freeLand:true,freeWater:true}),step:DT,limit:LIMIT,initPhysics,Race,assemble,buildWorld,pilot,
+ id:'white-reef-lagoon',prepare:(r,_key,settings,visualShell)=>{
+  if(r.setPhysicalFinish(settings.physicalFinish===true)&&r.physicalFinish&&typeof visualShell==='function')
+   r.setReefRecoveryShell(visualShell)
+ },options:Object.freeze({freeFlight:true,freeLand:true,freeWater:true}),step:DT,limit:LIMIT,initPhysics,Race,assemble,buildWorld,pilot,
  timeout:'reef-timeout',missed:'reef-missed',
  failure:r=>r.airFailure?'reef-missed':null,
- failureText:(r,scene)=>scene?.airFailure?'未在白礁长跑道安全停稳。对正跑道、缓降并刹停在青框内后下机，可用同一藏品重试。':null,
+ failureText:(r,scene)=>scene?.airFailure==='wing-touch'?'机翼碰到白礁跑道。进场先回正、缓降并刹停青框内；可用同一藏品重试。':scene?.airFailure?'未在白礁长跑道安全停稳。对正跑道、缓降并刹停在青框内后下机，可用同一藏品重试。':null,
  label:'白礁泻湖',number:'04',
  ride:{speed:{0:32,2:[16,14.4],5:[17.4,18.3]},purpose:{0:'自己转向和升降，实际穿标，进入跑道停稳后换乘。',2:'按自己的方向行驶，湿沙减速，蓝标坡道可驶上高架。',5:'从泻湖栈桥自行转艇艏；低水深会托底，标柱有实体底座，外圈更深。'}},
- driverView:r=>(r.stage==='air'&&r.freeFlight===true&&Boolean(r.reefPlane))||(r.stage==='land'&&!!r.reefTruck&&r.freeLand)||(r.stage==='sea'&&!!r.reefSki&&!r.physicalRecovery?.contact),
+ driverView:r=>(r.stage==='air'&&r.freeFlight===true&&Boolean(r.reefPlane))||(r.stage==='land'&&!!r.reefTruck&&r.freeLand)||(r.stage==='sea'&&!!r.reefSki),
  pace:{air:32,truck:16,ski:18.3},inputs:['gas','brake','left','right','up','down','interact','jam','action'],
  controls:({jam,action,gas,brake,left,right,up,down,interact,climb=up,descend=down}={})=>({jam,action,gas,brake,left,right,climb,descend,interact}),
  locate:r=>r.sea==='reef'?'sea:reef-channel':r.sea==='outer'||!r.freeWater?'sea:reef-outer':'sea:reef-open',
  project:r=>{
   const f=r.rival(),phase=r.stage,choice=hasAirRouteChoice(r)?'air':phase==='apron'||phase==='land'&&!r.land?'land':phase==='land'&&r.branch==='sand'?'escape':phase==='dock'||phase==='sea'&&!r.sea&&(!r.reefSki||r.s<269)?'sea':null;
   const h=r.reefSki,yaw=h?.yaw??0;
-  const craft=h?{ground:h.groundSpeed,heading:(Math.round(-yaw*180/Math.PI)+360)%360,
+  const craft=h?{ground:reefDisplayedGroundSpeed(r),recoveryCoast:!!r.physicalRecovery?.contact,heading:(Math.round(-yaw*180/Math.PI)+360)%360,
    offset:Math.atan2(Math.sin(Math.atan2(-(f.x-r.location.x),f.s-r.s)-yaw),Math.cos(Math.atan2(-(f.x-r.location.x),f.s-r.s)-yaw))}:null;
   const plane=phase==='air'?r.reefPlane:null,air=r.flightRead();
   const gate=air?.group==='airReef'?'○ 内礁':air?.group==='airCape'?'◇ 外沙洲':'';
   return {craft,contactFinish:r.physicalFinish,physicalRecovery:r.collisionRecoveryRead(),shoalGuide:h?reefShoalGuide(r):null,fixtureAhead:h?reefFixtureLookahead(r):null,flight:air?{...air,speed:plane?.v,vertical:plane?.dy,boost:r.boostRead()}:null,
-   cockpitPose:plane?{pitch:plane.pitch,bank:plane.bank,routeText:gate?(plane.confirmed?'已穿 ':'导向 ')+gate:''}:null,truck:r.reefTruck?{park:canReefDock(r),surface:r.reefTruck.surface,contact:r.reefTruck.contact,rearContact:r.hit?.sign===-1?r.hit.id:null}:null,airFailure:r.airFailure,d:r.d,branch:r.branch,nextRing:r.marks.length,side:r.offset,timeInStage:r.timeInStage,foeX:f.x,pursuit:r.pursuitRead(),recoveryPath:r.recoveryPath,x:r.location.x,objective:r.sea?f.s-r.s:null,
+   cockpitPose:plane?{pitch:plane.pitch,bank:plane.bank,routeText:gate?(plane.confirmed?'已穿 ':'导向 ')+gate:''}:null,truck:r.reefTruck?{park:canReefDock(r),dockNav:reefDockCue(r),surface:r.reefTruck.surface,contact:r.reefTruck.contact,rearContact:r.hit?.sign===-1?r.hit.id:null}:null,airFailure:r.airFailure,d:r.d,branch:r.branch,nextRing:r.marks.length,side:r.offset,timeInStage:r.timeInStage,foeX:f.x,pursuit:r.pursuitRead(),recoveryPath:r.recoveryPath,x:r.location.x,objective:r.sea?f.s-r.s:null,
    name:phase==='land'&&r.land?r.branch.startsWith('ramp')?'蓝标坡道':label[r.branch]:phase==='sea'&&r.sea?label[r.sea]:phase==='sea'&&r.reefSki?'开阔水面':stageName[phase],
    choice,preferAir:r.preferAir,airline:r.airline,depth:r.depth,wet:r.wetness,groundings:r.groundings,queued:r.esc,divert:r.divert,hitType:r.hit?.type||null,caution:r.caution,
    fraction:phase==='air'?clamp((r.s+278)/268):phase==='land'?clamp(r.s/215):phase==='sea'?clamp((r.s-226)/(f.s-226)):1}
@@ -45,7 +61,13 @@ export const reef=Object.freeze({
    routes=['○ 内礁进场','◇ 外沙洲进场'];notes=['左侧圆形；选择只改提示，不转向。','右侧菱形；选择只改提示，不转向。'];choice=a.preferAir==='airReef'?1:2;
    hint=a.flight?key('left')+'/'+key('right')+' 转向 · '+key('up')+'/'+key('down')+' 升降 · 飞进真正航标':'低空进场 · 前段选航线';
   }else if(a.truck&&a.s>201){
-   hint=a.truck.park?'B2 已停稳 · '+key('interact')+' 下车登艇':'驶入 B2 青框 · '+key('brake')+' 刹停';
+   if(a.truck.park)hint='B2 已停稳 · '+key('interact')+' 下车登艇';
+   else{
+    // This is actionable recovery, not the optional driving tutorial:
+    // avoid falling through to generic throttle on a stopped truck.
+    warning=reefDockText(a.truck.dockNav,key);
+    hint=warning||'驶入 B2 青框 · '+key('brake')+' 刹停';
+   }
   }else if(a.choice==='land'){
    routes=['潮滩短线','高架稳线'];notes=['较短；暗湿沙先减速，也可改走蓝标坡道。','避开湿沙，沿高架连续前进。'];choice=a.preferLand==='sand'?1:2;hint=a.truck?key('left')+'/'+key('right')+' 转方向 · 沿路标自行驶入分岔':'选陆路 · 换乘皮卡';
   }else if(a.choice==='escape'){

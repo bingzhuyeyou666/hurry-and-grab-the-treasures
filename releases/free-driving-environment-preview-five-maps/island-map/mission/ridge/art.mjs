@@ -1,10 +1,12 @@
+import {ridgeMergeSurfaceY} from './ridge-merge-road.mesh.mjs';
+import {RIDGE_RUNWAY_SLAB} from './routes.mjs'
 import * as T from 'three'
 import {hairpins} from './brake-preview.mjs'
 import {ridgeWake} from './wake-view.mjs'
 import {createFoamPlan,sampleFoam,makeFoamTexture} from './current-foam.mjs'
 import {RIDGE_PARK} from './ridge-free-pickup.mjs'
 import {STRIP} from './ridge-world-flight.mjs'
-import {V,clamp,ease,deck,width,point,rings,solids,rampY,course,target,pulse,arc} from './routes.mjs'
+import {V,clamp,ease,deck,width,point,rings,solids,rampY,course,target,pulse,arc,eastBridgeAbutment} from './routes.mjs'
 import {environment} from './environment.mjs'
 import {buildGround} from './terrain.mjs'
 import {landingService} from './landing-service.mjs'
@@ -73,7 +75,7 @@ export async function buildWorld(scene){
  function deckPart(x,y,s,w,h,d,c=concrete){box(c,x,y,s,w,h,d,0,false)}
  const sf=Math.sin;
  // Plateau, horizontal runway paint and security approach fence.
- deckPart(0,25.92,-37,21.0,1.18,79);
+ deckPart(...RIDGE_RUNWAY_SLAB);
  deckPart(.0,24.7,-52,19,-24+25.4,42);
  for(let s=-66;s<18;s+=5.6)box(white,0,26.622,s,.15,.014,2.6,0,false);
  for(const side of [-1,1])for(let s=-68;s<-4;s+=4){
@@ -94,6 +96,21 @@ export async function buildWorld(scene){
   for(const side of [-1,1])deckPart(x+side*w*.502,28.86,s,.084,.58,d*.77,0x384e52);
   for(let a=s-d/2;a<s+d/2;a+=2)box(cream,x+w*.5,27.9,a,.11,2.58,.080)
  }
+ // Only the reconstructed merge needs its old paint and under-deck trim
+ // retargeted to the same actual road, rather than the folded source points.
+ function roadPaint(color,a,b,lift,w){
+  const samples=Array.from({length:5},(_,i)=>{const t=i/4,x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t,y=a.y+(b.y-a.y)*t,h=ridgeMergeSurfaceY(x,z);return {p:[x,(h??y)+lift,-z],changed:h!==null};});
+  if(!samples.some(q=>q.changed)){line(color,[a.x,a.y+lift,-a.z],[b.x,b.y+lift,-b.z],w,w,false);return;}
+  for(let i=1;i<samples.length;i++)line(color,samples[i-1].p,samples[i].p,w,w,false);
+ }
+ function roadTrimTop(e){
+  const c=Math.cos(e.yaw),s=Math.sin(e.yaw);let y=e.y-.09;
+  for(let u=-.455;u<=.456;u+=.11375)for(let v=-1.39;v<=1.391;v+=.278){
+   const h=ridgeMergeSurfaceY(e.x+c*u+s*v,e.z+c*v-s*u);
+   if(h!==null)y=Math.min(y,h-.115);
+  }
+  return y;
+ }
  // Segmented rock-faced retaining walls and flush road markers over 24 vertical units.
  for(const id of ['switchback','scenic']){
   for(let d=0;d<course[id][1]-1;d+=1.13){
@@ -102,13 +119,13 @@ export async function buildWorld(scene){
    for(const side of [-1,1]){
     const edge=point(id,d,side*(width(id,d)-.17)),next=point(id,d+1.13,side*(width(id,d+1.13)-.17));
     const Y=side===1&&id==='switchback'?0xde9a28:0xf0e6c5;
-    line(Y,[edge.x,edge.y+.025,-edge.z],[next.x,next.y+.025,-next.z],.068,.068,false);
+    roadPaint(Y,edge,next,.025,.068);
     if(d%2.26<1.13){
-     const e=point(id,d,side*(width(id,d)+.36)),base=Math.min(e.y-.24,ground(e.x,-e.z));
-     box(side>0?0x6b7568:0x7f8270,e.x,(e.y-.09+base)*.5,-e.z,.91,e.y-.09-base,2.78,e.yaw,false)
+     const e=point(id,d,side*(width(id,d)+.36)),top=roadTrimTop(e),base=Math.min(top===e.y-.09?e.y-.24:top-.15,ground(e.x,-e.z));
+     box(side>0?0x6b7568:0x7f8270,e.x,(top+base)*.5,-e.z,.91,top-base,2.78,e.yaw,false)
     }
    }
-   if(Math.floor(d)%5<2)line(cream,[top.x,top.y+.028,-top.z],[end.x,end.y+.028,-end.z],.073,.073,false)
+   if(Math.floor(d)%5<2)roadPaint(cream,top,end,.028,.073)
    if(id==='scenic'&&s>31&&Math.floor(d)%13===0&&Math.abs(top.x)>24){
     box(0x9ba29b,top.x,top.y*.52,s,1.31,top.y*.94,1.48,top.yaw)
    }
@@ -206,10 +223,11 @@ export async function buildWorld(scene){
   line(red,[x,y,274],[x+4,y-.16,282],.23)
  }
  deckPart(6,10.1,278,190,.91,8.64,0x606e72);
- for(const sx of [-84,100]){
-  deckPart(sx,5.2,278,14,10.3,12,0x8a8271);
-  deckPart(sx,9.98,278,18,.62,14,0xa0927d)
- }
+ deckPart(-84,5.2,278,14,10.3,12,0x8a8271);
+ deckPart(-84,9.98,278,18,.62,14,0xa0927d);
+ const {center:base,half:extent}=eastBridgeAbutment;
+ deckPart(base.x,base.y,-base.z,extent.x*2,extent.y*2,extent.z*2,0x8a8271);
+ deckPart(base.x,9.98,-base.z,18,.62,14,0xa0927d);
  function buoy(id,d,side){
   const p=point(id,d,side*(width(id,d)+.22)),s=-p.z,y=.55,rapid=id==='rapid',x=p.x;
   cylinder(rapid?gold:deep,x,.19,s,.37,.43);cylinder(cream,x,.58,s,.062,.72);

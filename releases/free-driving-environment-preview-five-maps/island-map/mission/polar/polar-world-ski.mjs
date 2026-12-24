@@ -4,7 +4,9 @@ import R from '@dimforge/rapier3d-compat';
 import {DT,clamp,ease,course,point,width,current,rampY,V} from './routes.mjs';
 import {meshHeight} from './terrain-data.mjs';
 import {coastalShelves} from './coastal-shelves-r48.mjs';
+import {localToWorld,wharf,wharfWaterSlab,wharfWaterFenders} from './harbor-works-layout.mjs';
 const CAP=17.3,W=.462,L=1.135,KEEL=-.196;
+const WHARF_SLAB='harbor-works-slab', PIER_RETREAT=3.35;
 const toward=(a,b,m)=>a+clamp(b-a,-m,m), wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const rotation=a=>({x:0,y:Math.sin(a*.5),z:0,w:Math.cos(a*.5)});
 const lane={quiet:[],rapid:[]};
@@ -78,13 +80,20 @@ for(const [which,d,side]of [['quiet',25,-3.4],['rapid',47,3.8]]){
 }
 export function addPolarWaterFixed(r){
  initShelves();
- return dockPosts.map(o=>{
+ const posts=dockPosts.map(o=>{
   const c=r.world.createCollider(R.ColliderDesc.cuboid(o.xh,o.yh,o.zh).setTranslation(o.x,o.y,-o.s).setFriction(.31));
   r.refs.set(c.handle,o);c.setEnabled(false);return c;
  });
+ const works=[wharfWaterSlab,...wharfWaterFenders].map(o=>{
+  const [x,y,z]=localToWorld(o.a,o.y,o.z);
+  const c=r.world.createCollider(R.ColliderDesc.cuboid(o.w/2,o.h/2,o.d/2)
+   .setTranslation(x,y,z).setRotation(rotation(wharf.angle)).setFriction(.31));
+  r.refs.set(c.handle,o);c.setEnabled(false);return c;
+ });
+ return [...posts,...works];
 }
 export function startPolarWater(r){
- r.polarSki={yaw:r.location.yaw,u:0,rud:0,vx:0,vz:0,lean:0,pitch:0,groundSpeed:0,courses:{quiet:0,rapid:0}};
+ r.polarSki={yaw:r.location.yaw,u:0,rud:0,vx:0,vz:0,lean:0,pitch:0,groundSpeed:0,courses:{quiet:0,rapid:0},pierBack:null};
  r.lastPolarWaterHit=null;
  for(const q of r.polarPosts)q.setEnabled(true);
 }
@@ -104,13 +113,41 @@ export function movePolarSki(r,{gas,brake,direction},afterRealSubstep=null){
  const x=-Math.sin(yaw),z=-Math.cos(yaw);
  const lateral=clamp((-z*p.vx+x*p.vz)*Math.exp(-DT*(brake?6.42:power?4.82:3.86)),-u,u);
  const f=Math.sqrt(Math.max(0,u*u-lateral*lateral)),vx=x*f-z*lateral,vz=z*f+x*lateral;
- let wx=vx+lake.x,wz=vz+lake.z,prop=u;
+ let wx=vx+lake.x,wz=vz+lake.z,prop=u,pier=p.pierBack;
  function space(){
   const shore=polarSkiTouchesShelf(raw.x+wx*DT,raw.z+wz*DT,yaw);
   const hit=r.world.castShape(raw,rotation(yaw),{x:wx,y:0,z:wz},r.shape,.004,DT,false,undefined,undefined,r.collider,r.body,solid);
   return shore?'fjord-bank':hit?r.refs.get(hit.collider.handle)?.id:null;
  }
- if(r.hit){
+ // Low-speed bow contact used to zero propulsion before the helm could turn.
+ // A separate brake, release, re-press at this one real slab permits a short
+ // intentional stern movement. Ordinary brakes, drifting and impacts are unchanged.
+ if(r.hit||gas&&brake) pier=null;
+ else if(pier){
+  if(pier.mode==='clear'||pier.mode==='blocked'){
+   if(!brake)pier=null;
+  }else if(pier.mode==='backing'){
+   if(!brake)pier=null;
+  }else{
+   const bow=r.world.castShape(raw,rotation(p.yaw),{x:-Math.sin(p.yaw),y:0,z:-Math.cos(p.yaw)},
+    r.shape,.004,.018,false,undefined,undefined,r.collider,r.body,solid);
+   if(!bow||r.refs.get(bow.collider.handle)?.id!==WHARF_SLAB||gas||p.u>.14||p.groundSpeed>.2)pier=null;
+   else if(pier.mode==='stop'&&brake)pier={mode:'release'};
+   else if(pier.mode==='release'&&!brake)pier={mode:'ready'};
+   else if(pier.mode==='ready'&&brake)pier={mode:'backing',moved:0,speed:0};
+  }
+ }
+ if(pier&&(pier.mode==='backing'||pier.mode==='clear'||pier.mode==='blocked')){
+  wx=wz=prop=rud=0;yaw=p.yaw;
+  if(pier.mode==='backing'){
+   const speed=Math.min(1.08,pier.speed+DT*2.65,Math.max(0,(PIER_RETREAT-pier.moved)/DT));
+   wx=Math.sin(yaw)*speed;wz=Math.cos(yaw)*speed;
+   // Cast the unchanged hull and check the exact same rendered-water support
+   // ahead of the stern before allowing the physics body to move.
+   if(space()){pier={mode:'blocked'};wx=wz=0;}
+   else pier={...pier,speed};
+  }
+ }else if(r.hit){
   const age=r.t-r.hit.at;
   const push=r.hit.recoil*(ease((age-.38)/.88)-ease((age-DT-.38)/.88))/DT;
   wx=push*r.hit.x;wz=push*r.hit.z;prop=0;rud=0;yaw=p.yaw;
@@ -121,13 +158,19 @@ export function movePolarSki(r,{gas,brake,direction},afterRealSubstep=null){
   if(coll){
    if(u>.41||(!r.lastPolarWaterHit&&speed>.55)){
     r.lastPolarWaterHit=coll;r.hit={id:coll,at:r.t,recoil:Math.min(4.5,Math.hypot(raw.x,raw.z+151)),x:-wx/speed,z:-wz/speed};
-    r.strikes++;r.event('impact',{object:coll});
+    r.strikes++;r.event('impact',{object:coll});pier=null;
+   }else if(coll===WHARF_SLAB&&u<=.41&&p.groundSpeed<=.42&&power&&!pier){
+    pier={mode:'stop'};
    }
    wx=wz=0;prop=0;rud=0;
   }else if(u>.42||speed<.25)r.lastPolarWaterHit=null;
  }
  r.body.setRotation(rotation(yaw),true);r.body.setLinvel({x:wx,y:0,z:wz},true);r.world.step();afterRealSubstep?.();r.world.step();afterRealSubstep?.();
- const b=r.body.translation(),groundSpeed=Math.hypot(b.x-raw.x,b.z-raw.z)/DT;
+ const b=r.body.translation(),travel=Math.hypot(b.x-raw.x,b.z-raw.z),groundSpeed=travel/DT;
+ if(pier?.mode==='backing'){
+  const moved=pier.moved+travel;
+  pier=moved>=PIER_RETREAT-.0001?{mode:'clear'}:{...pier,moved};
+ }
  const water=polarWaterAt(b.x,b.z,r.t),courses=p.courses;
  if(water.region){courses[water.region]+=Math.min(.255,Math.hypot(b.x-raw.x,b.z-raw.z));}
  const primary=courses.quiet>courses.rapid+9.5?'quiet':courses.rapid>courses.quiet+9.5?'rapid':r.sea;
@@ -135,6 +178,6 @@ export function movePolarSki(r,{gas,brake,direction},afterRealSubstep=null){
  r.location={x:b.x,y:b.y-r.lift,z:b.z,yaw,pitch:0,t:{x:-Math.sin(yaw),y:0,z:-Math.cos(yaw)}};
  r.s=-b.z;r.v=prop;r.steer=rud;r.wind=water;r.d=water.station;r.offset=b.x-water.trackX;
  r.polarSki={yaw,u:prop,rud,vx:prop?vx:0,vz:prop?vz:0,lean:toward(p.lean,-rud*.31*clamp(prop/9),1.19*DT),
-  pitch:toward(p.pitch,clamp((prop-p.u)*.15,-.036,.039),.64*DT),groundSpeed,courses};
+  pitch:toward(p.pitch,clamp((prop-p.u)*.15,-.036,.039),.64*DT),groundSpeed,courses,pierBack:pier};
 }
 

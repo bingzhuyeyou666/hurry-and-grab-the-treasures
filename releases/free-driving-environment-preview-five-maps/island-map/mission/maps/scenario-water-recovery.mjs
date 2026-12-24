@@ -2,9 +2,14 @@
 // is the genuine eligible target. False markers and reward logic never enter.
 import {hasBrake} from './sea-pursuit.mjs'
 import {readWaterBody,createWaterContactHull,relativeClosure,genuineWaterContact,beginWaterCoast,coastWaterBodies} from './rapier-water-recovery.mjs'
-export function scenarioWaterRecovery({seat,realTargetAuthorized=()=>true,waterFits,waterAt,floatingY=.04,substeps=1}){
+export function scenarioWaterRecovery({seat,realTargetAuthorized=()=>true,waterFits,waterAt,floatingY=.04,substeps=1,installColliderPair=null}){
  const valid=(r,f)=>realTargetAuthorized(r)&&!!f&&(f.hp===0||hasBrake(r.pursuit,f));
+ const releasePair=r=>{
+  const c=r.physicalRecovery;
+  if(c?.exact){c.exact.revert();c.exact=null;}
+ };
  const clear=r=>{
+  releasePair(r);
   if(r.physicalRecovery&&r.world)r.world.removeRigidBody(r.physicalRecovery.hull);
   r.physicalRecovery=null
  };
@@ -35,6 +40,7 @@ export function scenarioWaterRecovery({seat,realTargetAuthorized=()=>true,waterF
    if((!stopped&&dz<-2.1)||Math.abs(dz)>7.2||Math.abs(dx)>4||!waterFits(f.x,-f.s,0))return;
    c=r.physicalRecovery={...createWaterContactHull(r.world,{x:f.x,y:r.lift+floatingY,z:-f.s,half:r.shape.halfExtents}),
     contact:null,ticks:0,quiet:0,closure:0};
+   if(installColliderPair)c.exact=installColliderPair(r,c);
   }
   const p=c.hull.translation(),v={x:Math.max(-.62,Math.min(.62,(f.x-p.x)*6)),y:0,z:f.hp===0?0:-f.v};
   c.hull.setLinvel(v,true);c.closure=relativeClosure(r.body,c.hull,v)
@@ -44,7 +50,7 @@ export function scenarioWaterRecovery({seat,realTargetAuthorized=()=>true,waterF
   if(!c||c.contact||!valid(r,f)||r.hit)return false;
   const p=readWaterBody(r.body,r.lift);
   if(!waterFits(p.x,p.z,p.yaw))return false;
-  const solved=genuineWaterContact(r.world,r.collider,c.collider,c.closure);
+  const solved=genuineWaterContact(r.world,c.exact?.own??r.collider,c.exact?.other??c.collider,c.closure);
   if(!solved)return false;
   c.contact={method:f.hp===0?'durability':'item',tick:r.ticks,clock:r.t,closure:c.closure,...solved,
    rivalStart:readWaterBody(c.hull,r.lift),playerStart:readWaterBody(r.body,r.lift)};
@@ -60,5 +66,5 @@ export function scenarioWaterRecovery({seat,realTargetAuthorized=()=>true,waterF
   if(c.ticks%15===0)puff(c,f);
   return settled
  }
- return {clear,set,read,prepare,admit,coast};
+ return {clear,releasePair,set,read,prepare,admit,coast};
 }

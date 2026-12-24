@@ -4,6 +4,7 @@ import {ISLANDS,nearestIsland} from './rules.mjs';
 import {approach,nodes} from '../routes.js';
 import {createWorldAirControl,gameAirSpace} from './islands-free-air-controls.mjs';
 import {createAirBoost,AIR_BOOST_PROFILE} from './arcade-air-boost.mjs';
+import {createHeldFlightEnergy} from './keyboard-led-flight.mjs';
 import {createCircuitCarrier} from './islands-air-circuit.mjs';
 const DT=1/60, clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const range=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
@@ -30,9 +31,10 @@ export class IslandsFreeAirMission extends WorldBikeMission{
  reset(){
   super.reset();this.airBoost?.release();this.airBoost=null;this.flight=null;this.airCarrier=null;this.flightSnapshot=null;this.flightReturn=null;
  }
- go(){
+ go(mode=this.preferredAirMode){
   if(this.stage!=='ready')return;
-  this.airBoost=createAirBoost(AIR_BOOST_PROFILE.islands);
+  this.preferredAirMode=mode==='keyboard'?'keyboard':'legacy';
+  this.airBoost=this.preferredAirMode==='keyboard'?createHeldFlightEnergy(AIR_BOOST_PROFILE.islands):createAirBoost(AIR_BOOST_PROFILE.islands);
   this.flight=createWorldAirControl(initial(0,0),this.freeAirSpace,this.airBoost);
   this.airCarrier=createCircuitCarrier(initial(23,10),this.freeAirSpace);
   this.setStage('air');
@@ -43,7 +45,7 @@ export class IslandsFreeAirMission extends WorldBikeMission{
  setStage(stage){if(stage!=='air')this.airBoost?.release();super.setStage(stage);}
  queueAirBoost(brake=false){
   return this.stage==='air'&&!!this.flightReturn&&
-   this.airBoost?.queue({allowed:this.flight.read().y>16,brake})===true;
+   this.airBoost?.queue?.({allowed:this.flight.read().y>16,brake})===true;
  }
  clearAirBoostRequest(){this.airBoost?.clearPending();}
  readAirBoost(){
@@ -55,7 +57,7 @@ export class IslandsFreeAirMission extends WorldBikeMission{
   // speed cap or carrier gap. Once the existing return-to-runway leg starts,
   // the pilot can use the same independent boost to transit back manually.
   const returning=!!this.flightReturn;
-  const p=this.flight.step(returning?{...input,allowAirBoost:true}:input,DT);
+  const p=this.flight.step(this.preferredAirMode==='keyboard'?{...input,airControlMode:'keyboard',allowAirBoost:returning}:returning?{...input,allowAirBoost:true}:input,DT);
   const q=this.airCarrier.step(p,DT);
   pack(this.player,p);pack(this.enemy,q);
   if(!this.flightReturn){

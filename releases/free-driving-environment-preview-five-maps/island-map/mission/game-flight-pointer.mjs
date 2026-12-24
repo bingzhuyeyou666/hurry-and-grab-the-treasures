@@ -1,5 +1,5 @@
 /* Relative input splitter for the fictional game aircraft. It does not request locks itself. */
-export function createFlightPointerRoute(){
+export function createFlightPointerRoute({feel=()=>null}={}){
  let active=false,watching=false,turn=0,lift=0,yaw=0,pitch=0,dxSum=0,dySum=0;
  const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
  const reset=()=>{turn=lift=yaw=pitch=dxSum=dySum=0;};
@@ -15,9 +15,13 @@ export function createFlightPointerRoute(){
   // The caller uses this only once per actual flight simulation tick.
   tick(dt=1/60){
    if(!active||watching)return {mouseSteer:0,mouseLift:0};
-   turn=clamp(turn-dxSum*.037,-1,1);lift=clamp(lift-dySum*.037,-1,1);
+   const profile=feel(),keyboard=profile?.mode==='keyboard';
+   turn=clamp(turn-dxSum*(keyboard ? .020*profile.horizontal : .037),-1,1);
+   // Physical mouse travel forward is negative Y. For the keyboard-led
+   // profile this requests a downward nose, not a camera tilt.
+   lift=clamp(lift-dySum*(keyboard ? -.048*profile.vertical : .037),-1,1);
    dxSum=dySum=0;
-   const out={mouseSteer:turn,mouseLift:lift};
+   const out=keyboard?{mouseSteer:0,mouseLift:lift,mouseRoll:-turn}:{mouseSteer:turn,mouseLift:lift};
    // Same physical release time at islands' 60 Hz and Reef's 120 Hz.
    const decay=.84**((Number.isFinite(dt)&&dt>0?Math.min(dt,1/30):1/60)*60);
    turn=Math.abs(turn)<.0001?0:turn*decay;lift=Math.abs(lift)<.0001?0:lift*decay;
@@ -27,7 +31,7 @@ export function createFlightPointerRoute(){
    if(!active||!watching)return {yaw:0,pitch:0};
    yaw=clamp(yaw-dxSum*.004,-1.35,1.35);pitch=clamp(pitch-dySum*.003,-.50,.50);
    dxSum=dySum=0;
-   return {yaw,pitch};
+   return {yaw,pitch,...(feel()?.mode==='keyboard'?{observing:true}:{})};
   }
  };
 }
@@ -71,8 +75,8 @@ export function observeFlightChase(eye,target,pos,heading,view,ground){
  return true;
 }
 
-export function bindFlightPointer({doc,win,canvas,button,label,panel,allowed,visible}){
- const route=createFlightPointerRoute();
+export function bindFlightPointer({doc,win,canvas,button,label,panel,allowed,visible,feel}){
+ const route=createFlightPointerRoute({feel});
  const owns=()=>doc.pointerLockElement===canvas;
  let wanted=false,pending=0,serial=0,failed=false,timer=null,exiting=false;
  let prior=null,anchor=null,first=false,lockedAt=0;
@@ -83,7 +87,7 @@ export function bindFlightPointer({doc,win,canvas,button,label,panel,allowed,vis
  function paint(){
   const show=ready(), on=held();
   panel.hidden=!show;button.hidden=!show||on||!!pending;
-  const text=!show?'':on?'移动鼠标操纵飞机 · 按住左 Shift 观察':
+  const text=!show?'':on?(feel?.()?.mode==='keyboard'?'键盘主转向 · 鼠标俯仰／微压翼 · 左 Shift 观察':'移动鼠标操纵飞机 · 按住左 Shift 观察'):
     pending?'正在请求锁定鼠标…':failed?'未能锁定鼠标 · 仍可用键盘，或点击重试':'点击获取鼠标 · 键盘仍可操纵';
   if(label.textContent!==text)label.textContent=text;
  }

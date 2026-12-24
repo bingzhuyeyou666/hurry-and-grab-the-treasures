@@ -4,19 +4,19 @@ const DRIVE=Object.freeze(['gas','brake','left','right']);
 export const VEHICLE_BINDINGS=Object.freeze({
  flight:Object.freeze({label:'飞机',actions:Object.freeze([...DRIVE,'up','down'])}),
  pickup:Object.freeze({label:'皮卡',actions:DRIVE}),
- bike:Object.freeze({label:'摩托',actions:DRIVE}),
+ bike:Object.freeze({label:'摩托',actions:Object.freeze([...DRIVE,'reverse'])}),
  atv:Object.freeze({label:'全地形车（ATV）',actions:DRIVE}),
  boat:Object.freeze({label:'摩托艇',actions:DRIVE})
 });
 export const VEHICLE_KEYS_STORAGE='archipelago.keyboard.vehicles';
 const OLD_FLIGHT_STORAGE='archipelago.keyboard.air-pedals';
-const VERSION=1,record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const VERSION=2,LEGACY_VERSION=1,record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const owns=(o,k)=>Object.hasOwn(o,k);
 const exact=(o,names)=>record(o)&&Object.keys(o).every(k=>names.includes(k));
 const actions=id=>owns(VEHICLE_BINDINGS,id)?VEHICLE_BINDINGS[id].actions:[];
 const protectedKeys=new Set(['KeyC','KeyV']); // Existing view shortcut fallbacks.
 const motion=new Set([...DRIVE,'up','down']);
-const blank=()=>({kind:VEHICLE_KEYS_STORAGE,version:VERSION,profiles:{}});
+const blank=()=>({kind:VEHICLE_KEYS_STORAGE,version:LEGACY_VERSION,profiles:{}});
 const validEntry=e=>exact(e,['code','label'])&&isBindingCode(e.code)&&!protectedKeys.has(e.code)&&
  (!owns(e,'label')||typeof e.label==='string'&&Array.from(e.label).length===1&&!/[\p{C}\p{Z}]/u.test(e.label));
 function cleanProfile(profile,config){
@@ -33,10 +33,10 @@ function parse(text){
  let d;try{d=JSON.parse(text);}catch{return {disk:'invalid'};}
  if(!record(d)||d.kind!==VEHICLE_KEYS_STORAGE)return {disk:'invalid'};
  if(Number.isSafeInteger(d.version)&&d.version>VERSION)return {disk:'future'};
- if(!exact(d,['kind','version','profiles'])||d.version!==VERSION||!record(d.profiles))return {disk:'invalid'};
- const out=blank();
+ if(!exact(d,['kind','version','profiles'])||![LEGACY_VERSION,VERSION].includes(d.version)||!record(d.profiles))return {disk:'invalid'};
+ const out=blank();out.version=d.version;
  for(const [id,value] of Object.entries(d.profiles)){
-  const config=cleanProfile(id,value);if(!config)return {disk:'invalid'};
+  const config=cleanProfile(id,value);if(!config||d.version===LEGACY_VERSION&&owns(config,'reverse'))return {disk:'invalid'};
   if(Object.keys(config).length)out.profiles[id]=config;
  }
  return {disk:'current',state:out};
@@ -66,10 +66,10 @@ export function createVehicleBindings(global,opts={}){
   }
  }catch{disk='unavailable';storage=null;}
  const config=id=>owns(state.profiles,id)?state.profiles[id]:{};
- function clash(profile,entries=config(profile)){
+ function clash(profile,entries=config(profile),common=global.snapshot().bindings){
   const mapped=new Map;
-  for(const a of Object.keys(global.snapshot().bindings)){
-   const e=entries[a],physical=e?.code??global.code(a);
+  for(const [a,key] of Object.entries(common)){
+   const e=entries[a],physical=e?.code??key;
    if(mapped.has(physical)){
     const previous=mapped.get(physical);
     return {action:e?a:previous,with:e?previous:a,code:physical};
@@ -92,12 +92,28 @@ export function createVehicleBindings(global,opts={}){
   const a=global.actionFor(key);
   return c?.[a]&&c[a].code!==key?null:a;
  }
+ // Report only newly disabled profiles. Existing legacy conflicts remain
+ // readable and can still be fixed without erasing the other saved keys.
+ function commonConflicts(next){
+  const before=global.snapshot().bindings,out=[];
+  for(const id of Object.keys(VEHICLE_BINDINGS)){
+   const entries=config(id);
+   if(!Object.keys(entries).length||clash(id,entries,before))continue;
+   const conflict=clash(id,entries,next);
+   if(conflict)out.push({id,...conflict});
+  }
+  return out;
+ }
  function resolve(id,e){return resolveBindingEvent(e,key=>actionFor(id,key));}
  function persist(allowInvalid=false){
   persistent=false;problem='';
   if(!storage||disk==='future'||disk==='invalid'&&!allowInvalid)return;
   try{
    if(storage.getItem(VEHICLE_KEYS_STORAGE)!==known){problem='storage-conflict';return;}
+   // Only the new motorcycle-specific action needs schema v2. Existing
+   // profiles remain readable by older builds until that option is chosen.
+   // Never migrate an old saved record merely by opening the settings.
+   state.version=owns(config('bike'),'reverse')?VERSION:LEGACY_VERSION;
    const next=JSON.stringify(state);
    if(next!==known)storage.setItem(VEHICLE_KEYS_STORAGE,next);
    known=next;disk='current';persistent=true;
@@ -124,9 +140,17 @@ export function createVehicleBindings(global,opts={}){
  }
  function sameMotion(a,b){return [...motion].every(k=>code(a,k)===code(b,k));}
  function discardSwitch(keys,previous,next){
-  if(previous===next||sameMotion(previous,next))return false;
+  if(previous===next)return false;
+  // The motorcycle's stopped parking chord is its own command. Neither its
+  // override nor the global X-equivalent may leak across that seat boundary.
+  // The result still reports shared-motion differences, so bike-only
+  // parking customization never discards an otherwise identical gas hold.
+  if((previous==='bike')!==(next==='bike')){
+   keys.delete(code('bike','reverse'));keys.delete(global.code('reverse'));
+  }
+  if(sameMotion(previous,next))return false;
   for(const key of keys)if(motion.has(actionFor(previous,key))||motion.has(actionFor(next,key)))keys.delete(key);
   return true;
  }
- return {code,label,actionFor,resolve,info,bind,capture,reset,refresh,sameMotion,discardSwitch};
+ return {code,label,actionFor,resolve,info,bind,capture,reset,refresh,sameMotion,discardSwitch,commonConflicts};
 }

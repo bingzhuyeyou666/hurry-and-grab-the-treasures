@@ -6,6 +6,7 @@ import {runnerBayPath,RUNNER_BAY_LENGTH} from './harbor/runner-bay-path.mjs'
 import {proximityDrive,SEA_SUPPLY,newSeaKit,kitLimit,applyFictionalBrake,readyToRecoverByItems} from './pursuit-presence.mjs'
 import {Vector3 as V, CatmullRomCurve3} from 'three'
 import {exitDirection,insideBay} from './shore-guide.mjs'
+import {quaySkiClearance,sweepQuaySki} from './islands-quay-ski-contact.mjs'
 import {pulseGate,seaContact,SEA_PULSE_RANGE,SEA_PULSE_FACING,SEA_CONTACT_RANGE} from './sea-contact.mjs'
 import {approach,air,roads,nodes,graph} from '../routes.js'
 import {enemyMovingFit,playerMovingFit,predictableAILane} from './moving-pickup-clearance.mjs'
@@ -45,7 +46,7 @@ export class Mission {
   this.originalSeaBridge?.clear();
   this.parking?.reset();
   this.player=actor(0);this.enemy=actor(0);this.player.arc=0;this.enemy.arc=23
-  this.shore=null;this.skiHelm=newSkiHelm();this.airSideSpeed=0;this.stage='ready';this.resumeAs='';this.bank=0;this.tickNo=0;this.stageTick=0;this.seaTicks=0;this.island='';this.reason='';this.mode='';this.landPick=1;this.circle=0
+  this.shore=null;this.quayLegacyInside=false;this.skiHelm=newSkiHelm();this.airSideSpeed=0;this.stage='ready';this.resumeAs='';this.bank=0;this.tickNo=0;this.stageTick=0;this.seaTicks=0;this.island='';this.reason='';this.mode='';this.landPick=1;this.circle=0
   this.previous={};this.cooldown=0;this.jam=0;this.signal=0;this.lastShot=null;this.checkpoint=null;this.landStops=false;this.enemyAtDock=false;this.lastOnce='';this.junction=0;this.dockReady=false;this.events=[]
   this.seaKit=newSeaKit();this.recoveryPath=null;this.carried=null;this.taken=new Set();this.scanTicks=0;this.phantomTicks=0;this.stalled=null;this.recoveryHold=0;
   this.safeMarks=[];this.constrainedPass=false;this.brakeHold=0;this.pickupControl=newPickupControl();this.wearContacts=0;this.blockContact='';this.fullNotice='';this.startGrace=0;this.escapeAfterRestart=null;this.restartBlocked=''
@@ -368,7 +369,13 @@ export class Mission {
   this.originalSeaBridge?.clear();
   this.checkpoint={x,z,h,pX,pZ,pH,carry:this.carried};this.setStage('sea')
   this.scanTicks=0;this.phantomTicks=0;this.seaKit=newSeaKit();this.recoveryPath=null;
-  this.shore=null;resetSkiHelm(this.skiHelm);this.seaTicks=0;this.cooldown=0;this.lastShot=null;this.recover=0
+  this.shore=null;
+  // An older caller can supply an already invalid sea start (inside the
+  // previously unregistered solid). Preserve that attempt's original
+  // ability to leave; once clear, it can never enter again. All authored
+  // ordinary practice/transfer/retry starts are outside this body.
+  this.quayLegacyInside=quaySkiClearance(pX,pZ,pH)<-.001;
+  resetSkiHelm(this.skiHelm);this.seaTicks=0;this.cooldown=0;this.lastShot=null;this.recover=0
   for(const [a,X,Z,H] of [[this.enemy,x,z,h],[this.player,pX,pZ,pH]]){
    a.kind=5;a.hp=100;a.p.set(X,.12,Z);a.heading=H;a.speed=0;a.roll=0;
   }
@@ -382,6 +389,7 @@ export class Mission {
  // Practice and pursuit use the same actual player helm, drag and shoreline contact.
  stepPlayerSki(input){
   const p=this.player;this.seaTicks++
+  const from={x:p.p.x,z:p.p.z,h:p.heading},roll0=p.roll;
   const steer=Number(input.right||0)-Number(input.left||0)
   const helm=skiHelm(this.skiHelm,{steer,speed:p.speed,escaping:!!this.shore,dt:DT});
   p.heading-=helm.yaw*DT;
@@ -391,7 +399,19 @@ export class Mission {
   const waterDrag=.95+.31*p.speed;
   this.speed(p,input.brake?0:input.gas?3.55:0,input.brake||input.gas?4.5:waterDrag)
   const attempted=p.speed*DT;
-  if(!this.driveBoat(p)&&attempted>0&&!this.shore){
+  const to={x:from.x+Math.sin(p.heading)*attempted,z:from.z+Math.cos(p.heading)*attempted,h:p.heading};
+  // Preserve the original sea/terrain rejection. Only the proven, real
+  // original quay body adds a whole-hull sweep; the rival and all open
+  // water progression keep the original water predicate and drivetrain.
+  const valid=this.water(to.x,to.z);
+  if(!valid){to.x=from.x;to.z=from.z;}
+  if(this.quayLegacyInside&&quaySkiClearance(from.x,from.z,from.h)>=.003)this.quayLegacyInside=false;
+  const fraction=this.quayLegacyInside?1:sweepQuaySki(from,to);
+  if(fraction<1){
+   p.p.x=from.x+(to.x-from.x)*fraction;p.p.z=from.z+(to.z-from.z)*fraction;
+   p.heading=from.h+(to.h-from.h)*fraction;p.roll=lerp(roll0,p.roll,fraction);p.speed=0;
+   if(this.shore?.cause!=='quay')this.shore={x:p.p.x,z:p.p.z,cause:'quay',turn:'search',prefer:steer>0?'right':'left',due:0};
+  }else if(!this.driveBoat(p)&&attempted>0&&!this.shore){
    const {x,z}=p.p,cause=insideBay(x+Math.sin(p.heading)*attempted,z+Math.cos(p.heading)*attempted)?'shoal':'edge';
    this.shore={x,z,cause,turn:'search',prefer:steer>0?'right':'left',due:0};
   }
@@ -400,7 +420,7 @@ export class Mission {
    const dx=p.p.x-shore.x,dz=p.p.z-shore.z;
    if(dx*dx+dz*dz>=.44*.44)this.shore=null;
    else if(this.seaTicks>=shore.due){
-    shore.turn=exitDirection((x,z)=>this.water(x,z),p.p.x,p.p.z,p.heading,shore.prefer);
+    shore.turn=exitDirection((x,z,h)=>this.water(x,z)&&(shore.cause!=='quay'||quaySkiClearance(x,z,h)>=.001),p.p.x,p.p.z,p.heading,shore.prefer);
     if(shore.turn==='left'||shore.turn==='right')shore.prefer=shore.turn;
     shore.due=this.seaTicks+8;
    }

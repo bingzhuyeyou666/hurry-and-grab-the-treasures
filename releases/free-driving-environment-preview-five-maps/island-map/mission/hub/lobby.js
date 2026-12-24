@@ -61,7 +61,7 @@ export function saveMessage(q){
  if(q.disk==='empty')return '此浏览器还没有存档，首次成功写入后才会保留成绩。';
  return '成绩、涂装与藏品保存在本浏览器；换设备前可导出。';
 }
-export function makeLobby({onLaunch,prepareOriginalContact,onPractice,onFreePractice,onBikePractice,onPhysicalBikePractice,onAirPractice,onSkiPractice,onSeaContactPractice,onATVPractice,onPhysicalPickupPractice,onPhysicalSkiPractice,onLook,showGuide,hideGuide,guideEnabled,keyLabel,showBindings,onMap,mapSpec}){
+export function makeLobby({onLaunch,prepareOriginalContact,onPractice,onFreePractice,onBikePractice,onPhysicalBikePractice,onAirPractice,onManualAirPractice,onMarkedAirPractice,onSkiPractice,onSeaContactPractice,onATVPractice,onPhysicalPickupPractice,onPhysicalSkiPractice,onLook,showGuide,hideGuide,guideEnabled,keyLabel,showBindings,onMap,mapSpec,keyboardFlight}){
  stamp();
  const mapFleet=createMapFleet();
  let skiDisk=null;try{skiDisk=globalThis.localStorage}catch{}
@@ -78,7 +78,7 @@ export function makeLobby({onLaunch,prepareOriginalContact,onPractice,onFreePrac
  const selectedRapierSki=()=>selectedMap==='tidal-port'&&!interceptTrial&&rapierSkiTrial.read();
  const selectedPhysicalFinish=()=>selectedMap==='tidal-port'?!interceptTrial&&(contactTrial||selectedRapierSki()):
   selectedMap==='islands'?originalContact==='on':physicalTrialLabels.has(selectedMap)&&otherPhysicalTrials.has(selectedMap);
- const launchRules=()=>({physicalFinish:selectedPhysicalFinish()});
+ const launchRules=()=>({physicalFinish:selectedPhysicalFinish(),...(keyboardFlight?.()?{keyboardFlight:true}:{})});
  const dispatch=(event,assisted=false)=>{
   if(selectedMap==="islands"&&originalContact==="loading")return;
   const land=mapFleet.selected(selectedMap);
@@ -343,8 +343,13 @@ export function makeLobby({onLaunch,prepareOriginalContact,onPractice,onFreePrac
   const help=el('div',null,'started');
   if(guideEnabled?.()){
     const tip=el('div',null,'assist-nudge');
+    const pilotKey=id=>keyLabel(id,'flight');
+    const steer='按 '+pilotKey('gas')+' 加速，用 '+pilotKey('left')+' / '+pilotKey('right')+' 转向，'+pilotKey('up')+' / '+pilotKey('down')+' 升降。';
+    const approach=selectedMap==='islands'
+     ?'先追近目标，再按 '+pilotKey('action')+'；也可等对手完成三圈。返航对正跑道后，按机坪提示用 '+pilotKey('interact')+' 确认降落。'
+     :'自行穿越信标；用 '+pilotKey('brake')+' 减速，进青框停稳后按 '+pilotKey('interact')+' 下机。';
     tip.append(note('deskGuide','起飞提示','第一次出发',[
-      selected.guide?'按 '+keyLabel('gas')+' 加速，用 '+keyLabel('left')+' / '+keyLabel('right')+(selected.vertical?' 和 '+keyLabel('up')+' / '+keyLabel('down'):'')+' 对准信标。'+selected.hint.land:'按住 '+keyLabel('gas')+' 靠近目标，再按 '+keyLabel('action')+'。飞机停稳后按 '+keyLabel('interact')+' 换乘。',
+      steer+approach,
       '完整键位可按 '+keyLabel('help')+' 查看，或点右上角的操作指南。'
     ]));
     tip.append(button('×',()=>{hideGuide?.();render();$('go')?.focus({preventScroll:true})},{id:'skipGuide',label:'隐藏起飞提示，可在设置中恢复'}));
@@ -459,8 +464,16 @@ export function makeLobby({onLaunch,prepareOriginalContact,onPractice,onFreePrac
      bike.setAttribute('aria-describedby','practice-invite-policy');invite.append(bike);
     }
     if(onAirPractice){
-     const air=button('飞机自由练习',onAirPractice,{id:'air-practice-launch',cls:'free-practice-button'});
-     air.setAttribute('aria-describedby','practice-invite-policy');air.title='原三岛·从空中起步，练习自主飞行和机坪降落';invite.append(air);
+     const air=button('自由飞行 · 辅助降落',onAirPractice,{id:'air-practice-launch',cls:'free-practice-button'});
+     air.setAttribute('aria-describedby','practice-invite-policy');air.title='原三岛·自主飞行，确认后由系统辅助落地';invite.append(air);
+    }
+    if(onManualAirPractice){
+     const manual=button('白塔岛手动降落练习',onManualAirPractice,{id:'air-manual-practice-launch',cls:'free-practice-button'});
+     manual.setAttribute('aria-describedby','practice-invite-policy');manual.title='自行下降、实际触地、保持在跑道内刹停；不自动落地';invite.append(manual);
+    }
+    if(onMarkedAirPractice){
+     const park=button('白塔岛定点停机练习',onMarkedAirPractice,{id:'air-park-practice-launch',cls:'free-practice-button'});
+     park.setAttribute('aria-describedby','practice-invite-policy');park.title='手动触地、滑入标记框，三轮入框且停稳后确认；不换乘';invite.append(park);
     }
     if(onPhysicalBikePractice){
      const physics=button('真实物理摩托练习',onPhysicalBikePractice,{id:'physical-bike-practice-launch',cls:'free-practice-button'});

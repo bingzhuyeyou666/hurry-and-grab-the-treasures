@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {meshHeight} from './terrain-data.mjs';
-import {wharf,pods,serviceLights,localToWorld,fallsOnWharf} from './harbor-works-layout.mjs';
+import {wharf,pods,serviceLights,localToWorld,fallsOnWharf,wharfWaterSlab,wharfWaterFenders} from './harbor-works-layout.mjs';
 const palette={
  pile:0x424b52,basalt:0x374352,plinth:0x747e85,edge:0x697981,deck:0x7a8187,seam:0x464f56,
  roof:0x57667b,edgeRoof:0x354350,ridge:0x718395,snow:0xc3d0d8,
@@ -26,7 +26,8 @@ export function buildHarborWorks(scene){
  }
  const T0=wharf.slabTop;
  // Continuous slab with separated courses, discrete footings, side fenders and expansion joints.
- box(.05,.12,0,32.9,.47,8.30,palette.plinth,16,1,4);
+ const slab=wharfWaterSlab;
+ box(slab.a,slab.y,slab.z,slab.w,slab.h,slab.d,palette.plinth,16,1,4);
  box(.05,-.225,0,32.85,.28,8.13,palette.basalt,11,1,1);
  box(.05,T0+.008,0,32.87,.041,8.24,palette.deck,44,1,12);
  box(.05,.249,4.117,32.75,.123,.065,palette.edge,28);
@@ -38,7 +39,8 @@ export function buildHarborWorks(scene){
    box(a,(bot-.26)/2,z,.79,-.26-bot,.81,palette.pile,1,3);
    box(a,-.25,z,1.23,.31,1.17,palette.trim);
   }
-  box(a,.015,4.17,.42,.53,.22,palette.rubber);
+  const f=wharfWaterFenders[i];
+  box(f.a,f.y,f.z,f.w,f.h,f.d,palette.rubber);
  }
  // Real facade thickness, eaves, roll doors and concrete thresholds. The aisle is beyond the water route.
  for(let j=0;j<pods.length;j++){

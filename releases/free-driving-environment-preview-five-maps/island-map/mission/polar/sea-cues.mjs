@@ -22,7 +22,9 @@ export const rapidSecondClear=-f.center.z+Math.abs(Math.sin(f.yaw))*f.half.x+
 // This helper only arranges HUD instructions. Scanning, collision and
 // identification stay in Race.step; a displayed cue never marks a boat.
 export function unconfirmedSeaCue(a,key){
- if(a.confirmed||!a.sea||!(a.s>343))return null;
+ // A mounted free-steering craft can cross the real scan strip without
+ // having travelled enough in either named current to pick a route label.
+ if(a.confirmed||(!a.sea&&!a.craft)||!(a.s>343))return null;
  if(a.sea==='rapid'&&a.s<=rapidSecondClear){
   const turn=a.side>-2.56?key('left')+' 先向左绕浮台':'先保持左线绕过浮台';
   return {kind:'float',text:turn+' · 可用 '+key('brake')+' 减速'};

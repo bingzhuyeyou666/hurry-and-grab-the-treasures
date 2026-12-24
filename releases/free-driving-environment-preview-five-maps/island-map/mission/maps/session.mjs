@@ -45,7 +45,7 @@ export async function makeScenario(renderer,definition){
  const practice=id==='tidal-port'?definition.practiceMode:null;
  const Run=practice==='atv'?Race.atvPracticeClass():practice==='physical-pickup'?Race.physicalPickupPracticeClass():practice==='physical-ski'?Race.physicalSkiPracticeClass():Race;
  try{race=new Run(options)}catch(e){release(scene);throw e}
- function start(id,equipped={},find=()=>null,settings={}){if(disposed)throw Error('Map runtime has been released');race.reset();steering.release();attemptToken=practice?null:{air:{},land:{},sea:{}};world.resetVisual?.();if(practice==='physical-ski')race.startPractice({geometry:models.practiceSkiHull(),...world.physicalPracticeShore()});else if(practice)race.startPractice();else prepare?.(race,id,settings,definition.id==='tidal-port'?()=>({geometry:models.practiceSkiHull(),...world.physicalPracticeShore()}):null);models.paint(equipped,find);targetId=id;view='run';elapsed=bank=0;eventRead=0;dropped=0;driverEye='chase';driverLensChoice='normal';rearCheck=false;}
+ function start(id,equipped={},find=()=>null,settings={}){if(disposed)throw Error('Map runtime has been released');race.reset();steering.release();attemptToken=practice?null:{air:{},land:{},sea:{}};world.resetVisual?.();if(practice==='physical-ski')race.startPractice({geometry:models.practiceSkiHull(),...world.physicalPracticeShore()});else if(practice)race.startPractice();else prepare?.(race,id,settings,definition.id==='tidal-port'?()=>({geometry:models.practiceSkiHull(),...world.physicalPracticeShore()}):definition.id==='white-reef-lagoon'?models.reefContactHull:definition.id==='polar-lantern-bay'?models.polarContactHull:definition.id==='ridge-reservoir'?models.ridgeContactHull:null);if(!practice&&settings.airControlMode==='keyboard')race.setKeyboardAir?.();models.paint(equipped,find);targetId=id;view='run';elapsed=bank=0;eventRead=0;dropped=0;driverEye='chase';driverLensChoice='normal';rearCheck=false;}
  function canDriverView(){return !disposed&&view==='run'&&Boolean(definition.driverView?.(race))}
  function switchDriverView(lensChoice='normal'){
   if(!canDriverView())return false;
@@ -63,6 +63,15 @@ export async function makeScenario(renderer,definition){
   if(!practice&&view==='run'&&(!definition.availableRouteChoice||definition.availableRouteChoice(race)))race.choose(i);
  }
  function releaseControl(action){if(!disposed){if(action===undefined)closeRearCheck();steering.release(action);race?.releaseControl?.(action)}}
+ function releaseHandoffSteering(action){
+  // A distinct steering key, or its genuine release between fixed steps,
+  // must also disarm Tide Port's own landing-direction latch. Only that
+  // direction is released; pedals and the other direction stay untouched.
+  if(!disposed&&(action==='left'||action==='right')){
+   steering.release(action);
+   if(id==='tidal-port'&&race?.stage==='land')race.releaseControl?.(action);
+  }
+ }
  function pause(){if(view==='run'){closeRearCheck();steering.release();race.clearAirBoostRequest?.();view='paused';world.rivalLens?.hide();bank=0;return true}return false}
  function resume(){if(view==='paused'){view='run';bank=0;return true}return false}
  function parkedTransferAttempt(){
@@ -114,6 +123,8 @@ export async function makeScenario(renderer,definition){
    const phase=race.stage,u=controls(m?{...input,jam:true}:b?{...input,interact:true}:input);
    // Only the map's actual airborne seat can sample input on each fixed step.
    if(flightPointerSeat()&&typeof readFlightPointer==='function')u.readFlightPointer=readFlightPointer;
+   if(phase==='air'&&input.airControlMode==='keyboard')Object.assign(u,{airControlMode:'keyboard',
+    airRollLeft:input.airRollLeft,airRollRight:input.airRollRight,airBoostHeld:input.airBoostHeld});
    race.step(steering.command(u));
    if(handoffChangesSeat(id,phase,race.stage))steering.arm(u);
    observe?.(race);
@@ -126,10 +137,15 @@ export async function makeScenario(renderer,definition){
   return !disposed&&view==='run'&&race.stage==='air'&&race.queueAirBoost?.(brake)===true;
  }
  function flightPointerSeat(){return !disposed&&scenarioFlightPointerSeat(id,view,race);}
- function draw(aspect,reduce=false,quality='standard',flightObservation=null){
+ function draw(aspect,reduce=false,quality='standard',flightObservation=null,followRoll=false){
   if(disposed||view==='idle')return;
   cam.aspect=aspect;cam.near=defaultNear;const tick=reduce?0:elapsed;
   lastImage=models(cam,race,view,tick,targetId,reduce,driverEye,driverLensChoice,rearCheck,flightPointerSeat()?flightObservation:null);
+  // Add presentation roll only to the existing external camera; the cockpit
+  // and the independent Shift view retain their own orientation.
+  const airBody=race.fly??race.ridgePlane??race.reefPlane??race.polarPlane;
+  if(followRoll&&!reduce&&driverEye==='chase'&&flightPointerSeat()&&airBody&&
+     !flightObservation?.observing&&!flightObservation?.yaw&&!flightObservation?.pitch)cam.rotateZ(-airBody.bank*.43);
   world(cam,lastImage.player,race,tick,definition.sceneMode?.(mist,reduce)??mist,quality,reduce,lastImage);
   const p=race.pursuit;
   let f=p?.real;
@@ -161,7 +177,7 @@ export async function makeScenario(renderer,definition){
   return {outcome:won?'won':'lost',reason,timeMs:Math.round(race.t*1000),
    ...(won?{locationId:locate(race)}:{})}
  }
- return {id,start,choose,releaseControl,flightPointerSeat,requestAirBoost,inputVehicle,pause,resume,update,draw,drain,dispose,modelState,result,version,definition,parkedTransferAttempt,marineItemAttempt,canDriverView,switchDriverView,canRearCheck,toggleRearCheck,closeRearCheck,toggleFog:()=>mist=!mist,fog:()=>mist,
+ return {id,start,choose,releaseControl,releaseHandoffSteering,flightPointerSeat,requestAirBoost,inputVehicle,pause,resume,update,draw,drain,dispose,modelState,result,version,definition,parkedTransferAttempt,marineItemAttempt,canDriverView,switchDriverView,canRearCheck,toggleRearCheck,closeRearCheck,toggleFog:()=>mist=!mist,fog:()=>mist,
   suggested:mode=>pilot(race,mode),
   debug:()=>({...race.snapshot(),...modelState(),dimensions:[renderer.domElement.width,renderer.domElement.height],engine:version,paint:models.paintState(),cargo:lastImage?.cargo??null,physicalRivalDraw:lastImage?.physicalRivalDraw??null,tidalWreckVisual:lastImage?.wreck??null,motion:lastImage?.motion??null,atvMount:lastImage?.atvMount??null,quad:lastImage?.quad??false,mounted:lastImage?.seat??false,...(definition.driverView?{driverShot:lastImage?.driverShot??null}:null),relief:world.relief?.(),interceptView:world.interceptView?.()??null,...(world.ridgeWake?{ridgeWake:world.ridgeWake()}:null),...(definition.rearCheck&&lastImage?{rearCamera:{eye:cam.position.toArray(),forward:cam.getWorldDirection(new T.Vector3()).toArray(),near:cam.near,fov:cam.fov}}:null),rivalTurn:lastImage?.rivalTurn??0,rivalAct:lastImage?.rivalAct??null,rivalInset:lastImage?.rivalInset??null,draws:lastImage?.mainDraws??renderer.info.render.calls})}
 }

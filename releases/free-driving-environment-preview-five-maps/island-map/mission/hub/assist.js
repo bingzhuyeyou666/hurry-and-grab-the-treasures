@@ -32,6 +32,7 @@ export function bindAssist(prefs,{onChange,stage,map,rules,bindings,vehicleBindi
   if(id==='flight')return {gas:'飞机油门',brake:'飞机减速（不倒车）',left:'机头左转',right:'机头右转'}[a]??ACTION_LABELS[a];
   if(id==='boat')return {gas:'摩托艇加速',brake:'摩托艇减速（不倒车）',left:'艇艏左转',right:'艇艏右转'}[a]??ACTION_LABELS[a];
   if(id==='bike'&&a==='brake')return '摩托制动（慢挪组合键之一）';
+  if(id==='bike'&&a==='reverse')return '摩托停车挪车（与制动同时按住）';
   return ACTION_LABELS[a];
  }
  const isVisibleAction=a=>!selectedVehicle()||VEHICLE_BINDINGS[selectedVehicle()].actions.includes(a);
@@ -158,9 +159,13 @@ export function bindAssist(prefs,{onChange,stage,map,rules,bindings,vehicleBindi
   if(old)buttons.get(old)?.focus({preventScroll:true});
   notice(success)
  }
+ function explainVehicleConflict(reply){
+  const names=reply.vehicleConflicts.map(x=>VEHICLE_BINDINGS[x.id].label+'「'+(x.id==='bike'&&x.action==='reverse'?'停车挪车':ACTION_LABELS[x.action])+'」('+formatCode(x.code)+')');
+  notice('未改变通用键位：会让 '+names.join('、')+' 的自定义驾驶键失效。请选择其他通用键，或先修改这些车型的键位。',true);
+ }
  function captureKey(event){
   if(!editing||mode!=='settings')return false;
-  const selected=selectedVehicle(),r=selected?vehicleBindings.capture(selected,editing,event):bindings.capture(event,editing);
+  const selected=selectedVehicle(),r=selected?vehicleBindings.capture(selected,editing,event):bindings.capture(event,editing,vehicleBindings.commonConflicts);
   if(r.handled)event.preventDefault();
   if(r.ok){
    const action=editing;
@@ -169,7 +174,9 @@ export function bindAssist(prefs,{onChange,stage,map,rules,bindings,vehicleBindi
   }
   if(r.close){cancelCapture(r.code==='cancelled');return true}
   if(r.code==='conflict'){
-   notice(formatCode(r.keyCode,{key:event.key})+' 已用于「'+ACTION_LABELS[r.with||r.conflict]+'」，请选择另一个键。',true)
+   const a=r.with||r.conflict;notice(formatCode(r.keyCode,{key:event.key})+' 已用于「'+(selected==='bike'&&a==='reverse'?settingName(a):ACTION_LABELS[a])+'」，请选择另一个键。',true)
+  }else if(r.code==='vehicle-conflict'){
+   explainVehicleConflict(r)
   }else if(r.code==='camera-key'){
    notice(formatCode(r.keyCode)+' 留给原摄像机键，请换一个键。',true)
   }else if(r.code==='reserved'){
@@ -195,7 +202,8 @@ export function bindAssist(prefs,{onChange,stage,map,rules,bindings,vehicleBindi
  $('comfort-optics').onchange=e=>apply({wetOptics:e.target.checked});
  $('comfort-harbor').onchange=e=>apply({harborPhoto:e.target.checked});
  $('binding-reset').onclick=()=>{
-  cancelCapture();const selected=selectedVehicle(),r=selected?vehicleBindings.reset(selected):bindings.reset();
+  cancelCapture();const selected=selectedVehicle(),r=selected?vehicleBindings.reset(selected):bindings.reset(vehicleBindings.commonConflicts);
+  if(r.code==='vehicle-conflict'){explainVehicleConflict(r);return;}
   finishBinding(r.persistent?(selected?'此载具已恢复使用通用键位。':'已恢复默认通用键位。成绩未改变。'):'本次已恢复；浏览器未确认写入。')
  };
  editBox.addEventListener('toggle',()=>{if(!editBox.open)cancelCapture()});

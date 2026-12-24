@@ -13,6 +13,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import planeSrc from '../fleet/air-A.glb'
 import truckSrc from '../fleet/pickup-v04.glb'
 import jetSrc from '../fleet/water-ski.glb'
+import {originalSkiHull} from '../tidal/physical-ski-body.mjs'
 import flyer from '../fleet/hero-fly.glb'
 import driver from '../fleet/hero-car.glb'
 import rider from '../fleet/hero-ski.glb'
@@ -24,6 +25,7 @@ const entries=Object.entries(assets),ids=entries.map(([id])=>id);
 // actual bow from the stock eye rather than turning toward either route.
 const ridgeSkiLens=Object.freeze({slope:-.425,fov:80,pitchCarry:.42});
 import {meshHeight as ground} from './terrain-data.mjs'
+import {ridgeDeckMayContact} from './ridge-world-flight.mjs'
 import {ridgeForeshoreHeight62} from './foreshore-r62.mjs'
 import {boardingPath,standFromAircraft,standBefore,actorWalk,atSeat} from './apron.mjs'
 import {bindRidgeDockStep} from './dock-step.mjs'
@@ -34,6 +36,12 @@ import {V,SWITCH_A,SWITCH_B,clamp,ease,rampY,target,point,flightAttitude,firstRu
 // aperture keep the valley floor and beacon rings visible, never auto-aiming.
 const ridgeAirLens=Object.freeze({neutralPitch:-.040,fov:69});
 const vec=(...a)=>new T.Vector3(...a)
+export function ridgeDisplayedGroundSpeed(r){
+ // Before contact use measured motion with reservoir current. At the
+ // first contact step the physical hull can disagree with that sample.
+ const v=r.physicalRecovery?.contact&&r.body?.linvel();
+ return v?Math.hypot(v.x,v.z):r.ridgeSki?.groundSpeed;
+}
 export async function assemble(scene,options={}){
  const loader=new GLTFLoader;
  const parsed=await Promise.all([planeSrc,truckSrc,jetSrc,flyer,driver,rider,transferSrc,...entries.map(i=>i[1])].map(bytes=>loader.parseAsync(embeddedBytes(bytes),'')));
@@ -104,7 +112,9 @@ export async function assemble(scene,options={}){
   gear.visible=mode!=='air'||s>-76;
   if(mode==='air'){
    place(plane,loc.x,loc.y,s,loc.yaw);
-   const {bank,pitch}=r.ridgePlane?{bank:r.ridgePlane.bank*(reduce?.50:1),pitch:r.ridgePlane.pitch}:flightAttitude(d,r.steer,loc.pitch,r.vertical);
+   // Allow reduced camera motion without drawing the physical wing away from its contact surface.
+   const attenuate=reduce&&r.ridgePlane&&!ridgeDeckMayContact(r.ridgePlane);
+   const {bank,pitch}=r.ridgePlane?{bank:r.ridgePlane.bank*(attenuate?.50:1),pitch:r.ridgePlane.pitch}:flightAttitude(d,r.steer,loc.pitch,r.vertical);
    plane.rotation.z=bank;plane.rotation.x=pitch;
    sit(pilot,seat(plane));
   }else if(mode==='apron'){
@@ -176,7 +186,7 @@ export async function assemble(scene,options={}){
    aim.set(ahead.x+r.offset*.73,ahead.y+lift,ahead.z)
   };
   const cabActive=!!(cab&&r.ridgeTruck&&mode==='land'&&!r.done&&driverEye==='rider'&&(view==='run'||view==='paused'));
-  const bowActive=!!(r.ridgeSki&&mode==='sea'&&!r.done&&!realContact?.contact&&driverEye==='rider'&&(view==='run'||view==='paused'));
+  const bowActive=!!(r.ridgeSki&&mode==='sea'&&!r.done&&driverEye==='rider'&&(view==='run'||view==='paused'));
   cab?.update(cabActive,r.ridgeTruck?.v,r.ridgeTruck?.steer);
   camera.fov=55;
   if(view==='ready'){
@@ -229,7 +239,9 @@ export async function assemble(scene,options={}){
    }else follow(4.62,2.09,6,.48);
    camera.fov=59
   }
-  if(realContact?.contact&&(view==='run'||view==='paused'||view==='won')&&!reduce)frameWaterRecovery(eye,aim,player,foe.position,loc.yaw,realContact.ticks);
+  // Preserve the reservoir's existing external two-hull composition,
+  // never apply it to the original steering-seat eye.
+  if(realContact?.contact&&!bowActive&&(view==='run'||view==='paused'||view==='won')&&!reduce)frameWaterRecovery(eye,aim,player,foe.position,loc.yaw,realContact.ticks);
   if(view==='won'&&!realContact?.contact){
    const a=.55+.14*Math.sin(clock*.6);
    eye.copy(player).add(vec(-3.6*Math.cos(a),1.53,-3.3*Math.sin(a)));
@@ -245,9 +257,12 @@ export async function assemble(scene,options={}){
    view:cabActive?'cab':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,
    frontSteer:r.ridgeTruck.steer,grade:loc.pitch,cab:cab?.read()
   }:r.ridgeSki&&mode==='sea'?{view:bowActive?'bow':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,
-   yaw:r.ridgeSki.yaw,rudder:r.ridgeSki.rudder,groundKmH:Math.abs(r.ridgeSki.groundSpeed)*3.6
+   yaw:r.ridgeSki.yaw,rudder:r.ridgeSki.rudder,groundKmH:ridgeDisplayedGroundSpeed(r)*3.6
   }:null,motion:actor.visible?actor.motion:mode,clear:apron.clearance,cargo:{id:selected,sha256:fingerprints[selected],visible:treasure.visible,where:view==='won'?'recovered':mode==='sea'?'enemy-boat':'in-transit'}}
  }
+ // Ridge renders this exact lower shell at .64, not the route
+ // clearance box used for banks, bridge bases and marker buoys.
+ update.ridgeContactHull=()=>originalSkiHull(embeddedBytes(jetSrc))
  return bindPaint(update,{'air-A':plane,'pickup-v04':truck,'water-ski':jet})
 }
 

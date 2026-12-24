@@ -66,6 +66,7 @@ export class WorldPickupMission extends Mission{
    !pulseGate(this.player,this.enemy,pickupPulse.range,pickupPulse.facing).blocked;
  }
  releaseWorldInput(){this.chassis?.release();}
+ releaseWorldBrake(){if(this.worldPickup&&this.stage==='land')this.chassis?.releaseBrake();}
  pause(){this.releaseWorldInput();super.pause();}
  applyPose(){
   const p=this.player,w=this.chassis.read(),n=this.roadGuide.find(w,p.road);

@@ -17,7 +17,10 @@ export function scenarioDriveSignal(state,input,pace,enabled){
  if(!type)return {type:null,speed:0,throttle:0,reverse:false};
  const v=finite(state.v),reverse=phase==='land'&&v<-.04;
  const speed=clamp(Math.abs(v)/pace[type]);
- const powered=reverse?input.brake&&!input.gas:input.gas&&!input.brake;
+ // Confirmed Rapier contact hands the craft over to the recovery solver.
+ // Its inertia still drives the travel layer; the held pedal adds no thrust.
+ const coasting=phase==='sea'&&!!state.physicalRecovery?.contact;
+ const powered=!coasting&&(reverse?input.brake&&!input.gas:input.gas&&!input.brake);
  return {type,speed,throttle:powered?1:0,reverse};
 }
 // The guardrail/route keeps this pickup on the paved deck. Don't infer gravel

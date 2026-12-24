@@ -37,8 +37,8 @@
  margin-left:auto;flex:none;font-size:clamp(13px,min(1vw,1.87vh),17px);font-weight:850;color:#e6fbef;
  padding:.19em .27em;outline:1px solid #789b89
 }
-#atv-speed-panel[data-action=stopped]{border-top-color:#ffbc80}
-#atv-speed-panel[data-action=stopped] #atv-motion{outline:0;border-bottom:2px solid #ffbc80;color:#ffcf9e}
+#atv-speed-panel:is([data-action=stopped],[data-action=impact-coast]){border-top-color:#ffbc80}
+#atv-speed-panel:is([data-action=stopped],[data-action=impact-coast]) #atv-motion{outline:0;border-bottom:2px solid #ffbc80;color:#ffcf9e}
 body.atv-rider #hud #player{display:none}
 /* Do not move #quiet, #tidal-choice or the stage clock: they remain the map's only route and recovery cues. */
 @media(max-width:620px){

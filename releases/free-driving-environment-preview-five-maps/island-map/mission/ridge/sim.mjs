@@ -1,5 +1,7 @@
+import {installTidalExactHullPair as installVisibleSkiPair} from '../tidal/tidal-ski-contact-pair.mjs'
 import {scenarioWaterRecovery} from '../maps/scenario-water-recovery.mjs'
 import {createAirBoost,AIR_BOOST_PROFILE} from '../arcade-air-boost.mjs'
+import {createHeldFlightEnergy} from '../keyboard-led-flight.mjs'
 import {canBoostRidgeCraft} from './ridge-world-flight.mjs'
 import {beginRidgeTruck,clearRidgeTruck,moveRidgeTruck,ridgeRoadColliders,ridgeTruckCanPark} from './ridge-free-pickup.mjs'
 import {releaseBrakeIntent} from '../maps/free-pickup-brake-intent.mjs';
@@ -11,7 +13,16 @@ import {Euler,Quaternion} from 'three'
 import {V,DT,LIMIT,SWITCH_A,SWITCH_B,clamp,ease,point,margin,deck,solids,course,rings,target,advisory,current,landCommit,seaCommit,width} from './routes.mjs'
 const ang=(y,p=0)=>{const q=new Quaternion().setFromEuler(new Euler(p,y,0,'YXZ'));return {x:q.x,y:q.y,z:q.z,w:q.w}}
 const rad=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
-const recovery=scenarioWaterRecovery({seat:'ridgeSki',waterFits:(x,z,h)=>!ridgeSkiTouchesBank(x,z,h),waterAt:ridgeLakeFlow});
+const recovery=scenarioWaterRecovery({seat:'ridgeSki',waterFits:(x,z,h)=>!ridgeSkiTouchesBank(x,z,h),waterAt:ridgeLakeFlow,
+ // Ridge's single native movement step and live lake current stay in use.
+ // The contact fleet already draws at each body's existing waterline datum.
+ installColliderPair(r,c){
+  if(!r.ridgeRecoveryShell)return null;
+  const pair=installVisibleSkiPair(r,c,r.ridgeRecoveryShell().vertices);
+  if(!pair)throw Error('云脊实碰需要原云脊艇壳');
+  return pair
+ }
+});
 let init;
 export function initPhysics(){return init??=(R.init().then(()=>R.version()))}
 export class Race{
@@ -31,12 +42,16 @@ export class Race{
   this.reset()
  }
  setPhysicalFinish(on){return recovery.set(this,on)}
+ setRidgeRecoveryShell(asset){
+  if(this.stage!=='air'||this.ticks!==0||!this.physicalFinish||typeof asset!=='function')return false;
+  this.ridgeRecoveryShell=asset;return true
+ }
  collisionRecoveryRead(){return recovery.read(this)}
  free(){if(this.world){recovery.clear(this);this.unload();this.world.free();this.world=null}}
  rival(){return fleetPose(this.pursuit,target(this.t,this.token))}
  reset(){
-  this.airBoost?.release();this.airBoost=this.freeFlight?createAirBoost(AIR_BOOST_PROFILE.ridge):null;
-  recovery.clear(this);this.physicalFinish=false;
+  this.airBoost?.release();this.keyboardAir=false;this.airBoost=this.freeFlight?createAirBoost(AIR_BOOST_PROFILE.ridge):null;
+  recovery.clear(this);this.physicalFinish=false;this.ridgeRecoveryShell=null;
   this.pursuit=null;this.recoveryPath=null;clearRidgeSki(this);this.lastSkiImpact=null;clearRidgeTruck(this);this.actualDock=null;
   this.unload();this.stage='air';this.branch='air';this.t=this.ticks=this.s=this.d=0;this.v=21;this.offset=this.height=this.steer=this.vertical=0;this.timeInStage=0;
   this.hit=null;this.strikes=0;this.passes=0;this.marks=[];this.events=[];this.preferLand='scenic';this.preferSea='quiet';
@@ -54,7 +69,11 @@ export class Race{
   if(this.ridgeTruck&&(action===undefined||action==='brake')){this.ridgeTruck.arm=0;releaseBrakeIntent(this.ridgeTruck.brakeIntent);}
  }
  get done(){return ['won','lost'].includes(this.stage)}
- unload(){if(this.world&&this.body)this.world.removeRigidBody(this.body);this.body=this.collider=null}
+ unload(){
+  recovery.releasePair(this);
+  if(this.world&&this.body)this.world.removeRigidBody(this.body);
+  this.body=this.collider=null
+ }
  deploy(water){
   this.unload();
   const [x,y,z]=water?[.462,.49,1.135]:[.539,.49,1.175];
@@ -83,6 +102,7 @@ export class Race{
   return advisory(this.branch,this.d)
  }
  step(input={}){
+  if(this.stage==='air'&&this.t===0&&input.airControlMode==='keyboard')this.setKeyboardAir();
   if(this.done)return;
   if(this.physicalRecovery?.contact){
    if(recovery.coast(this)){this.recoveryPath=this.physicalRecovery.contact.method;this.tagged=true;this.enter('won');}
@@ -212,7 +232,12 @@ export class Race{
   }
  }
  truckRead(){return this.ridgeTruck&&this.stage==='land'?{park:ridgeTruckCanPark(this),edge:!this.ridgeTruck.road,blocked:this.hit?.id??null,heading:this.location.yaw,reversing:this.v<-.04}:null;}
- queueAirBoost(brake=false){return this.stage==='air'&&this.airBoost?.queue({allowed:canBoostRidgeCraft(this.ridgePlane),brake})===true;}
+ setKeyboardAir(){
+  if(this.stage!=='air'||this.t!==0||!this.ridgePlane)return false;
+  if(!this.keyboardAir){this.airBoost=createHeldFlightEnergy(AIR_BOOST_PROFILE.ridge);this.keyboardAir=true;}
+  return true;
+ }
+ queueAirBoost(brake=false){return this.stage==='air'&&this.airBoost?.queue?.({allowed:canBoostRidgeCraft(this.ridgePlane),brake})===true;}
  clearAirBoostRequest(){this.airBoost?.clearPending();}
  boostRead(){return this.stage==='air'&&this.ridgePlane&&!this.ridgePlane.ground?this.airBoost?.read(canBoostRidgeCraft(this.ridgePlane)):null;}
  flightRead(){return this.ridgePlane&&this.stage==='air'?flightAdvice(this.ridgePlane):null;}

@@ -29,7 +29,7 @@ export function createAirInstruments(doc,onSwitch){
   const text=(e,v)=>{if(e.textContent!==v)e.textContent=v};
   const data=(e,k,v)=>{if(e.dataset[k]!==v)e.dataset[k]=v};
   const attr=(e,k,v)=>{if(v){if(e.getAttribute(k)!==v)e.setAttribute(k,v)}else if(e.hasAttribute(k))e.removeAttribute(k)};
-  button.addEventListener('click',()=>{if(!root.hidden)onSwitch()});
+  button.addEventListener('click',event=>{if(!root.hidden)onSwitch(event)});
   return {paint(next={}){
     const available=!!next.possible,inside=available&&next.view==='cockpit';
     hidden(root,!available);doc.body.classList.toggle('air-cockpit',inside);

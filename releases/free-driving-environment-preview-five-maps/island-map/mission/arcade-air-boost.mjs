@@ -7,6 +7,12 @@ export const AIR_BOOST_PROFILE=Object.freeze({
 });
 export function airBoostText(boost,key){
  if(!boost||!key)return '';
+ if(boost.kind==='held'){
+  const energy=Math.round(boost.energy*100)+'%';
+  if(boost.mode==='active')return '加力 '+energy;
+  if(boost.cooldown>0)return '加力 '+energy+' · 冷却 '+boost.cooldown.toFixed(1)+' 秒';
+  return '加力 '+energy+' · '+(boost.requireRelease?'松键后再按':boost.available?'按住 '+key:!boost.allowed?'接近落地 · 停用':'回充中');
+ }
  if(boost.mode==='active')return '短时加速 '+boost.active.toFixed(1)+' 秒';
  if(boost.mode==='cooldown')return '加速冷却 '+boost.cooldown.toFixed(1)+' 秒';
  return boost.available?key+' 短时加速':'接近落地 · 不可启动加速';

@@ -2,7 +2,7 @@
 // Course samples only read progress and objective location; cannot set pose.
 import R from '@dimforge/rapier3d-compat';
 import {createBrakeIntent,reversePressAllowed} from '../maps/free-pickup-brake-intent.mjs';
-import {DT,V,anchor,lantern,course,point,width,advisory,clamp} from './routes.mjs';
+import {DT,V,anchor,lantern,course,point,width,advisory,clamp,POLAR_AIRPORT_SHEDS} from './routes.mjs';
 import {ground,fieldX,fieldS} from './terrain-data.mjs';
 import {POLAR_STRIP} from './polar-world-flight.mjs';
 import {TRUCK_GEOMETRY as M} from '../tidal/default-pickup-dynamics.mjs';
@@ -30,6 +30,14 @@ export function polarTruckBed(r){
  const bed=r.world.createCollider(R.ColliderDesc.trimesh(new Float32Array(p),new Uint32Array(idx),R.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(0));
  const runway=r.world.createCollider(R.ColliderDesc.cuboid(POLAR_STRIP.x,.395,38.5)
   .setTranslation(0,POLAR_STRIP.y-.395,38).setFriction(0));
+ // These existing building bodies are touchable by the free pickup
+ // on the actual apron. Do not register the non-contact roof overhang,
+ // window ornament, or any artificial barrier. Keep tyres on the original bed.
+ for(const {id,body:[x,y,s,w,h,d]} of POLAR_AIRPORT_SHEDS){
+  const c=r.world.createCollider(R.ColliderDesc.cuboid(w*.5,h*.5,d*.5)
+   .setTranslation(x,y,-s).setFriction(.24));
+  r.refs.set(c.handle,{id,type:'building'});
+ }
  return [bed,runway];
 }
 function hitGround(r,x,z,y){

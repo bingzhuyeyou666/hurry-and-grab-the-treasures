@@ -10,6 +10,7 @@ const toward=(x,y,max)=>x+clamp(y-x,-max,max);
 const rotation=y=>({x:0,y:Math.sin(y*.5),z:0,w:Math.cos(y*.5)});
 const tires=[[-M.track*.5,-1.72*.394],[M.track*.5,-1.72*.394],[-M.track*.5,1.76*.394],[M.track*.5,1.76*.394]];
 export const REEF_B2=Object.freeze({left:-1.24,right:1.24,back:211.7,front:214.8,max:.14});
+const B2_Y_BAND=.2,B2_FORWARD_COS=.958;
 const downhill={x:0,y:-1,z:0};
 export function addReefRoadBed(r){
  const mesh=bedTriangles(-103,143,-76,218);
@@ -65,7 +66,26 @@ function signedStreet(r,raw,running){
 export function canReefDock(r){
  if(!r.reefTruck||r.hit)return false;
  const {x,y,z,yaw}=r.location,p=REEF_B2;
- return x>=p.left&&x<=p.right&&-z>=p.back&&-z<=p.front&&Math.abs(y-V)<.2&&Math.cos(yaw)>.958&&Math.abs(r.v)<=p.max;
+ return x>=p.left&&x<=p.right&&-z>=p.back&&-z<=p.front&&Math.abs(y-V)<B2_Y_BAND&&Math.cos(yaw)>B2_FORWARD_COS&&Math.abs(r.v)<=p.max;
+}
+// Advice reads the same existing painted frame and heading/level limits
+// as the interaction gate. It never sets input, poses, or transfer state.
+export function reefDockCue(r){
+ if(!r.reefTruck||r.stage!=='land'||r.hit)return null;
+ const {x,y,z,yaw}=r.location,p=REEF_B2,s=-z,v=r.v;
+ if(s<=201||Math.abs(y-V)>=B2_Y_BAND)return null;
+ const across=x<p.left||x>p.right,forward=Math.cos(yaw),aligned=forward>B2_FORWARD_COS;
+ if(s>p.front){
+  if(!aligned||across)return 'past-realign';
+  if(v>.04)return 'past-brake';
+  if(v<-.04)return 'past-returning';
+  return 'past-stopped';
+ }
+ if(s<p.back)return null;
+ if(across)return 'beside';
+ if(!aligned)return forward>.65?(v<-.04?'in-frame-backing-out':'in-frame-heading'):'in-frame-realign';
+ if(v< -p.max)return 'in-frame-returning';
+ return null;
 }
 export function moveReefTruck(r,{gas,brake,direction,interact}){
  const p=r.reefTruck,a=r.body.translation(),old=p.v,base=feet(r,a.x,a.z,a.y-r.lift,p.yaw);

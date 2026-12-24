@@ -117,6 +117,14 @@ function strip(id,d0,d1,steps=1){
  }
  return {pos,uv,idx}
 }
+// The original visible steel runway slab. Same box consumed by art and
+// the game wing-surface test; values are fictional map units.
+export const POLAR_RUNWAY_SLAB=Object.freeze([0,26.2,-38,19,.79,77]);
+// The three original solid airport service buildings. [x,y,station,width,height,depth]
+// is the exact existing artwork box. Free-land queries use the same box, not a fence.
+export const POLAR_AIRPORT_SHEDS=Object.freeze([-17,11,18].map(x=>Object.freeze({
+ id:`airport-shed-${x}`,body:Object.freeze([x,27.66,-31+Math.sign(x)*7,7.5,2.5,13])
+})));
 export function deck(){
  // Merge tied edge vertices at fork and docking entry; there is one index buffer, not overlapping lane strips.
  const splits=[['scenic',0,landCommit],['scenic',landCommit,course.scenic[1]-sharedEnd],['switchback',landCommit,course.switchback[1]-sharedEnd],['scenic',course.scenic[1]-sharedEnd,course.scenic[1]]];

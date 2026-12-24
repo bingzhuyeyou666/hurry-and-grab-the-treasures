@@ -28,6 +28,9 @@ export function createWorldPickup(seed,contact,{impactSpeed=.82,cap=2.56,raining
  let heldBlock=null,impactWitness=null;
  const out=()=>({...p});
  return {read:out,readImpact:()=>impactWitness,release(){resetPickupControl(pedal);},
+  // A physical brake release may occur entirely between fixed updates.
+  // Re-arm the next deliberate press without moving the truck or wheel.
+  releaseBrake(){pedal.brakeHeld=false;pedal.holdStop=false;pedal.reverseSteps=0;},
   step(input,dt,{interact=false,health=100}={}){
    if(!Number.isFinite(dt)||dt<=0||dt>1/30)throw RangeError('fixed delta required');
    p.blocked=null;

@@ -1,6 +1,8 @@
 import R from '@dimforge/rapier3d-compat'
 import {DT,clamp,ease,axis,width,keel,minDraft,pockets,rampY} from './routes.mjs'
 import {reefVisualMarkers63,reefLighthouses63} from './marker-contact-r63.mjs'
+import {contactSolid} from './outer-reef-contact-layout.mjs'
+import {reef352Band} from './reef-352-waterline.generated.mjs'
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),toward=(a,b,c)=>a+clamp(b-a,-c,c);
 const orient=h=>({x:0,y:Math.sin(h*.5),z:0,w:Math.cos(h*.5)});
 const caps={reef:17.4,outer:18.3,lagoon:17.85};
@@ -13,10 +15,16 @@ export function actualReefFixtures(r){
   const h=rampY(s);
   parts.push({id:'actual-boarding-piling-'+x+'-'+Math.round(s*1000),x,z:-s,y:h*.45,rad:.095,height:(h+.23)*.5});
  }
- return parts.map(p=>{
+ const props=parts.map(p=>{
   const c=r.world.createCollider(R.ColliderDesc.cylinder(p.height,p.rad).setTranslation(p.x,p.y,p.z).setFriction(.27));
   r.refs.set(c.handle,p);c.setEnabled(false);return c;
  });
+ if(r.reef352Legacy){
+  const {position,index}=reef352Band();
+  const rock=r.world.createCollider(R.ColliderDesc.trimesh(position,index,R.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(.27));
+  r.refs.set(rock.handle,contactSolid);rock.setEnabled(false);props.push(rock);
+ }
+ return props;
 }
 function routeSense(x,s){
  if(s<285||s>445)return null;
@@ -50,14 +58,33 @@ function retreatPose(q,u){
  }
  return a.at(-1);
 }
+// A slow push can zero the drive before the usual impact speed is ever
+// reached. Use the same witnessed retreat only if its whole route is still
+// open to the real hull and its tail reaches genuinely deeper water.
+function safeCrawlRetreat(r,p,raw,solid){
+ const limit=.93,q=prepareRetreat(p,{x:raw.x,z:raw.z,yaw:p.yaw},5.60),f=q.list.at(-1);
+ if(q.span<1||keel(f.x,-f.z,f.yaw)<.52)return null;
+ let from=q.list[0];
+ for(let n=1;n<=Math.ceil(limit/DT);n++){
+  const exactly=retreatPose(q,n*DT/limit),pos={x:from.x,y:raw.y,z:from.z};
+  const speed={x:exactly.x-from.x,y:0,z:exactly.z-from.z};
+  if(keel(exactly.x,-exactly.z,exactly.yaw)<minDraft||
+     r.world.castShape(pos,orient(exactly.yaw),speed,r.shape,.003,1,false,undefined,undefined,r.collider,r.body,solid))return null;
+  from=exactly;
+ }
+ return q;
+}
+const STALLED_PUSH_STEPS=24;
 export function startReefWater(r){
  const x=r.location;
  r.reefSki={yaw:x.yaw,motion:x.yaw,u:0,steer:0,roll:0,pitch:0,groundSpeed:0,trail:[x],course:{reef:0,outer:0},retreat:null,lateral:0};
  r.lastReefContact=null;
+ r.reef352Legacy?.setEnabled(false);
  for(const c of r.reefFixtures)c.setEnabled(true);
 }
 export function clearReefWater(r){
  r.reefSki=null;for(const f of r.reefFixtures??[])f.setEnabled(false);
+ r.reef352Legacy?.setEnabled(true);
 }
 export function moveReefWater(r,{gas,brake,direction}){
  const p=r.reefSki,raw=r.body.translation(),at=-raw.z;
@@ -81,7 +108,7 @@ export function moveReefWater(r,{gas,brake,direction}){
   if(m){const f=r.refs.get(m.collider.handle);return {id:f.id,type:f.type??'fixture',k:null};}
   return null;
  };
- let retreat=p.retreat,trail=p.trail;
+ let retreat=p.retreat,trail=p.trail,shoalPush=0;
  if(r.hit){
   const age=r.t-r.hit.at,q=retreatPose(retreat,(age-.37)/.93);
   dx=q.x-raw.x;dz=q.z-raw.z;yaw=q.yaw;
@@ -97,9 +124,19 @@ export function moveReefWater(r,{gas,brake,direction}){
  }else if(Math.hypot(dx,dz)>.00021){
   const c=scan();
   if(c){
+   let contactPath=null;
    if(u>.36&&r.lastReefContact!==c.id){
     const span=c.type==='shoal'?5.60:4.65;
-    retreat=prepareRetreat(p,{x:raw.x,z:raw.z,yaw:p.yaw},span);
+    contactPath=prepareRetreat(p,{x:raw.x,z:raw.z,yaw:p.yaw},span);
+   }else if(c.type==='shoal'&&coil&&p.u<.12&&p.groundSpeed<.045&&r.lastReefContact!==c.id){
+    // Count real blocked attempts, not proximity or neutral drift. If a
+    // path fails verification, do not retry it until the player's release.
+    const before=p.shoalPush??0;
+    shoalPush=Math.min(STALLED_PUSH_STEPS,before+1);
+    if(shoalPush!==before&&shoalPush===STALLED_PUSH_STEPS)contactPath=safeCrawlRetreat(r,p,raw,isSolid);
+   }
+   if(contactPath){
+    retreat=contactPath;
     r.hit={id:c.id,type:c.type,at:r.t,stop:r.s,recoil:retreat.span};
     r.lastReefContact=c.id;r.strikes++;
     if(c.type==='shoal')r.groundings++;
@@ -116,7 +153,7 @@ export function moveReefWater(r,{gas,brake,direction}){
  const id=powerline.reef>powerline.outer+9.3?'reef':powerline.outer>powerline.reef+9.3?'outer':r.sea;
  if(id&&id!==r.sea){r.sea=id;r.branch=id;r.event(id);}
  r.reefSki={yaw,motion,u,steer,roll:toward(p.roll,steer*.22*power*(1-.32*shallow),DT*.78),
-   pitch:toward(p.pitch,clamp((u-p.u)*.17,-.034,.042),DT*.55),groundSpeed:dist/DT,trail,course:powerline,retreat,lateral:wrap(yaw-motion)};
+   pitch:toward(p.pitch,clamp((u-p.u)*.17,-.034,.042),DT*.55),groundSpeed:dist/DT,trail,course:powerline,retreat,shoalPush,lateral:wrap(yaw-motion)};
  r.s=-q.z;r.d+=dist;r.v=u;r.steer=steer;r.offset=q.x-axis(r.sea??r.branch,r.s);r.depth=keel(q.x,r.s,yaw);
  r.location={x:q.x,y:q.y-r.lift,z:q.z,yaw,pitch:0,ratio:1,t:{x:-Math.sin(yaw),y:0,z:-Math.cos(yaw)}};
 }

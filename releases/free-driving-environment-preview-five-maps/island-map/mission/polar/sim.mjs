@@ -1,5 +1,7 @@
+import {installTidalExactHullPair as installVisibleSkiPair} from '../tidal/tidal-ski-contact-pair.mjs'
 import {scenarioWaterRecovery} from '../maps/scenario-water-recovery.mjs'
 import {createAirBoost,AIR_BOOST_PROFILE} from '../arcade-air-boost.mjs'
+import {createHeldFlightEnergy} from '../keyboard-led-flight.mjs'
 import {canBoostPolarCraft} from './polar-world-flight.mjs'
 import {addPolarWaterFixed,startPolarWater,clearPolarWater,movePolarSki,polarWaterAt,polarSkiTouchesShelf} from './polar-world-ski.mjs'
 import {releaseBrakeIntent} from '../maps/free-pickup-brake-intent.mjs';
@@ -11,7 +13,17 @@ import {Euler,Quaternion} from 'three'
 import {V,DT,LIMIT,SWITCH_A,SWITCH_B,clamp,ease,point,margin,deck,solids,course,rings,target,advisory,current,landCommit,seaCommit,width,lantern,anchor,decoy,signals} from './routes.mjs'
 const ang=(y,p=0)=>{const q=new Quaternion().setFromEuler(new Euler(p,y,0,'YXZ'));return {x:q.x,y:q.y,z:q.z,w:q.w}}
 const rad=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
-const recovery=scenarioWaterRecovery({seat:'polarSki',realTargetAuthorized:r=>r.confirmed&&!r.decoySeen,waterFits:(x,z,h)=>!polarSkiTouchesShelf(x,z,h),waterAt:polarWaterAt,substeps:2});
+const recovery=scenarioWaterRecovery({seat:'polarSki',realTargetAuthorized:r=>r.confirmed&&!r.decoySeen,waterFits:(x,z,h)=>!polarSkiTouchesShelf(x,z,h),waterAt:polarWaterAt,substeps:2,
+ // The Polar drawn stock water-ski uses the same .64 source and both
+ // body-to-drawing waterline offsets are its own existing r.lift = .315.
+ // Only the eligible real opponent sees the massless fitting pair.
+ installColliderPair(r,c){
+  if(!r.polarRecoveryShell)return null;
+  const pair=installVisibleSkiPair(r,c,r.polarRecoveryShell().vertices);
+  if(!pair)throw Error('极夜实碰需要原极夜艇壳');
+  return pair
+ }
+});
 let init;
 export function initPhysics(){return init??=(R.init().then(()=>R.version()))}
 export class Race{
@@ -31,17 +43,26 @@ export class Race{
   this.polarPosts=this.freeWater?addPolarWaterFixed(this):[];
   this.reset()
  }
- queueAirBoost(brake=false){return this.stage==='air'&&this.airBoost?.queue({allowed:canBoostPolarCraft(this.polarPlane),brake})===true;}
+ setKeyboardAir(){
+  if(this.stage!=='air'||this.t!==0||!this.polarPlane)return false;
+  if(!this.keyboardAir){this.airBoost=createHeldFlightEnergy(AIR_BOOST_PROFILE.polar);this.keyboardAir=true;}
+  return true;
+ }
+ queueAirBoost(brake=false){return this.stage==='air'&&this.airBoost?.queue?.({allowed:canBoostPolarCraft(this.polarPlane),brake})===true;}
  clearAirBoostRequest(){this.airBoost?.clearPending();}
  boostRead(){return this.stage==='air'&&this.polarPlane&&!this.polarPlane.onDeck?this.airBoost?.read(canBoostPolarCraft(this.polarPlane)):null;}
  setPhysicalFinish(on){return recovery.set(this,on)}
+ setPolarRecoveryShell(asset){
+  if(this.stage!=='air'||this.ticks!==0||!this.physicalFinish||typeof asset!=='function')return false;
+  this.polarRecoveryShell=asset;return true
+ }
  collisionRecoveryRead(){return recovery.read(this)}
  free(){if(this.world){recovery.clear(this);this.unload();this.world.free();this.world=null}}
  rival(){return fleetPose(this.pursuit,target(this.t,this.token))}
  illusion(){return fleetPose(this.pursuit,decoy(this.t,this.token),true)}
  reset(){
-  this.airBoost?.release();this.airBoost=this.freeFlight?createAirBoost(AIR_BOOST_PROFILE.polar):null;
-  recovery.clear(this);this.physicalFinish=false;
+  this.airBoost?.release();this.keyboardAir=false;this.airBoost=this.freeFlight?createAirBoost(AIR_BOOST_PROFILE.polar):null;
+  recovery.clear(this);this.physicalFinish=false;this.polarRecoveryShell=null;
   this.pursuit=null;this.recoveryPath=null;clearPolarTruck(this);clearPolarWater(this);this.actualDock=null;
   this.unload();this.stage='air';this.branch='air';this.t=this.ticks=this.s=this.d=0;this.v=21;this.offset=this.height=this.steer=this.vertical=0;this.timeInStage=0;
   this.reason=null;this.hit=null;this.strikes=0;this.passes=0;this.marks=[];this.events=[];this.preferLand='scenic';this.preferSea='quiet';
@@ -55,12 +76,26 @@ export class Race{
   if(this.stage==='dock'||(this.stage==='sea'&&!this.sea))this.preferSea=which===1?'quiet':'rapid'
  }
  releaseControl(a){
-  if(a===undefined)this.airBoost?.clearPending();
+  if(a===undefined){
+   this.airBoost?.clearPending();
+   if(this.polarSki)this.polarSki.pierBack=null;
+  }
+  if(a==='brake'&&this.polarSki?.pierBack){
+   const mode=this.polarSki.pierBack.mode;
+   if(mode==='release')this.polarSki.pierBack={mode:'ready'};
+   else if(mode==='backing'||mode==='clear'||mode==='blocked')this.polarSki.pierBack=null;
+  }
   if(a===undefined||a==='interact'){this.airInteract=false;this.landInteract=false;}
   if(this.polarTruck&&(a===undefined||a==='brake')){this.polarTruck.hold=0;releaseBrakeIntent(this.polarTruck.brakeIntent);}
  }
  get done(){return ['won','lost'].includes(this.stage)}
- unload(){if(this.world&&this.body)this.world.removeRigidBody(this.body);this.body=this.collider=null}
+ unload(){
+  // Settlement destroys the player body, but leaves the settled rival
+  // available for the result view. Restore original groups before removal.
+  recovery.releasePair(this);
+  if(this.world&&this.body)this.world.removeRigidBody(this.body);
+  this.body=this.collider=null
+ }
  deploy(water){
   this.unload();
   const [x,y,z]=water?[.462,.49,1.135]:[.539,.49,1.175];
@@ -90,6 +125,7 @@ export class Race{
   return advisory(this.branch,this.d)
  }
  step(input={}){
+  if(this.stage==='air'&&this.t===0&&input.airControlMode==='keyboard')this.setKeyboardAir();
   if(this.done)return;
   if(this.physicalRecovery?.contact){
    if(recovery.coast(this)){const f=this.rival();this.recoveryPath=this.physicalRecovery.contact.method;this.tagged=true;this.reason='recovered';this.event('verified',{sign:f.mark,bars:f.code});this.enter('won');}

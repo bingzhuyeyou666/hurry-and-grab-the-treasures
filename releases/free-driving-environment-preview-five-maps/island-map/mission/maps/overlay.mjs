@@ -33,9 +33,18 @@ export function renderScenarioHud(a,{target,key,guide,describe}){
  $('tidal-clock').classList.toggle('tidal-urgent',!practice&&a.left<10&&!a.physicalRecovery?.contact);
  const atv=a.landVehicle==='trail_atv',landName=atv?'轻型 ATV':'重装皮卡';
  put('vehicle',air?'云隼飞机':apron?'飞机 → '+(atv?'ATV':'皮卡'):dock?(atv?'ATV':'皮卡')+' → 摩托艇':sea?(a.formalRapierSki?'单人摩托艇 · 真实物理':'单人摩托艇'):landName);
- put('velocity',String(Math.round((a.practicePickup?.speed??a.physicalGroundSpeed??Math.abs(a.v))*3.6)));
- $('tach-fill').style.width=Math.round(Math.min(1,Math.abs(a.v)/(air?35:sea?19:atv?12.65:16))*100)+'%';
- put('metres',sea&&a.confirmed!==false&&Number.isFinite(a.objective)?String(Math.max(0,Math.round(a.objective))):'—');
+ // Cloud Ridge publishes actual water displacement including current.
+ // Its scalar a.v is only the propulsion component, not the speed gauge.
+ const waterTravel=sea?a.waterSteering?.groundSpeed:undefined;
+ put('velocity',String(Math.round((a.practicePickup?.speed??a.physicalGroundSpeed??waterTravel??Math.abs(a.v))*3.6)));
+ $('tach-fill').style.width=Math.round(Math.min(1,Math.abs(waterTravel??a.v)/(air?35:sea?19:atv?12.65:16))*100)+'%';
+ // The pursuit objective still points to scripted AI after genuine
+ // contact. While coasting, report the two live hull centres instead.
+ const hull=sea&&a.physicalRecovery?.contact?a.physicalRecovery:null;
+ const own=a.location;
+ const gap=hull?[hull.x,hull.z,own?.x,own?.z].every(Number.isFinite)
+  ?Math.hypot(hull.x-own.x,hull.z-own.z):NaN:a.objective;
+ put('metres',sea&&a.confirmed!==false&&Number.isFinite(gap)?String(Math.max(0,Math.round(gap))):'—');
  put('enemyCargo','携带 · '+target);
  put('tidal-figures',ui.figures||('信标 '+a.passes+' / 3　碰撞 '+a.strikes+' 次'));
  $('slot').hidden=true;$('target').hidden=true;$('nextAction').hidden=true;

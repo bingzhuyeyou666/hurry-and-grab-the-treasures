@@ -1,8 +1,10 @@
 export const canBoostPolarCraft=p=>!!p&&!p.onDeck&&p.y>POLAR_STRIP.y+4.55;
+import {keyboardFlightAxes,keyboardBank} from '../keyboard-led-flight.mjs'
 import {scenarioFlightAxes} from '../game-flight-pointer.mjs'
+import {LEFT_WING_BOUNDARY} from '../air-a-wing-boundary.mjs'
 // Polar Lantern Bay game-only airborne control. Actual scenery volumes and
 // in-world gate apertures; no commands may use planned course to move craft.
-import {DT,clamp,course,point,rings} from './routes.mjs'
+import {DT,clamp,course,point,rings,deck,POLAR_RUNWAY_SLAB} from './routes.mjs'
 import {meshHeight} from './terrain-data.mjs'
 const toward=(x,target,max)=>x+clamp(target-x,-max,max);
 const angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -54,8 +56,56 @@ export function polarRunwayCue(f,key){
  }
  return '对准跑道中心 · '+key('down')+' 缓降 · '+key('brake')+' 减速';
 }
+// Use only this map's original steel slab and the final two visible apron
+// triangles from deck(). No extra terrain, invisible runway or gear region.
+const [slabX,slabY,slabS,slabW,slabH,slabD]=POLAR_RUNWAY_SLAB;
+const apronTriangles=(()=>{
+ const mesh=deck(),ix=mesh.index.slice(-6),out=[];
+ for(let i=0;i<ix.length;i+=3)
+  out.push(Array.from(ix.slice(i,i+3),n=>Array.from(mesh.position.subarray(n*3,n*3+3))));
+ return out;
+})();
+export function polarWingMayContact({x,y,z}){
+ return y<=slabY+slabH/2+6.8&&Math.abs(x-slabX)<=10+6.8&&Math.abs(z+slabS)<=slabD/2+6.8;
+}
+function runwaySurface(x,z){
+ let floor=Math.abs(x-slabX)<=slabW/2&&Math.abs(z+slabS)<=slabD/2?slabY+slabH/2:-Infinity;
+ for(const [a,b,c] of apronTriangles){
+  const den=(b[2]-c[2])*(a[0]-c[0])+(c[0]-b[0])*(a[2]-c[2]);
+  const u=((b[2]-c[2])*(x-c[0])+(c[0]-b[0])*(z-c[2]))/den;
+  const v=((c[2]-a[2])*(x-c[0])+(a[0]-c[0])*(z-c[2]))/den;
+  const w=1-u-v;
+  if(u>=0&&v>=0&&w>=0)floor=Math.max(floor,u*a[1]+v*b[1]+w*c[1]);
+ }
+ return floor;
+}
+export function polarWingPavementClearance(p){
+ if(!polarWingMayContact(p))return null;
+ const c=Math.cos(p.bank),s=Math.sin(p.bank),cp=Math.cos(p.pitch),sp=Math.sin(p.pitch),cy=Math.cos(p.yaw),sy=Math.sin(p.yaw);
+ let nearest=null;
+ for(const [l,h,u] of LEFT_WING_BOUNDARY)for(const side of [-1,1]){
+  const x0=side*l*c-h*s,y0=side*l*s+h*c,z0=y0*sp+u*cp;
+  const x=p.x+x0*cy+z0*sy,z=p.z-x0*sy+z0*cy,y=p.y+y0*cp-u*sp;
+  const surface=runwaySurface(x,z),depth=y-surface;
+  if(Number.isFinite(depth)&&(!nearest||depth<nearest.depth))nearest={x,y,z,surface,depth};
+ }
+ return nearest;
+}
+function firstWingPavementContact(old,next){
+ if((polarWingPavementClearance(next)?.depth??Infinity)>0)return null;
+ const pose=t=>({x:old.x+(next.x-old.x)*t,y:old.y+(next.y-old.y)*t,z:old.z+(next.z-old.z)*t,
+  yaw:angle(old.yaw+angle(next.yaw-old.yaw)*t),bank:old.bank+(next.bank-old.bank)*t,pitch:old.pitch+(next.pitch-old.pitch)*t});
+ if((polarWingPavementClearance(old)?.depth??Infinity)<=0)return pose(0);
+ let lo=0,hi=1;
+ for(let i=0;i<13;i++){
+  const t=(lo+hi)*.5;
+  if((polarWingPavementClearance(pose(t))?.depth??Infinity)<=0)hi=t;else lo=t;
+ }
+ return pose(hi);
+}
 export function advancePolarPlane(p,inputs,score=()=>{},boost=null){
- const old={x:p.x,y:p.y,z:p.z},{turn,lift:vert}=scenarioFlightAxes(inputs,!p.onDeck,DT);
+ const kb=inputs.airControlMode==='keyboard'&&!p.onDeck;
+ const old={x:p.x,y:p.y,z:p.z,yaw:p.yaw,bank:p.bank,pitch:p.pitch},{turn,lift:vert,roll}=kb?keyboardFlightAxes(inputs,true,DT):scenarioFlightAxes(inputs,!p.onDeck,DT);
  const gas=inputs.gas&&!inputs.brake,brake=inputs.brake;
  if(p.onDeck){
   p.v=clamp(p.v+DT*(brake?-17.9:gas?9.1:-2.61),0,12.6);
@@ -63,14 +113,15 @@ export function advancePolarPlane(p,inputs,score=()=>{},boost=null){
  }else{
   const initial=boost?.normalSpeed(p.v)??p.v;
   const normal=clamp(initial+DT*(brake?-13.4:gas?8.94:-.52),13.1,35);
-  p.v=normal+(boost?.step(DT,{allowed:p.y>POLAR_STRIP.y+4.55,brake,normalSpeed:normal,ground:false})??0);
+  p.v=normal+(boost?.step(DT,{allowed:p.y>POLAR_STRIP.y+4.55,brake,normalSpeed:normal,ground:false,held:kb&&inputs.airBoostHeld===true})??0);
   const authority=.72+.19*(1-clamp((p.v-13.1)/21.9))-(brake?.04:0);
-  p.turn=toward(p.turn,turn*authority,DT*(turn?2.89:4.2));
+  const room=kb?clamp((p.y-POLAR_STRIP.y-3)/16):0;
+  p.turn=toward(p.turn,turn*authority*(1+.36*room),DT*(turn?2.89:4.2)*(1+room*(turn?.42:.17)));
   p.dy=toward(p.dy,vert*(vert>0?8.9:10.1),DT*(vert?12.8:16.4));
  }
  const rate=p.v>.08?p.turn:0,mid=angle(p.yaw-rate*DT*.5);
  p.yaw=angle(p.yaw-rate*DT);p.x-=p.v*Math.sin(mid)*DT;p.z-=p.v*Math.cos(mid)*DT;p.y+=p.dy*DT;
- p.bank=toward(p.bank,p.onDeck?0:-rate*.39,DT*.98);p.pitch=toward(p.pitch,p.onDeck?0:clamp(p.dy/(p.v+4)*.53,-.16,.16),DT*.81);
+ p.bank=toward(p.bank,p.onDeck?0:kb?keyboardBank(-rate*.32,-roll):-rate*.39,DT*(kb?2.36:.98));p.pitch=toward(p.pitch,p.onDeck?0:clamp(p.dy/(p.v+4)*.53,-.16,.16),DT*.81);
  if(p.z>376||p.z<-9||Math.abs(p.x)>116||p.y>116)return 'flight-boundary';
  const isOverDeck=gears.every(a=>strip(transformed(p,a)));
  for(const a of hull){
@@ -78,6 +129,10 @@ export function advancePolarPlane(p,inputs,score=()=>{},boost=null){
   if(!Number.isFinite(g))return 'flight-boundary';
   if(!p.onDeck&&p.y<g+.13&&(!isOverDeck||g>POLAR_STRIP.y+.10))return 'terrain';
   if(p.y<30.2&&hangars.some(h=>Math.abs(q.x-h.x)<=h.w&&Math.abs(q.z-h.z)<=h.d&&p.y<h.y+.18))return 'airport-shed';
+ }
+ if(!p.onDeck){
+  const contact=firstWingPavementContact(old,p);
+  if(contact){Object.assign(p,contact);return 'wing-touch';}
  }
  if(p.onDeck){
   if(!isOverDeck)return 'runway-edge';p.y=POLAR_STRIP.y+.006;p.dy=0;

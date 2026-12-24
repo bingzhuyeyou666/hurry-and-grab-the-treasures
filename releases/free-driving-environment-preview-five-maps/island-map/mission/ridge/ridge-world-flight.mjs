@@ -1,5 +1,8 @@
 export const canBoostRidgeCraft=p=>!!p&&!p.ground&&p.y>STRIP.floor+4.55;
+import {keyboardFlightAxes,keyboardBank} from '../keyboard-led-flight.mjs'
 import {scenarioFlightAxes} from '../game-flight-pointer.mjs'
+import {LEFT_WING_BOUNDARY} from '../air-a-wing-boundary.mjs'
+import {ridgePavedSurface,ridgeWheelSupports,ridgeSupportAttitude} from './runway-wheel-support.mjs'
 // Pure fictional Cloud Ridge handling in world coordinates. Terrain and
 // beacons are from this map; no navigation autopilot/target or real aircraft.
 import {DT,clamp,course,point,rings} from './routes.mjs'
@@ -59,23 +62,83 @@ export function flightAdvice(f){
   goalHeight:b?b.y-1.09:STRIP.floor,near:f.z<101,runway:f.z<101&&!f.ground?runwayBearingClass(f):null,ready:f.z<80&&Math.abs(f.x)<4.2,remaining:f.z-STRIP.parkB,
   brakeSpace:Math.max(0,(f.v*f.v-.10*.10)/45.5),vertical:f.dy};
 }
+
+export function ridgeDeckMayContact({x,y,z}){
+ return y<=STRIP.floor+6.8&&Math.abs(x)<=STRIP.right+6.8&&z>=STRIP.near-6.8&&z<=STRIP.far+6.8;
+}
+function runwaySurface(x,z){
+ if(!strip(x,z))return -Infinity;
+ return ridgePavedSurface(x,z);
+}
+export function ridgeWingDeckClearance(p){
+ if(!ridgeDeckMayContact(p))return null;
+ const c=Math.cos(p.bank),s=Math.sin(p.bank),cp=Math.cos(p.pitch),sp=Math.sin(p.pitch),cy=Math.cos(p.yaw),sy=Math.sin(p.yaw);
+ let nearest=null;
+ for(const [l,h,u] of LEFT_WING_BOUNDARY)for(const side of [-1,1]){
+  // Same YXZ rotation as the model, independent of observation/camera.
+  const x0=side*l*c-h*s,y0=side*l*s+h*c,z0=y0*sp+u*cp;
+  const x=p.x+x0*cy+z0*sy,z=p.z-x0*sy+z0*cy,y=p.y+y0*cp-u*sp;
+  const h0=runwaySurface(x,z),depth=y-h0;
+  if(Number.isFinite(depth)&&(!nearest||depth<nearest.depth))nearest={x,y,z,surface:h0,depth};
+ }
+ return nearest;
+}
+function firstWingDeckContact(old,next){
+ if((ridgeWingDeckClearance(next)?.depth??Infinity)>0)return null;
+ const pose=t=>({x:old.x+(next.x-old.x)*t,y:old.y+(next.y-old.y)*t,z:old.z+(next.z-old.z)*t,
+  yaw:angle(old.yaw+angle(next.yaw-old.yaw)*t),bank:old.bank+(next.bank-old.bank)*t,pitch:old.pitch+(next.pitch-old.pitch)*t});
+ let lo=0,hi=1;
+ // Preserve the real first-contact attitude instead of straightening the craft or advancing it through the deck.
+ if((ridgeWingDeckClearance(old)?.depth??Infinity)<=0)return {pose:old,fraction:0};
+ for(let k=0;k<13;k++){const t=(lo+hi)*.5;
+  if((ridgeWingDeckClearance(pose(t))?.depth??Infinity)<=0)hi=t;else lo=t;
+ }
+ return {pose:pose(hi),fraction:hi};
+}
+
+
+function firstTyreContact(old,next){
+ if(!ridgeDeckMayContact(next))return null;
+ const gap=p=>{const support=ridgeWheelSupports(p);return support?p.y-support.height:Infinity;};
+ if(gap(next)>0)return null;
+ const pose=t=>({x:old.x+(next.x-old.x)*t,y:old.y+(next.y-old.y)*t,z:old.z+(next.z-old.z)*t,
+  yaw:angle(old.yaw+angle(next.yaw-old.yaw)*t),bank:old.bank+(next.bank-old.bank)*t,pitch:old.pitch+(next.pitch-old.pitch)*t});
+ let lo=0,hi=1;
+ if(gap(old)>0)for(let j=0;j<13;j++){
+  const t=(lo+hi)*.5;if(gap(pose(t))<=0)hi=t;else lo=t;
+ }else hi=0;
+ const at=pose(hi),support=ridgeWheelSupports(at);
+ return support?{pose:{...at,y:support.height},fraction:hi}:null;
+}
 export function stepRidgeCraft(f,i,mark=()=>{},boost=null){
- const old={x:f.x,y:f.y,z:f.z},walk=f.ground;
+ const old={x:f.x,y:f.y,z:f.z,yaw:f.yaw,bank:f.bank,pitch:f.pitch},walk=f.ground;
  const gas=!!i.gas&&!i.brake, brake=!!i.brake;
- const {turn,lift:vertical}=scenarioFlightAxes(i,!walk,DT);
+ const kb=i.airControlMode==='keyboard'&&!walk;
+ const {turn,lift:vertical,roll}=kb?keyboardFlightAxes(i,true,DT):scenarioFlightAxes(i,!walk,DT);
  const initial=walk?f.v:(boost?.normalSpeed(f.v)??f.v);
  const normal=clamp(initial+DT*(brake?(walk?-22.5:-14.48):gas?(walk?initial<19?3.5:-1.64:8.75):walk?-1.55:-.48),walk?0:13,35);
- f.v=normal+(boost?.step(DT,{allowed:!walk&&f.y>STRIP.floor+4.55,brake,normalSpeed:normal,ground:walk})??0);
+ f.v=normal+(boost?.step(DT,{allowed:!walk&&f.y>STRIP.floor+4.55,brake,normalSpeed:normal,ground:walk,held:kb&&i.airBoostHeld===true})??0);
  const weight=walk?.48*sh(f.v/5):.52-.14*sh((f.v-13)/22);
- f.turn=walk&&f.v<.04?0:move(f.turn,turn*weight,DT*(turn?1.52:2.48));
- f.yaw=angle(f.yaw-f.turn*DT);
+ const room=kb?Math.max(sh((f.y-STRIP.floor-3)/17),sh((f.z-104)/94)):0;
+ f.turn=walk&&f.v<.04?0:move(f.turn,turn*weight*(1+room*.55),DT*(turn?1.52:2.48)*(1+room*(turn?.62:.23)));
+ // Exact stopped/straight ground heading is already a valid game pose.
+ // Do not repeatedly renormalize an angle when no yaw movement occurred.
+ if(!walk||f.turn!==0)f.yaw=angle(f.yaw-f.turn*DT);
  f.dy=walk?0:move(f.dy,vertical*(vertical>0?12.2:14.5),DT*(vertical?29:32));
- const x=f.x-f.v*Math.sin(f.yaw)*DT,z=f.z-f.v*Math.cos(f.yaw)*DT;
+ let x=f.x-f.v*Math.sin(f.yaw)*DT,z=f.z-f.v*Math.cos(f.yaw)*DT;
  if(x<LIMITS.left||x>LIMITS.right||z>LIMITS.far||z<LIMITS.near)return 'outside';
- let y=walk?STRIP.floor+.006:Math.min(LIMITS.ceiling,f.y+f.dy*DT);
+ let y=walk?f.y:Math.min(LIMITS.ceiling,f.y+f.dy*DT);
  if(y===LIMITS.ceiling&&f.dy>0)f.dy=0;
- f.bank=move(f.bank,walk?0:-f.turn*.52,DT*.71);
- f.pitch=move(f.pitch,walk?0:f.dy*.0146,DT*.76);
+ const groundAttitude=walk?ridgeSupportAttitude({x,y,z,yaw:f.yaw,bank:f.bank,pitch:f.pitch}):null;
+ f.bank=move(f.bank,walk?groundAttitude?.bank??0:kb?keyboardBank(-f.turn*.40,-roll):-f.turn*.52,DT*(kb?2.36:.71));
+ f.pitch=move(f.pitch,walk?groundAttitude?.pitch??0:f.dy*.0146,DT*.76);
+ if(walk){
+  const support=ridgeWheelSupports({x,y,z,yaw:f.yaw,bank:f.bank,pitch:f.pitch});
+  if(!support)return 'runway-edge';
+  // Project the actual game collision body to its true tyre contact height.
+  // The same y, pitch and bank are used for boundaries, rendering and handoff.
+  y=support.height;
+ }
  const gearFront=makePoint(x,z,f.yaw,0,-1.9),gearRear=makePoint(x,z,f.yaw,0,1.7);
  const onStrip=strip(gearFront.x,gearFront.z)&&strip(gearRear.x,gearRear.z)&&Math.abs(x)<5.22;
  if(y<36&&z<37){
@@ -89,9 +152,18 @@ export function stepRidgeCraft(f,i,mark=()=>{},boost=null){
   if(!Number.isFinite(floor)||y<floor+.06&&(!onStrip||floor>STRIP.floor+.018))return 'terrain';
  }
  if(walk&&!onStrip)return 'runway-edge';
- if(!walk&&y<=STRIP.floor+.006&&onStrip){
+ const proposed={x,y,z,yaw:f.yaw,bank:f.bank,pitch:f.pitch};
+ const wing=firstWingDeckContact(old,proposed);
+ const wheel=!walk&&onStrip?firstTyreContact(old,proposed):null;
+ // The first actual surface intersection wins, including while steering
+ // on tyres. A later airborne wing pose is not a collision after a wheel
+ // has already contacted and begun its ground support.
+ if(wing&&(!wheel||wing.fraction<=wheel.fraction)){Object.assign(f,wing.pose);return 'wing-touch';}
+ if(wheel){
+  const tyre=wheel.pose;
   if(f.v>24.4||f.dy < -5.65||Math.cos(f.yaw)<.974)return 'hard-touchdown';
-  y=STRIP.floor+.006;f.ground=true;f.dy=0;f.bank=f.pitch=0;f.touchZ=z;
+  x=tyre.x;y=tyre.y;z=tyre.z;f.yaw=tyre.yaw;f.bank=tyre.bank;f.pitch=tyre.pitch;
+  f.ground=true;f.dy=0;f.touchZ=z;
  }
  f.x=x;f.z=z;f.y=y;
  if(!walk)for(const [k,b]of markers.entries()){
@@ -99,6 +171,6 @@ export function stepRidgeCraft(f,i,mark=()=>{},boost=null){
   const accept=planeMark(old,f,b);
   if(accept!==null){f.beacons[k]=accept;mark(k,accept);}
  }
- f.park=f.ground&&Math.abs(x)<=STRIP.parkHalf&&z>=STRIP.parkA&&z<=STRIP.parkB&&Math.cos(f.yaw)>.992&&f.v<=.10;
+ f.park=f.ground&&Math.abs(x)<=STRIP.parkHalf&&z>=STRIP.parkA&&z<=STRIP.parkB&&Math.cos(f.yaw)>.992&&f.v<=.10&&(ridgeWheelSupports(f)?.wheels.every(w=>Math.abs(w.gap)<=.006)===true);
  return f.park&&i.interact?'parked':null;
 }

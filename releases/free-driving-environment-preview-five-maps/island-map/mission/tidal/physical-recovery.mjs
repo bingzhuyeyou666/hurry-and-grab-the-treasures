@@ -2,6 +2,7 @@
 // the same Rapier world. No displacement/rotation keyframes or scripted push.
 import {readWaterBody,createWaterContactHull,relativeClosure,genuineWaterContact,beginWaterCoast,coastWaterBodies} from '../maps/rapier-water-recovery.mjs'
 import {hasBrake} from '../maps/sea-pursuit.mjs'
+import {installTidalExactHullPair} from './tidal-ski-contact-pair.mjs'
 const eligible=(race,f)=>f.hp===0||hasBrake(race.pursuit,f);
 function recordStern(c,p){
  c.smoke.push({tick:c.ticks,x:p.x,y:p.y,z:p.z,yaw:p.yaw});
@@ -9,7 +10,7 @@ function recordStern(c,p){
 }
 export function clearPhysicalRecovery(race){
  const c=race.physicalRecovery;
- if(c)race.world.removeRigidBody(c.hull);
+ if(c){c.exact?.revert();race.world.removeRigidBody(c.hull);}
  race.physicalRecovery=null;
 }
 export function preparePhysicalRecovery(race,f){
@@ -28,6 +29,10 @@ export function preparePhysicalRecovery(race,f){
   const shape=race.shape.halfExtents;
   const {hull,collider}=createWaterContactHull(race.world,{x:f.x,y:race.lift+.036,z:-f.s,half:shape});
   c=race.physicalRecovery={hull,collider,contact:null,ticks:0,quiet:0,closure:0};
+  if(race.tidalExactContactSource){
+   c.exact=installTidalExactHullPair(race,c,race.tidalExactContactSource().geometry.vertices);
+   if(!c.exact)throw Error('正式潮港实碰需要原艇壳几何');
+  }
  }
  if(c.contact)return;
  const target=c.hull.translation();
@@ -38,7 +43,7 @@ export function preparePhysicalRecovery(race,f){
 export function admitPhysicalContact(race){
  const c=race.physicalRecovery,f=race.pursuit?.real;
  if(!c||c.contact||!f||!eligible(race,f)||race.hit||c.closure<=.24)return false;
- const solved=genuineWaterContact(race.world,race.collider,c.collider,c.closure);
+ const solved=genuineWaterContact(race.world,c.exact?.own??race.collider,c.exact?.other??c.collider,c.closure);
  if(!solved)return false;
  c.contact={method:f.hp===0?'durability':'item',tick:race.ticks,clock:race.t,closure:c.closure,...solved,
   rivalStart:readWaterBody(c.hull,race.lift),playerStart:readWaterBody(race.body,race.formalRigidSki?0:race.lift)};

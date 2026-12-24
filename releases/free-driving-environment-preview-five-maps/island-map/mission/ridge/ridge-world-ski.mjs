@@ -1,5 +1,5 @@
 import R from '@dimforge/rapier3d-compat'
-import {DT,clamp,ease,course,currentAtStation,point,width} from './routes.mjs'
+import {DT,clamp,ease,course,currentAtStation,point,width,eastBridgeAbutment} from './routes.mjs'
 import {ridgeForeshoreHeight62 as shoreHeight} from './foreshore-r62.mjs'
 
 // Ridge Reservoir already draws this single water plane, triangular bed,
@@ -47,10 +47,15 @@ for(let k=0;k<53;k+=10)for(const side of [-1,1]){
  const s=140+k*.1736;art.push({id:'dock-post-'+side+'-'+k,x:side*.97,z:-s,y:.14,r:.091,h:.35});
 }
 export function fitRidgeDockAndBuoys(r){
- return art.map(o=>{
+ const posts=art.map(o=>{
   const c=r.world.createCollider(R.ColliderDesc.cylinder(o.h,o.r).setTranslation(o.x,o.y,o.z).setFriction(.24));
   r.refs.set(c.handle,o);c.setEnabled(false);return c;
  });
+ const o=eastBridgeAbutment,{x,y,z}=o.half;
+ const p=o.center,base=r.world.createCollider(R.ColliderDesc.cuboid(x,y,z)
+  .setTranslation(p.x,p.y,p.z).setFriction(.24));
+ r.refs.set(base.handle,o);base.setEnabled(false);
+ return [...posts,base];
 }
 export function startRidgeSki(r){
  r.ridgeSki={yaw:r.location.yaw,u:0,dv:0,vx:0,vz:0,rudder:0,lean:0,pitch:0,groundSpeed:0,courses:{quiet:0,rapid:0}};

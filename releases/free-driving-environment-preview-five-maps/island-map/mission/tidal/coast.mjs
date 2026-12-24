@@ -1,5 +1,6 @@
 // Sculpted banks, never reachable by the constrained route controller.
 import * as T from 'three'
+import {EAST_TERMINAL_QUAY} from './terminal-shapes.mjs'
 import rock from './assets/rocky_terrain_02.jpg'
 import {outsideWaterfrontRelief} from './estuary-relief.mjs'
 const clamp=x=>Math.max(0,Math.min(1,x))
@@ -54,7 +55,7 @@ export function terminal({box,line,cylinder},rand,showLegacyEastSkyline=true,sho
  // Quays are continuous tops, so the skyline does not appear to float.
  const physicalFaces=[
   {id:'physical-terminal-quay',x:0,y:.32,s:609,w:310,h:2.53,d:100},
-  {id:'physical-east-terminal-quay',x:102,y:.35,s:257,w:43,h:2.4,d:87},
+   EAST_TERMINAL_QUAY,
   {id:'physical-east-terminal-extension',x:105,y:.34,s:299,w:34,h:2.4,d:18}
  ];
  const placeFace=({x,y,s,w,h,d})=>box(stone,x,y,s,w,h,d);

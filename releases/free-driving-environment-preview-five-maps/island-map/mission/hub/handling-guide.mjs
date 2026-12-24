@@ -1,19 +1,22 @@
 import {mapFor} from './map-catalog.mjs'
 import {LIMIT,ASSISTED_LIMIT,TIDE} from '../tidal/time-budget.mjs';
 
-export function handlingGuide(mapId,label,{physicalFinish=false,tidalAssisted=false,activeRun=false}={}){
+export function handlingGuide(mapId,label,{physicalFinish=false,tidalAssisted=false,activeRun=false,keyboardFlight=false}={}){
  const id=mapFor(mapId).id;
  const k=(id,scope='common')=>String(label?.(id,scope)||'未绑定'),pair=(a,b,scope)=>k(a,scope)+' / '+k(b,scope),
   pedals=pair('gas','brake'), turn=pair('left','right'),height=pair('up','down','flight'),
   airTurn=pair('left','right','flight'), landTurn=pair('left','right','pickup'), waterTurn=pair('left','right','boat'),
   waterPedals=pair('gas','brake','boat'),
-  confirm=k('interact'),airControls=pair('gas','brake','flight')+' 控速 · '+airTurn+' 转向 · '+height+' 升降';
+  confirm=k('interact'),airConfirm=keyboardFlight?k('interact','flight'):confirm,
+  roll=pair('rollLeft','rollRight','flight'),boost=k('boost','flight'),
+  airControls=pair('gas','brake','flight')+' 控速 · '+airTurn+' 转向 · '+height+' 升降'+
+   (keyboardFlight?' · '+roll+' 滚转；鼠标前推下降、后拉上仰，横向小幅压翼；按住左 Shift 单独观察。按住 '+boost+' 加力'+(id==='islands'?'（仅返航段）':''):'');
  const craft=waterPedals+' 加速／减速，'+waterTurn+' 转动艇艏。艇不倒车，静止打舵不会横移。';
  const qualified=k('jam')+' 两次有效缓速，或让目标艇失去动力。';
  const reward=qualified+(physicalFinish?
   '本局为实碰回收：实际碰到目标艇身，等两艇停稳后才会回收；只靠近不算。':
   '符合条件后靠近可自动回收。');
- const runway='自己对正跑道，'+k('down','flight')+' 缓降、'+k('brake','flight')+' 减速；进入青框并停稳，再按 '+confirm+' 下机。';
+ const runway='自己对正跑道，'+k('down','flight')+' 缓降、'+k('brake','flight')+' 减速；进入青框并停稳，再按 '+airConfirm+' 下机。';
  const dock='驶进 B2 青框，用 '+k('brake','pickup')+' 停稳，再按 '+confirm+' 换艇。';
  const lorry=landTurn+' 转动车头，松开 '+k('gas','pickup')+' 后，可在停车时按住 '+k('brake','pickup')+' 倒车。';
  const handoffLorry=landTurn+' 转动车头。用 '+k('brake','pickup')+' 刹停；要倒车，停稳后先松开、再按住 '+k('brake','pickup')+'。';
@@ -55,11 +58,11 @@ export function handlingGuide(mapId,label,{physicalFinish=false,tidalAssisted=fa
   routeRow=prep;
   break;
  default:
-  air=airControls+'。对手完成三圈后，自行从白塔岛跑道一端低速对正，按 '+confirm+' 确认降落。';
-  land='降落停稳后，1 选摩托、2 选皮卡，'+confirm+' 或空格换乘。皮卡刹停后松开、再按住 '+k('brake','pickup')+' 倒车；摩托停稳后用 '+k('reverse')+' / '+k('brake','bike')+' 慢挪。B2 青框停稳后换艇。';
+  air=airControls+'。对手完成三圈后，自行从白塔岛跑道一端低速对正，按 '+airConfirm+' 确认降落。';
+  land='降落停稳后，1 选摩托、2 选皮卡，'+airConfirm+(keyboardFlight?'':' 或空格')+' 换乘。皮卡刹停后松开、再按住 '+k('brake','pickup')+' 倒车；摩托停稳后同时按住 '+k('reverse','bike')+' / '+k('brake','bike')+' 慢挪。B2 青框停稳后换艇。';
   sea=craft+' 换艇后才开始 120 秒。'+reward+(physicalFinish?'':' 自动回收距离 8 米。');
-  landRow='皮卡：刹停后松开，再按住 '+k('brake','pickup')+' 倒车。摩托停稳后用 '+k('reverse')+' / '+k('brake','bike')+' 低速挪车。';
-  interRow='对正跑道后确认降落；停稳后换车或登艇。也可用空格。';
+  landRow='皮卡：刹停后松开，再按住 '+k('brake','pickup')+' 倒车。摩托停稳后同时按住 '+k('reverse','bike')+' / '+k('brake','bike')+' 低速挪车。';
+  interRow=keyboardFlight?'下车登艇，或车辆碰停后的合法交互；飞机用 '+airConfirm+'。':'对正跑道后确认降落；停稳后换车或登艇。也可用空格。';
   routeRow='1 / 2 选择摩托或皮卡；公路岔口和水面航标只是指路。';
  }
  const keys=[
@@ -70,7 +73,7 @@ export function handlingGuide(mapId,label,{physicalFinish=false,tidalAssisted=fa
   [waterPedals+' · '+waterTurn,'摩托艇：油门／减速和艇艏转向，不能倒车。'],
   [height,'飞机抬升／下降；按实际高度和跑道位置降落。'],
   [k('brake','pickup'),landRow],
-  [confirm+' / 空格',interRow],
+  ...(keyboardFlight?[[airConfirm,id==='tidal-port'?'飞机在青框停稳后下机；B2低速入框自动换艇。':'飞机确认降落／停稳后离机。'],[confirm+' / 空格',id==='tidal-port'?'地面通用交互；B2低速入框自动换艇。':'地面通用交互／青框停车换艇。']]:[[confirm+' / 空格',interRow]]),
   ['1 / 2',routeRow],
   [k('jam'),physicalFinish?'连续缓速两次才可实碰回收；也可先让目标艇失力。':'海上使用缓速道具，连续生效两次才可正常靠近回收。'],
   [k('action'),'游戏内原有脉冲可让目标载具失效。']

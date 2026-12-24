@@ -1,12 +1,16 @@
 # 群岛追缉
 
-**当前试玩：五图环境预览。** [打开新版启动说明与三个试玩检查](releases/free-driving-environment-preview-five-maps/README.md#启动五图环境试玩)。原三岛、潮汐货港、白礁泻湖、云脊水库与极夜灯湾各有局部场景调整，并继承已发布的座舱、控制和真实物理选项。不是正式发行版，也未声称整张图的画质已经达标。
+**当前试玩：五图自由驾驶与追捕更新。** [完整启动与操作说明](releases/free-driving-environment-preview-five-maps/README.md#启动最新版)。沿用原发布路径，原环境预览和其他历史版本保留。
 
-下载完整仓库，使用 **Node.js 24**。进入 releases/free-driving-environment-preview-five-maps，执行 **npm ci --ignore-scripts → npm run prepare:terrain → npm run build:mission**（Windows PowerShell 可用 npm.cmd）。用 Chrome 或 Edge 打开本版目录下 **island-map/群岛追缉-五图联航.html**。只走离线页，旧分离入口不适用。
+下载完整仓库、使用 **Node.js 24**，在原来的 `releases/free-driving-environment-preview-five-maps` 目录执行 `npm ci --ignore-scripts`、`npm run prepare:terrain`、`npm run build:mission`（Windows PowerShell 可用 `npm.cmd`）。用 Chrome/Edge 打开该目录下 **island-map/群岛追缉-五图联航.html**。不使用旧分离入口。
 
-本版五图既有66条定向回放及后续原三岛和白礁定向核验通过；原套件463/478、仍有同名15项失败。未验证此美术预览的普通 WebGL 实景、五图普通原速整局与飞机真实相对鼠标全程，未测帧率。参考为离线同位图，不算游戏录屏。正式离线产物 **117,114,794 字节**，SHA-256 **8d108a9e4441142b60c5854a38955c9650ff66fcc03d7ea4e982b3b87fa84c99**。
+飞机默认键盘主控（W/S、A/D、Q/E及鼠标微调、Space有限加力）；本版包含通过定向验收的真实碰撞、自由路线和各载具独立操作修复，保既有五图环境及正式追捕资格。原三岛手动降落训练仍独立于正式辅助路线，等身正式换乘未完成。
 
-[本版逐件来源与许可](releases/free-driving-environment-preview-five-maps/licenses/)。未纳入其它独立港区、未验人物/操控候选、私人参考或证据。上一试玩及历史源码保全，下文是上一版说明，不是本版安装路径。
+普通真人原速整局、真实相对鼠标、普通WebGL画质仍待验证，未测帧率。本次实际套件494项、475通过、19项原同名失败、0跳过；官方离线构建117,318,090字节，SHA-256 `5e56894d2638a0a6ae6201aaf8ee6ed2975d7f3bae62c672a3872fc49276f0f9`。完整各项说明见发布目录README。旧版和逐件素材许可保留。
+
+## 历史说明
+
+上一环境预览保持在固定提交 `16eed5e72ca0487fb597f7b7a7487a6a0b18a3b1` 的 [原说明](https://github.com/bingzhuyeyou666/hurry-and-grab-the-treasures/blob/16eed5e72ca0487fb597f7b7a7487a6a0b18a3b1/releases/free-driving-environment-preview-five-maps/README.md)。以下为更早历史发布内容，非当前安装路径。
 
 ## 上一版：五图座舱与真实物理驾驶试玩
 **上一版试玩：五图座舱与真实物理驾驶预览。** 这是可从源码重建的试玩，不是正式发行版。原三岛、潮汐货港、云脊水库、白礁泻湖、极夜灯湾共用备战入口，原有各期源码留档。

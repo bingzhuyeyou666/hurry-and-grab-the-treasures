@@ -3,8 +3,9 @@ import {tunnelRoof,columnKnee} from './tunnel-structure.mjs'
 import {buildHarborWorks} from './harbor-works.mjs'
 import {banks} from '../relief/banks.mjs';
 import * as T from 'three'
-import {V,clamp,ease,deck,width,point,rings,solids,rampY,course,target,decoy,anchor,tunnel,lantern} from './routes.mjs'
+import {V,clamp,ease,deck,POLAR_RUNWAY_SLAB,POLAR_AIRPORT_SHEDS,width,point,rings,solids,rampY,course,anchor,tunnel,lantern} from './routes.mjs'
 import {observePolarLookback} from './lookback.mjs'
+import {polarWaterGlyphs} from './visual-water-glyphs.mjs'
 import {environment} from './environment.mjs'
 import {buildGround} from './terrain.mjs'
 import {meshHeight as ground} from './terrain-data.mjs'
@@ -89,16 +90,17 @@ export async function buildWorld(scene){
  scene.add(new T.Mesh(g,lampRoad.patch(mat(0x889fb8,{map:tex}))));
  await buildGround(scene,i)
  // Runway and both handoff decks meet the actual existing route and animation anchors.
- box(steel,0,26.2,-38,19,.79,77);box(graphite,0,25.5,-38,21,.51,77)
+ box(steel,...POLAR_RUNWAY_SLAB);box(graphite,0,25.5,-38,21,.51,77)
  const p=POLAR_STRIP;for(const x of [-p.parkX,p.parkX])box(0x4cdfbc,x,p.y+.024,-(p.park0+p.park1)*.5,.070,.016,p.park1-p.park0);
  for(const z of [p.park0,p.park1])box(0x4cdfbc,0,p.y+.024,-z,p.parkX*2,.016,.070);
  for(let s=-69;s<0;s+=4)for(let side of [-1,1]){
   cube(frozen,v(side*8.36,26.65,-s),v(.144,.13,.172),s<-14?blue:green)
   box(0xd7e4e6,side*.0,26.605,s,.125,.022,1.85)
  }
- for(let x of [-17,11,18]){
-  box(0x36445d,x,27.66,-31+Math.sign(x)*7,7.5,2.5,13)
-  box(0x9db8cc,x,29.01,-31+Math.sign(x)*7,7.9,.21,13.4)
+ for(const {body} of POLAR_AIRPORT_SHEDS){
+  const [x,,station]=body;
+  box(0x36445d,...body)
+  box(0x9db8cc,x,29.01,station,7.9,.21,13.4)
   for(let j=-1;j<=1;j++)cube(frozen,v(x+j*1.34,27.53,39-Math.sign(x)*7),v(.91,.42,.04),light)
  }
  const apron=sign('05　灯湾空港',light,6.8);apron.position.set(0,29.32,54);scene.add(apron)
@@ -190,7 +192,7 @@ export async function buildWorld(scene){
   beam.quaternion.setFromUnitVectors(down,dir.applyAxisAngle(axis,angle))
   beam.visible=!quiet;claim.visible=!r.anchorPassed&&r.stage==='land'
   disc.visible=r.stage==='land'&&!r.anchorPassed;disc.material=glow(washed?light:green)
-  real(r)
+  real(r,lastImage)
  }
  update.drawOcean=(renderer,camera,reduce)=>weather.drawOcean(renderer,camera,reduce,opticalExclusions);
  update.disposeOcean=weather.disposeOcean;update.oceanAudit=weather.oceanAudit;
@@ -201,13 +203,16 @@ function glyphBox(p,size,c){
 }
 function signalsSprites(scene){
  const markers=[sign('○　Ⅱ',0xc9feff,3.75),sign('△　━',0xffe7ca,3.75)]
- markers.forEach(n=>scene.add(n))
- const paint=r=>{
-  const use=r.stage==='sea',t=target(r.t,r.token),d=decoy(r.t,r.token)
-  for(const p of [t,d]){
-   const n=markers[p.token];n.visible=use;n.position.set(p.x,3.35,-p.s);n.material.opacity=clamp((Math.abs(p.s-r.s)+1.5)/9,.44,1)
+ const disabled=sign('动力已断',0xffe4aa,2.25);
+ disabled.visible=false;scene.add(...markers,disabled);
+ const paint=(r,image)=>{
+  const state=polarWaterGlyphs(r,image);
+  for(const p of state.markers){
+   const n=markers[p.token];n.visible=p.visible;n.position.set(p.x,p.y,-p.s);n.material.opacity=p.opacity;
   }
+  disabled.visible=Boolean(state.disabled);
+  if(state.disabled)disabled.position.set(state.disabled.x,state.disabled.y,state.disabled.z);
  }
- paint.signs=markers;
+ paint.signs=[...markers,disabled];
  return paint;
 }

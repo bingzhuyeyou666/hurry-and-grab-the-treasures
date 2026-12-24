@@ -1,5 +1,6 @@
 import R from '@dimforge/rapier3d-compat'
 import {DT,V,solids} from './routes.mjs'
+import {EAST_TERMINAL_QUAY} from './terminal-shapes.mjs'
 import {planarBoat,waterMotion} from './tidal-ski-motion.mjs'
 const turn=y=>({x:0,y:Math.sin(y*.5),z:0,w:Math.cos(y*.5)});
 export const OUTLET=Object.freeze({split:318,tidePost:281,basinLeft:-42,basinRight:97,back:246,front:520});
@@ -21,8 +22,18 @@ export function addWaterBoundaries(r){
 }
 export function beginBoat(r){
  r.boat=planarBoat(r.location);r.activeWaterway=null;r.waterwayProof={side:null,ticks:0};for(const q of r.waterBoundaries)q.setEnabled(true);
+ // The optional rigid hull already installs the original terminal. Only
+ // the older free hull missed this visible contact at the east quay.
+ if(!r.formalRigidSki&&!r.legacyEastQuay){
+  const {id,x,y,s,w,h,d}=EAST_TERMINAL_QUAY;
+  const col=r.world.createCollider(R.ColliderDesc.cuboid(w*.5,h*.5,d*.5).setTranslation(x,y,-s).setFriction(.21));
+  r.refs.set(col.handle,{id,type:'quay'});r.legacyEastQuay=col;
+ }
 }
 export function stopBoat(r){
+ if(r.legacyEastQuay){
+  const col=r.legacyEastQuay;r.refs.delete(col.handle);r.world.removeCollider(col,false);r.legacyEastQuay=null;
+ }
  r.boat=null;r.waterAccess=null;r.activeWaterway=null;r.waterwayProof=null;for(const q of r.waterBoundaries)q.setEnabled(false);
 }
 // Resolve the actual hull between the original solid walls. At the open
@@ -46,6 +57,16 @@ export function observeWaterway(r,raw,yaw){
  if(++q.ticks>=CHANNEL_CONFIRM){r.activeWaterway=proposed;q.side=null;q.ticks=0;}
 }
 const smooth=t=>{const a=Math.max(0,Math.min(1,t));return a*a*(3-2*a)};
+function eastQuayRetreat(raw,dx,dz){
+ // This solid runs either side of the launch station. Bound its existing
+ // collision retreat by the real navigable bay, not progress along a route.
+ // The original Rapier cast below still clips every increment against solids.
+ const pad=.025,s=-raw.z;
+ const toSide=dx>0?(OUTLET.basinRight-pad-raw.x)/dx:
+  dx<0?(raw.x-OUTLET.basinLeft-pad)/-dx:Infinity;
+ const toBack=dz>0?(s-OUTLET.back-pad)/dz:Infinity;
+ return Math.max(0,Math.min(5.4,toSide,toBack));
+}
 export function freeBoatStep(r,gas,brake,dir){
  const p=r.boat, raw=r.body.translation(), current={...p,x:raw.x,z:raw.z};
  const isSolid=c=>r.refs.has(c.handle)&&c.isEnabled();
@@ -72,8 +93,9 @@ export function freeBoatStep(r,gas,brake,dir){
    const o=r.refs.get(impact.collider.handle);
    // Same recovery window; clip actual backwards travel by shape in this
    // world, not a station-derived backward location or a snap-to-centre.
-   r.hit={id:o.id,at:r.t,stop:r.s,recoil:Math.min(5.4,Math.max(0,r.s-250)),
-     dx:-hx/speed,dz:-hz/speed};
+   const dx=-hx/speed,dz=-hz/speed;
+   const recoil=o.id===EAST_TERMINAL_QUAY.id?eastQuayRetreat(raw,dx,dz):Math.min(5.4,Math.max(0,r.s-250));
+   r.hit={id:o.id,at:r.t,stop:r.s,recoil,dx,dz};
    r.strikes++;r.event('impact',{object:o.id});hx=0;hz=0;
   }
  }

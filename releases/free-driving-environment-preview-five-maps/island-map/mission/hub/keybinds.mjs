@@ -176,7 +176,7 @@ export function createBindings(opts={}){
   }
   function resolve(event){return resolveBindingEvent(event,actionFor);}
   function match(event,action){return validAction(action)&&resolve(event)===action;}
-  function bind(action,eventOrCode){
+  function bind(action,eventOrCode,check){
     if(!validAction(action))return result(false,'unknown-action',{action});
     const e=typeof eventOrCode==='string'?{code:eventOrCode}:eventOrCode;
     const found=candidate(e);
@@ -188,14 +188,18 @@ export function createBindings(opts={}){
       if(!persistent&&disk!=='invalid'&&disk!=='future')persist();
       return result(true,'unchanged',{action,keyCode});
     }
+    const vehicleConflicts=check?.({...state.bindings,[action]:keyCode});
+    if(vehicleConflicts?.length)return result(false,'vehicle-conflict',{action,keyCode,vehicleConflicts});
     state.bindings[action]=keyCode;
     if(found.label)state.labels[action]=found.label;
     else delete state.labels[action];
     persist();
     return result(true,'bound',{action,keyCode});
   }
-  function reset(){
-    state=plainKeys();
+  function reset(check){
+    const next=plainKeys(),vehicleConflicts=check?.({...next.bindings});
+    if(vehicleConflicts?.length)return result(false,'vehicle-conflict',{vehicleConflicts});
+    state=next;
     persist(true);
     return result(true,'reset');
   }
@@ -206,7 +210,7 @@ export function createBindings(opts={}){
     persist(true);
     return result(true,found.code==='legacy'?'imported-legacy':'imported');
   }
-  function capture(event,action){
+  function capture(event,action,check){
     const e=event;
     const early=(code,handled=false,close=false)=>({...result(false,code,{action,keyCode:e?.code??null}),handled,close});
     if(!e||isBrowserCombination(e)||isInputMethod(e)||e.defaultPrevented)return early('pass');
@@ -216,7 +220,7 @@ export function createBindings(opts={}){
     if(MODIFIERS.has(e.code)||e.shiftKey)return early('pass');
     // Unsupported normal keys are rejected as an assignment, not hijacked from the browser.
     if(!validCode(e.code)&&!RESERVED.has(e.code))return early('invalid-key');
-    const bound=bind(action,e);
+    const bound=bind(action,e,check);
     return {...bound,handled:true,close:bound.ok};
   }
   return {snapshot,code,label,actionFor,resolve,match,bind,reset,capture,storageStatus,importConfig,

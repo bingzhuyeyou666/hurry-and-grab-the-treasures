@@ -19,6 +19,17 @@
    <p id="binding-storage" class="binding-note"></p>
    <button id="binding-reset" type="button">恢复默认键位</button>
   </details>
+  <details id="flight-feel-box" class="binding-box">
+   <summary>飞机手感</summary>
+   <p id="flight-feel-keys" class="binding-note"></p>
+   <label class="assist-field" for="flight-feel-mode"><span><b>操控方式</b><small>从下一次出发或飞行练习开始生效；不改变其它载具。</small></span><select id="flight-feel-mode"><option value="keyboard">键盘主转向</option><option value="legacy">原版鼠标主转向</option></select></label>
+   <label class="assist-field" for="flight-feel-vertical"><span><b>鼠标俯仰灵敏度</b><small id="flight-feel-vertical-value"></small></span><input id="flight-feel-vertical" type="range" min="45" max="200" value="100" aria-describedby="flight-feel-vertical-value"></label>
+   <label class="assist-field" for="flight-feel-horizontal"><span><b>鼠标压翼灵敏度</b><small id="flight-feel-horizontal-value"></small></span><input id="flight-feel-horizontal" type="range" min="45" max="200" value="100" aria-describedby="flight-feel-horizontal-value"></label>
+   <label class="assist-field" for="flight-feel-boost"><span><b>飞机加力键</b><small>只影响键盘主转向模式；菜单内空格仍是原按钮功能。</small></span><select id="flight-feel-boost"></select></label>
+   <label class="assist-field"><input id="flight-feel-follow-roll" type="checkbox"><span><b>追尾镜头跟随部分滚转</b><small>默认关闭；不改变飞行方向，也不影响独立观察。</small></span></label>
+   <button type="button" id="flight-feel-reset">恢复飞机手感默认</button>
+   <p id="flight-feel-status" class="binding-note" role="status"></p>
+  </details>
   <label class="assist-field"><input id="comfort-sound" type="checkbox"><span><b>反馈声音</b><small>驾驶声、道具和任务动作。初始关闭；静音也能完整游玩。</small></span></label>
   <label class="assist-field" for="comfort-volume"><span><b>驾驶与音效音量</b><small id="volume-detail">32%</small></span><input id="comfort-volume" type="range" min="0" max="100" step="1" value="32" aria-describedby="volume-detail"></label>
   <label class="assist-field"><input id="comfort-road-noise" type="checkbox"><span><b>皮卡轮胎声</b><small>仅用于三岛海域的皮卡，实际滚动时随车速变化。跟随音效音量与静音。</small></span></label>

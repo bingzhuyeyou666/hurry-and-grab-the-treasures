@@ -4,7 +4,7 @@ const probes=[.00125,.031,.058,.13,.26,.46,.67,.88];
 const delta=Math.PI/8;
 const direction=(water,x,z,h)=>{
  const sx=Math.sin(h),sz=Math.cos(h);
- for(const d of probes)if(!water(x+sx*d,z+sz*d))return false;
+ for(const d of probes)if(!water(x+sx*d,z+sz*d,h))return false;
  return true;
 };
 export const insideBay=(x,z)=>x>=703&&x<=1149&&z>=430&&z<=592;
@@ -24,7 +24,7 @@ export function exitDirection(water,x,z,h,prefer='left'){
 export function shoreCopy(shore,keys={}){
  if(!shore)return '';
  const {gas='W',left='A',right='D'}=keys;
- const label=shore.cause==='edge'?'已到航道边界':'浅岸挡住艇头';
+ const label=shore.cause==='quay'?'码头实体挡住艇身':shore.cause==='edge'?'已到航道边界':'浅岸挡住艇头';
  if(shore.turn==='forward')return '艇头已朝向水面 · '+gas+' 驶离';
  if(shore.turn==='left'||shore.turn==='right')return label+' · 松 '+gas+'，'+(shore.turn==='left'?left+' 左转':right+' 右转');
  return label+' · 松 '+gas+'，再小幅转向';
