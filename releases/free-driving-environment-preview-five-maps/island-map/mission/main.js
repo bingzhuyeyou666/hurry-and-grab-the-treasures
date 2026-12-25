@@ -2426,6 +2426,7 @@ function refresh({p,e,mode,rivalState}){
  $('engineState').hidden=!badge;document.body.classList.toggle('halted',!!a.stalled);
  if(badge){$('engineState').dataset.tone=badge.tone;writeText($('engineIcon'),badge.icon);writeText($('engineText'),badge.id==='restart'?(pickupRecovery?.badge??(mission.worldBike?bikeRestartCopy(kb):'已重启 · '+kb('brake')+' 倒车')):badge.id==='handoff'?(mode==='sea'?'上艇就绪':'换乘就绪')+' · '+kb('gas')+' 加速':badge.name)}
  $('impact').style.opacity=String(feedback.motion.border);
+ const freeFly=mode==='air'?a.freeAir:null,approachPad=freeFly?.gate;
  const velocity=mechanicalBike?mechanicalBike.speedKmH:mode==='landing'&&mission.stageTick>=660?0:Math.round(Math.abs(freeFly?.pilot?.displayedNoseSpeed??p.speed)*readoutScale(mode));
  writeText($('velocity'),velocity===null?'—':String(velocity));
  writeText($('unit'),' km/h'+(p.speed<-.04?(mission.worldBike?' · 挪车':' · 倒车'):'')+(mode==='land'&&hasWorldPickup()?PARK_SPEED_SUFFIX:''));
@@ -2435,7 +2436,6 @@ function refresh({p,e,mode,rivalState}){
  const brakeStopCue=st==='land'&&mode==='land'&&p.kind===2&&!a.stalled&&!a.restartBlocked
   &&mission.pickupControl.holdStop&&vk('brake')&&Math.abs(p.speed)<=PICKUP_REST_EPS
   ?'保持停车 · 松开 '+kb('brake')+' 再按住才会倒车':'';
- const freeFly=mode==='air'?a.freeAir:null,approachPad=freeFly?.gate;
  // One map-north convention for the chase HUD and in-cockpit repeater.
  // The simulation's world yaw is not the displayed clockwise bearing.
  const mapHeading=mode==='air'?flightHeading(p.heading):null;

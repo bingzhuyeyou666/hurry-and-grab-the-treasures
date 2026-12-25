@@ -4,9 +4,11 @@
 
 下载完整仓库，安装 **Node.js 24**，进入 `releases/free-driving-environment-preview-five-maps`，依次运行 `npm ci --ignore-scripts`、`npm run prepare:terrain`、`npm run build:mission`（Windows PowerShell 使用 `npm.cmd`）。用桌面 Chrome/Edge 打开该目录内 `island-map/群岛追缉-五图联航.html`。不使用旧分离入口。
 
+启动热修：修复点击“开始追缉”后首次显示 HUD 时读取尚未初始化的飞行状态所致的卡死；保留上一版飞机手感。
+
 本版重点：A/D 默认转向快35%（可调）；鼠标纵向持续改变真实机头俯仰、停手默认保持；反向移动或同时按当前升降键主动回平，可选自动回平默认关闭；正常座舱、追尾镜头随真实机头，左Shift仍独立观察。保独立键位、鼠标纵横灵敏度与坐舱各设置、旧鼠标主控回退。另保已验三个无分训练、潮港连通硬地真实皮卡、白塔真实接触相关修正、其它已验自由驾驶与交接状态。
 
-双独立官方离线输出117,421,119字节，SHA-256 `13446698d3fe617417b5d69537696cc580d77149191655f8fe2873dfafbaf995`。637项测试、617通过、20项原同名失败、0跳过。真实生产固定步及相机方向已核，普通真人原速整局、原生真实相对鼠标和普通GPU/WebGL仍需试玩；**未测帧率**。正式原三岛完整自主降落及等身换乘尚未验，已有素材与许可不变。
+双独立官方离线输出117,421,119字节，SHA-256 `b60e046ea177b98c99009a2f96f18c4a064c71cb2615b56bfe9acf8ae39b1dca`。639项测试、619通过、20项原同名失败、0跳过。真实生产固定步及相机方向已核，普通真人原速整局、原生真实相对鼠标和普通GPU/WebGL仍需试玩；**未测帧率**。正式原三岛完整自主降落及等身换乘尚未验，已有素材与许可不变。
 
 上一期五图操控入门及启动说明可从固定 [0284b20 发布历史](https://github.com/bingzhuyeyou666/hurry-and-grab-the-treasures/blob/0284b20fd7170d9eda7ff72076bf702e651e71cb/releases/free-driving-environment-preview-five-maps/README.md) 回看。
 
