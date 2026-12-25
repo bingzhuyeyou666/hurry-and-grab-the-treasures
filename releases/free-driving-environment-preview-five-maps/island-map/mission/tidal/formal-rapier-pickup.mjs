@@ -1,4 +1,5 @@
 import {makePhysicalPickup} from './rapier-pickup-vehicle.mjs';
+import {trackPickupContactImpacts} from './pickup-impact-contact.mjs';
 import * as brakeAPI from '../maps/free-pickup-brake-intent.mjs';
 import {axis} from './routes.mjs';
 
@@ -7,14 +8,12 @@ import {axis} from './routes.mjs';
 // only the existing initial spawn descriptor supplies a transform.
 export function deployFormalPickup(r,R){
  const shell=makePhysicalPickup({R,practiceWorld:r,setStart:r.location,brakeAPI});
- let touching=new Set();
+ const reportedContacts=new Set();
  function present(p){
   r.pickupPose=p;r.location={...p.pos,yaw:p.yaw,ratio:1};r.s=-p.pos.z;r.v=p.speed;
   r.truck={yaw:p.yaw,v:p.speed,steer:p.steer,spin:p.wheels[2].spin,edge:p.groundCount<2};
   r.steer=p.steer;
-  const loaded=p.hits.filter(q=>q.impulse>1e-5),now=new Set(loaded.map(q=>q.id));
-  for(const id of now)if(!touching.has(id)){r.strikes++;r.event('impact',{object:id});}
-  touching=now;r.hit=loaded[0]??null;
+  r.hit=trackPickupContactImpacts(p.hits,reportedContacts,id=>{r.strikes++;r.event('impact',{object:id});});
  }
  function dockPose(){
   const q=r.pickupPose;

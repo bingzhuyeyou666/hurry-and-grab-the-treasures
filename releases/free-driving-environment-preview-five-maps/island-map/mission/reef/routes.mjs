@@ -72,6 +72,13 @@ export const rings=[{s:-222,lane:-1.8},{s:-161,lane:3.25},{s:-104,lane:-2.6}];
 export const firstRun=[0,V+.006,-10],firstLand=[0,V+.012,0],lastLand=[0,V+.012,215],firstWater=[0,.035,226];
 export const landCommit=22,seaCommit=251,airCommit=-246;
 export const rampY=s=>V+(.60-V)*ease((s-216.2)/8.35);
+// The original visible B2 platform is a contiguous concrete parking area,
+// beyond both edges of the narrower road. Its exact same solid is used
+// by rendering and free-land support; the painted B2 rule is separate.
+export const REEF_DOCK_PLATFORM=Object.freeze({id:'reef-b2-dock-platform',x:0,y:V-.63,s:212,w:10.1,h:1.25,d:9.2});
+// Existing solid supports of the two B2 signs. The signboards themselves
+// are thin above the pickup; only the actual 12-sided posts get a body.
+export const REEF_DOCK_POSTS=Object.freeze([1,-1].map(side=>Object.freeze({id:'reef-b2-dock-post-'+side,x:side*4.9,y:V+.72,s:215.8,r:.071,h:1.75,sides:12})));
 export const tide=(s,t)=>1.48+.30*Math.sin(t*.28-.058*s)+.13*Math.sin(s*.16+t*.092);
 export const wet=(s,t)=>Math.max(0,tide(s,t)-surface('sand',s)+.043)*arch(s,40,64,159,189);
 export const target=time=>({x:3.15+.52*Math.sin(time*.62),s:435+time*1.02});

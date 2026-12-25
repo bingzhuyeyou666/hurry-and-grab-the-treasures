@@ -34,8 +34,29 @@ export function whiteTowerSupport(p,ground){
 const sample=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t,
  h:a.h+signedAngle(b.h,a.h)*t,pitch:a.pitch+(b.pitch-a.pitch)*t,bank:a.bank+(b.bank-a.bank)*t,
  speed:a.speed+(b.speed-a.speed)*t,verticalSpeed:b.verticalSpeed,verticalActual:b.verticalActual,horizontalActual:b.horizontalActual});
-export function whiteTowerContact(from,to,ground){
- const end=whiteTowerSupport(to,ground);if(!end.some(w=>w.gap<=0))return null;
+export function whiteTowerShellSweep(from,to,shell){
+ if(!shell)return null;
+ const start=shell.query(from);
+ if(start)return {pose:from,fraction:0,witness:start};
+ // Sweep bounded substeps over the requested fixed-step movement and
+ // locate the earliest sampled physical shell crossing by refinement.
+ let lo=0,hi=null,witness=null;
+ for(const t of [.25,.5,.75,1]){
+  const q=shell.query(sample(from,to,t));
+  if(q){hi=t;witness=q;break;}lo=t;
+ }
+ if(hi===null)return null;
+ for(let i=0;i<18;i++){
+  const t=(lo+hi)/2,q=shell.query(sample(from,to,t));
+  if(q){hi=t;witness=q;}else lo=t;
+ }
+ return {pose:sample(from,to,hi),fraction:hi,witness};
+}
+export function whiteTowerContact(from,to,ground,shell=null){
+ const shellHit=whiteTowerShellSweep(from,to,shell);
+ const reject=hit=>({pose:hit.pose,wheels:whiteTowerSupport(hit.pose,ground),accepted:false,why:'body-contact',witness:hit.witness});
+ const end=whiteTowerSupport(to,ground);
+ if(!end.some(w=>w.gap<=0))return shellHit?reject(shellHit):null;
  // Sweep the actual tire crossings; this only locates contact within the
  // already requested fixed-step movement, and never writes a new route or heading.
  let lo=0,hi=1;
@@ -45,6 +66,7 @@ export function whiteTowerContact(from,to,ground){
    if(whiteTowerSupport(sample(from,to,t),ground).some(w=>w.gap<=0))hi=t;else lo=t;
   }
  else hi=0;
+ if(shellHit&&shellHit.fraction<=hi)return reject(shellHit);
  const pose=sample(from,to,hi),wheels=whiteTowerSupport(pose,ground);
  const allOn=wheels.every(w=>w.paved),fit=Math.max(...wheels.map(w=>w.gap))<=.40;
  const safe=allOn&&fit&&yawAxis(pose.h)<=.27&&Math.abs(pose.bank)<=.16&&Math.abs(pose.pitch)<=.19&&
@@ -58,6 +80,7 @@ export function whiteTowerContact(from,to,ground){
 export class IslandsManualLandingPractice extends IslandsFlightPractice{
  constructor(c={}){
   super(c);this.manualLandingDrill=true;this.parkingPractice=c.requirePark===true;
+  this.runwayShell=c.runwayShell??null;
   this.sampleGround=(x,z)=>{
    const px=c.visualAirGround?.(x,z),py=this.terrain(x,z);
    const pavement=this.physicalGround.groundAt(x,z,3.30,.77,.25)?.y;
@@ -81,7 +104,7 @@ export class IslandsManualLandingPractice extends IslandsFlightPractice{
  publishManualPose(p){
   this.syncPilot(p);
   const s=this.manualState,parked=s.phase==='parked',manual={
-   phase:s.phase,why:s.why,parked,speed:p.speed,headingMiss:yawAxis(p.h),
+   phase:s.phase,why:s.why,contact:s.contact??null,parked,speed:p.speed,headingMiss:yawAxis(p.h),
    runwayBearing:Math.atan2(strip.x-p.x,strip.z-p.z),offset:p.x-strip.x,
    wheelGaps:whiteTowerSupport(p,this.sampleGround).map(w=>w.gap),
    wheelDeck:whiteTowerSupport(p,this.sampleGround).map(w=>w.paved)};
@@ -94,9 +117,9 @@ export class IslandsManualLandingPractice extends IslandsFlightPractice{
   if(!this.manualGrounded){
    const before=this.flight.read();
    const after=this.flight.step({...input,airControlMode:this.preferredAirMode,allowAirBoost:false,airBoostHeld:false},DT);
-   const hit=whiteTowerContact(before,after,this.sampleGround);
+   const hit=whiteTowerContact(before,after,this.sampleGround,this.runwayShell);
    if(!hit){this.publishManualPose(after);return;}
-   if(!hit.accepted){this.failManual(hit.pose,hit.why);return;}
+   if(!hit.accepted){this.failManual(hit.pose,hit.why,hit.witness);return;}
    this.manualGrounded=true;s.phase='roll';s.pose=hit.pose;s.rollTicks=0;
    this.emit('training-touch',{x:s.pose.x,z:s.pose.z,speed:s.pose.speed});this.publishManualPose(s.pose);return;
   }
@@ -111,6 +134,8 @@ export class IslandsManualLandingPractice extends IslandsFlightPractice{
   // step. Position and heading are solely the player's longitudinal/turn input.
   next.y=Math.max(...support.map(w=>w.floor-w.localY));
   next.verticalActual=(next.y-p.y)/DT;
+  const shellHit=whiteTowerShellSweep(p,next,this.runwayShell);
+  if(shellHit){this.failManual(shellHit.pose,'body-contact',shellHit.witness);return;}
   s.rollTicks++;s.pose=next;
   const supports=whiteTowerSupport(next,this.sampleGround);
   const rest=s.rollTicks>=12&&!input.gas&&next.speed===0&&supports.every(w=>w.gap<=.025);
@@ -119,7 +144,8 @@ export class IslandsManualLandingPractice extends IslandsFlightPractice{
   s.phase=parked?'parked':'roll';this.publishManualPose(next);
   if(input.interact&&!this.previous.interact)this.requestAirLanding();
  }
- failManual(p,why){
+ failManual(p,why,witness=null){
+  if(witness)this.manualState.contact=witness;
   this.manualState.phase='failed';this.manualState.why=why;this.manualState.pose=p;this.publishManualPose(p);
   this.reason='training-'+why;this.setStage('lost');
  }

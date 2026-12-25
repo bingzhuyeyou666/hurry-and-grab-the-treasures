@@ -6,6 +6,7 @@ import {createWorldAirControl,gameAirSpace} from './islands-free-air-controls.mj
 import {createAirBoost,AIR_BOOST_PROFILE} from './arcade-air-boost.mjs';
 import {createHeldFlightEnergy} from './keyboard-led-flight.mjs';
 import {createCircuitCarrier} from './islands-air-circuit.mjs';
+import {whiteTowerAssistedRivalParking} from './white-tower-assisted-rival-parking.mjs';
 const DT=1/60, clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const range=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -29,7 +30,7 @@ export class IslandsFreeAirMission extends WorldBikeMission{
   this.freeAirSpace=gameAirSpace(sample);
  }
  reset(){
-  super.reset();this.airBoost?.release();this.airBoost=null;this.flight=null;this.airCarrier=null;this.flightSnapshot=null;this.flightReturn=null;
+  super.reset();this.airBoost?.release();this.airBoost=null;this.flight=null;this.airCarrier=null;this.flightSnapshot=null;this.flightReturn=null;this.whiteTowerRivalPark=false;
  }
  go(mode=this.preferredAirMode){
   if(this.stage!=='ready')return;
@@ -97,7 +98,14 @@ export class IslandsFreeAirMission extends WorldBikeMission{
    middle.y=Math.max(middle.y,(this.terrain(middle.x,middle.z)||2.7)+(i?12:5.5));
    return new CatmullRomCurve3([a.p.clone(),first,middle,new Vector3(x,2.85,z)]);
   });
+  this.whiteTowerRivalPark=id==='A'&&this.mode==='third-loop'&&!this.airDrill;
+  if(this.whiteTowerRivalPark)this.landApproach[1]=whiteTowerAssistedRivalParking(this.enemy.p,this.enemy.heading);
   this.player.pitch=this.enemy.pitch=0;this.setStage('landing');
+ }
+ landingTick(input,edge){
+  const before=this.whiteTowerRivalPark?this.enemy.p.clone():null;
+  super.landingTick(input,edge);
+  if(before&&this.stage==='landing')this.enemy.speed=this.stageTick>=660?0:before.distanceTo(this.enemy.p)/DT;
  }
  snapshot(){
   return {...super.snapshot(),freeAir:this.stage==='air'||(this.stage==='paused'&&this.resumeAs==='air')?this.flightSnapshot:null};

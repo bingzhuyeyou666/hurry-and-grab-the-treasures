@@ -1,6 +1,7 @@
 /* Fictional in-game chase: body orientation is independent of every route.
  * World units and response curves are chosen for this game, not aviation. */
 import {keyboardFlightAxes,keyboardBank} from './keyboard-led-flight.mjs';
+import {gameNoseMotion,commitGameNoseTravel,displayedGameNoseSpeed} from './game-nose-motion.mjs';
 export const AIR_AREA=Object.freeze({x0:-332,x1:1068,z0:-28,z1:772,bottom:13,ceiling:181,clearance:5.5});
 export const AIR_INPUT=Object.freeze({idle:8.1,brake:4.5,throttle:12.8,climb:8,rate:2.65});
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -59,11 +60,12 @@ export function createWorldAirControl(start,space,boost=null){
   const lift=kb?modern.lift:input.up||input.down?Number(!!input.up)-Number(!!input.down):clamp(finiteOr(pointer?.mouseLift,0),-1,1);
   const v=(oldSpeed+p.speed)*.5;
   const authority=clamp(v/5.5,0,1);
-  const yawLimit=authority*(.86-.15*clamp(v/AIR_INPUT.throttle,0,1))*(kb?1.36:1);
-  p.yawRate=easeTo(p.yawRate,steering*yawLimit,(steering?(kb?3.61:2.6):(kb?3.92:3.48))*dt);
+  const yawLimit=authority*(.86-.15*clamp(v/AIR_INPUT.throttle,0,1))*(kb?1.36*modern.turnScale:1);
+  p.yawRate=easeTo(p.yawRate,steering*yawLimit,(steering?(kb?3.61*modern.turnScale:2.6):(kb?3.92*modern.turnScale:3.48))*dt);
   const oldH=p.h,h=signedAngle(oldH+p.yawRate*dt,0);
-  const travel=v*dt,start={x:p.x,y:p.y,z:p.z},mid=oldH+.5*signedAngle(h,oldH);
-  p.verticalSpeed=easeTo(p.verticalSpeed,lift*AIR_INPUT.climb*authority,(lift?15:19)*dt);
+  const nose=kb?gameNoseMotion(p,modern,dt,v,AIR_INPUT.climb*authority,AIR_INPUT.climb*authority):null;
+  const travel=(nose?.horizontal??v)*dt,start={x:p.x,y:p.y,z:p.z},mid=oldH+.5*signedAngle(h,oldH);
+  p.verticalSpeed=nose?.vertical??easeTo(p.verticalSpeed,lift*AIR_INPUT.climb*authority,(lift?15:19)*dt);
   const dx=Math.sin(mid)*travel,dz=Math.cos(mid)*travel;
   const dy=clamp(p.verticalSpeed*dt,(space.bottom??AIR_AREA.bottom)-p.y,AIR_AREA.ceiling-p.y);
   let allowed=sweep(space,p,dx,dy,dz);
@@ -78,15 +80,16 @@ export function createWorldAirControl(start,space,boost=null){
    }else{p.x+=dx*allowed.progress;p.y+=dy*allowed.progress;p.z+=dz*allowed.progress;}
   }else {p.x+=dx;p.y+=dy;p.z+=dz;}
   p.h=h;
-  p.boundary=allowed.limit||((lift>0&&Math.abs(p.y-AIR_AREA.ceiling)<.01)?'ceiling':
-   (lift<0&&Math.abs(p.y-space.low(p.x,p.z))<.016)?'ground':null);
+  p.boundary=allowed.limit||(((nose?.vertical??lift)>0&&Math.abs(p.y-AIR_AREA.ceiling)<.01)?'ceiling':
+   ((nose?.vertical??lift)<0&&Math.abs(p.y-space.low(p.x,p.z))<.016)?'ground':null);
   const py=p.y-start.y, distance=HYPOT(start,p);
   if(Math.abs(py-dy)>1e-7&&p.boundary)p.verticalSpeed=0;
   p.track+=distance;
   const pitch=clamp(Math.atan2(py,Math.max(.001,distance)),-.24,.24);
-  p.pitch=easeTo(p.pitch,pitch,dt*1.81);
+  p.pitch=nose?.pitch??easeTo(p.pitch,pitch,dt*1.81);
   p.bank=easeTo(p.bank,kb?keyboardBank(-.34*steering*authority,modern.roll):-.34*steering*authority,dt*(kb?2.36:steering?1.6:2.5));
-  return {...p,verticalActual:py/dt,horizontalActual:distance/dt};
+  commitGameNoseTravel(p,nose,start,dt);
+  return {...p,verticalActual:py/dt,horizontalActual:distance/dt,...(nose?{displayedNoseSpeed:displayedGameNoseSpeed(p,v)}:{})};
  }
  return {step,read:()=>({...p})};
 }

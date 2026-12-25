@@ -1,0 +1,36 @@
+import {test} from 'node:test';
+import A from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {airfield49,whiteTowerRunwayTop} from './relief/airfield-apron-r49.mjs';
+import {createDrivableGroundRegistry} from './drivable-ground-registry.mjs';
+import {makeWhiteTowerRunwayShell} from './white-tower-runway-shell.mjs';
+import {whiteTowerContact,whiteTowerShellSweep} from './islands-manual-landing-practice.mjs';
+const {deck,x,z,hw,halfLength}=airfield49;
+test('White Tower runway top retains the visible existing dimensions and a finite support rectangle',()=>{
+ const p=whiteTowerRunwayTop();
+ A.deepEqual(p,[[x-hw,deck,z-halfLength],[x+hw,deck,z-halfLength],[x+hw,deck,z+halfLength],[x-hw,deck,z+halfLength]]);
+ const ground=createDrivableGroundRegistry({terrainAt:()=>2.70});
+ ground.quad(...p,'white-tower-runway');ground.seal();
+ A.deepEqual(ground.groundAt(x,z,deck),{y:deck,site:'white-tower-runway'});
+ A.deepEqual(ground.groundAt(x+hw+.015,z,deck),{y:2.70,site:'terrain'});
+});
+const bytes=readFileSync(new URL('./fleet/air-A.glb',import.meta.url));
+const array=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
+const model=(await new GLTFLoader().parseAsync(array,'')).scene;
+model.gear=model.getObjectByName('LandingGear');model.scale.setScalar(.78);model.visible=false;
+const shell=makeWhiteTowerRunwayShell(model);
+const safe={x:192,y:2.9801485828898486,z:320.73765842183826,h:Math.PI,pitch:-.08377469187089073,bank:0,speed:4.5,verticalSpeed:0,verticalActual:-.43333333333332114,horizontalActual:4.5};
+const dive={x:192,y:3.304680044000791,z:332.3595447705609,h:Math.PI,pitch:-.24,bank:0,speed:4.5,verticalSpeed:-6.54545,verticalActual:-6.54545,horizontalActual:4.5};
+test('stock shell, not the ground wheel point, touches the finite visible runway first in the previously reproduced game failure',()=>{
+ A.equal(shell.parts,51);A.equal(shell.vertices,8400);
+ A.equal(shell.query(safe),null,'normal recorded landing has original clearance');
+ const old=shell.query(dive);A(old&&old.gap<-.40&&old.gap>-.405);
+ A.equal(shell.query({...dive,x:212}),null,'no infinite or enlarged runway contact');
+ const from={...dive,y:dive.y+.5},hit=whiteTowerShellSweep(from,dive,shell);
+ A(hit&&hit.fraction>0&&hit.fraction<1);
+ A(hit.witness.gap<=0&&hit.witness.gap>-.00001);
+ A(hit.pose.y<from.y&&hit.pose.y>dive.y&&hit.pose.h===dive.h&&hit.pose.pitch===dive.pitch);
+ const result=whiteTowerContact(from,dive,()=>2.70,shell);
+ A.equal(result.accepted,false);A.equal(result.why,'body-contact');A(result.wheels.every(w=>w.gap>.35));
+});

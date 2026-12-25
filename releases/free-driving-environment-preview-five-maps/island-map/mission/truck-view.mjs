@@ -19,6 +19,10 @@ export function vehicleCameraKeys(effectiveActionFor,{boost=null}={}){
 // Optional reverse visibility only. Use the parked truck's actual heading,
 // never flip its steering or change what happened to the world state.
 export const rearCheckAvailable=speed=>Number.isFinite(speed)&&speed<=.12;
+// The optional Tide Port real pickup training uses the original live reverse
+// camera, not a mirror or another driving mode. A failed/other vehicle never
+// acquires it. The session still enforces run and original speed eligibility.
+export const tidalPickupPracticeRearCheck=r=>r?.stage==='land'&&r.practiceMode==='physical-pickup'&&r.pickupPose?.present===true&&!r.pickupFell&&Boolean(r.truck);
 // The original pickup-v04 rear bed anchor already used by Tide Port. This
 // is a single temporary rear camera, not a mirror, steering or motion input.
 // Keep it attached to the actual local body and clear of the local surface.

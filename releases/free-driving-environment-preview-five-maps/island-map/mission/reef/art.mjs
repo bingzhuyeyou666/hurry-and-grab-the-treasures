@@ -1,7 +1,7 @@
 import {addDryWestReefBank,paintDryWestShelf,dryWestVisualHeight} from './west-dry-reef-bank.mjs'
 import * as T from 'three'
 import {REEF_STRIP} from './reef-world-flight.mjs'
-import {V,clamp,ease,axis,deck,bed,bedAt,bedTriangles,pockets,crossovers,stageName,point,route,width,rings,solids,rampY,tide,wet,advisory,arch} from './routes.mjs'
+import {V,clamp,ease,axis,deck,bed,bedAt,bedTriangles,pockets,crossovers,stageName,point,route,width,rings,solids,rampY,tide,wet,advisory,arch,REEF_DOCK_PLATFORM,REEF_DOCK_POSTS} from './routes.mjs'
 import {reefVisualMarkers63,reefLighthouses63} from './marker-contact-r63.mjs'
 import {environment} from './environment.mjs'
 import {reefLittoral} from './littoral-visual.mjs'
@@ -243,13 +243,13 @@ export async function buildWorld(scene){
  const dock=REEF_B2;
  for(const x of [dock.left,dock.right])box(0x4cdfbc,x,V+.024,(dock.back+dock.front)*.5,.069,.015,dock.front-dock.back,0,false);
  for(const s of [dock.back,dock.front])box(0x4cdfbc,0,V+.024,s,dock.right-dock.left,.015,.069,0,false);
- box(0xd1c1a5,.0,V-.63,212,10.1,1.25,9.2);
+ const platform=REEF_DOCK_PLATFORM;box(0xd1c1a5,platform.x,platform.y,platform.s,platform.w,platform.h,platform.d);
  box(0x9b9e87,0,V-.29,216.1,7.24,.60,1.43);
  for(let s=216.1;s<224.88;s+=.172){
   box([0xb18b69,0xa48056,0xc59e76][Math.round(s*10)%3],0,rampY(s)-.067,s,1.83,.132,.169);
   if(Math.round(s*5)%6===0)for(const k of [-1,1]){cylinder(0x827357,k*.94,rampY(s)*.45,s,.095,rampY(s)+.23);cylinder(chalk,k*.94,rampY(s)+.11,s,.111,.095)}
  }
- for(const x of [4.9,-4.9]){cylinder(blue,x,V+.72,215.8,.071,1.75);sign(signs.dock,x,V+1.42,215.75,2.04,.64)}
+ for(const p of REEF_DOCK_POSTS){cylinder(blue,p.x,p.y,p.s,p.r,p.h);sign(signs.dock,p.x,V+1.42,215.75,2.04,.64)}
  // Replace the existing 12 solid box instances per hut in their same batches.
  for(const site of shoreSites)for(const p of postParts(site)){
   const q=p.roll||p.pitch?new T.Quaternion().setFromEuler(new T.Euler(p.pitch,0,p.roll,'YXZ')):0;

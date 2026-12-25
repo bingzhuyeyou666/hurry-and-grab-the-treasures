@@ -84,6 +84,15 @@ function safeCrawlRetreat(r,p,raw,solid){
  return q;
 }
 const STALLED_PUSH_STEPS=24;
+// Voluntary low-speed separation from a witnessed, fixed fixture. This
+// does not grant an ordinary reverse gear or alter the existing towing
+// retreat after a hard impact/grounding. All motion goes through scan().
+const FIXTURE_BACK_LIMIT=2.40,FIXTURE_BACK_SPEED=1.18,FIXTURE_BACK_HOLD=.22;
+export function releaseReefFixtureBrake(r,all=false){
+ const p=r.reefSki;if(!p)return;
+ p.escapeBrakeHeld=all;
+ if(p.fixtureEscape){p.fixtureEscape.active=false;p.fixtureEscape.armed=false;p.fixtureEscape.hold=0;}
+}
 export function startReefWater(r){
  const x=r.location;
  r.reefSki={yaw:x.yaw,motion:x.yaw,u:0,steer:0,roll:0,pitch:0,groundSpeed:0,trail:[x],course:{reef:0,outer:0},retreat:null,lateral:0};
@@ -118,6 +127,28 @@ export function moveReefWater(r,{gas,brake,direction}){
   return null;
  };
  let retreat=p.retreat,trail=p.trail,shoalPush=0;
+ let escape=p.fixtureEscape?{...p.fixtureEscape}:null,backing=false;
+ if(r.hit)escape=null;
+ if(escape){
+  if(!brake||gas){escape.armed=escape.active=false;escape.hold=0;}
+  else if(!p.escapeBrakeHeld&&p.u<.02&&p.groundSpeed<.045&&!escape.finished){
+   // A fresh brake-only press at a real, witnessed stop. On the first
+   // press, recheck the same fixture immediately in front of the hull.
+   const f=r.world.castShape(raw,orient(p.yaw),{x:-Math.sin(p.yaw),y:0,z:-Math.cos(p.yaw)},r.shape,.003,.045,false,undefined,undefined,r.collider,r.body,isSolid);
+   escape.armed=escape.distance>0||!!f&&r.refs.get(f.collider.handle)?.id===escape.id;
+   escape.hold=0;escape.rearBlocked=false;
+  }
+  if(escape.armed&&brake&&!gas&&!escape.finished){
+   escape.hold+=DT;
+   if(escape.hold>=FIXTURE_BACK_HOLD){
+    const d=Math.min(FIXTURE_BACK_SPEED*DT,Math.max(0,FIXTURE_BACK_LIMIT-escape.distance));
+    backing=true;escape.active=d>0;
+    yaw=p.yaw;motion=p.motion;steer=0;u=0;dx=Math.sin(yaw)*d;dz=Math.cos(yaw)*d;
+    const c=d>0?scan():null;
+    if(c){dx=dz=0;escape.rearBlocked=true;escape.armed=escape.active=false;}
+   }
+  }
+ }
  if(r.hit){
   const age=r.t-r.hit.at,q=retreatPose(retreat,(age-.37)/.93);
   dx=q.x-raw.x;dz=q.z-raw.z;yaw=q.yaw;
@@ -130,7 +161,7 @@ export function moveReefWater(r,{gas,brake,direction}){
    const prior=r.hit.type==='shoal'&&Math.hypot(raw.x-end.x,raw.z-end.z)<.055&&end.history!==undefined?trail.slice(Math.max(0,end.history-117),end.history+1):[];
    trail=[...prior,here];r.hit=null;retreat=null;r.event('restart');
   }
- }else if(Math.hypot(dx,dz)>.00021){
+ }else if(!backing&&Math.hypot(dx,dz)>.00021){
   const c=scan();
   if(c){
    let contactPath=null;
@@ -145,24 +176,37 @@ export function moveReefWater(r,{gas,brake,direction}){
     if(shoalPush!==before&&shoalPush===STALLED_PUSH_STEPS)contactPath=safeCrawlRetreat(r,p,raw,isSolid);
    }
    if(contactPath){
-    retreat=contactPath;
+    escape=null;retreat=contactPath;
     r.hit={id:c.id,type:c.type,at:r.t,stop:r.s,recoil:retreat.span};
     r.lastReefContact=c.id;r.strikes++;
     if(c.type==='shoal')r.groundings++;
     r.event('impact',{object:c.id,depth:c.k});
+   }else if(c.type==='fixture'&&coil&&u<=.36&&p.groundSpeed<.045){
+    // A genuine refused hull step, not mere closeness or a route marker.
+    if(escape?.id!==c.id)escape={id:c.id,distance:0,hold:0,armed:false,active:false,rearBlocked:false,finished:false};
    }
    dx=dz=0;u=0;motion=yaw=p.yaw;steer=0;
-  }else if(u>.46)r.lastReefContact=null;
+  }else{
+   if(coil)escape=null;
+   if(u>.46)r.lastReefContact=null;
+  }
  }
  r.body.setRotation(orient(yaw),true);r.body.setLinvel({x:dx/DT,y:0,z:dz/DT},true);r.world.step();
  const q=r.body.translation(),dist=Math.hypot(q.x-raw.x,q.z-raw.z);
- if(!r.hit&&!retreat&&dist>.0002)addHistory({trail},{x:q.x,z:q.z,yaw});
+ if(backing&&escape){
+  escape.distance+=dist;
+  if(escape.distance>=FIXTURE_BACK_LIMIT-.001){escape.finished=true;escape.armed=escape.active=false;}
+  // Do not borrow an old forward history or advance route commitment
+  // during a new, player-controlled reverse separation.
+  if(dist>.0002)trail=[{x:q.x,z:q.z,yaw}];
+ }else if(!r.hit&&!retreat&&dist>.0002)addHistory({trail},{x:q.x,z:q.z,yaw});
  const choice=routeSense(q.x,-q.z),powerline=p.course;
- if(choice)powerline[choice]+=Math.min(.247,dist);
+ if(choice&&!backing)powerline[choice]+=Math.min(.247,dist);
  const id=powerline.reef>powerline.outer+9.3?'reef':powerline.outer>powerline.reef+9.3?'outer':r.sea;
  if(id&&id!==r.sea){r.sea=id;r.branch=id;r.event(id);}
  r.reefSki={yaw,motion,u,steer,roll:toward(p.roll,steer*.22*power*(1-.32*shallow),DT*.78),
-   pitch:toward(p.pitch,clamp((u-p.u)*.17,-.034,.042),DT*.55),groundSpeed:dist/DT,trail,course:powerline,retreat,shoalPush,lateral:wrap(yaw-motion)};
+   pitch:toward(p.pitch,clamp((u-p.u)*.17,-.034,.042),DT*.55),groundSpeed:dist/DT,trail,course:powerline,retreat,shoalPush,lateral:wrap(yaw-motion),
+   fixtureEscape:escape,escapeBrakeHeld:!!brake};
  r.s=-q.z;r.d+=dist;r.v=u;r.steer=steer;r.offset=q.x-axis(r.sea??r.branch,r.s);r.depth=keel(q.x,r.s,yaw);
  r.location={x:q.x,y:q.y-r.lift,z:q.z,yaw,pitch:0,ratio:1,t:{x:-Math.sin(yaw),y:0,z:-Math.cos(yaw)}};
 }

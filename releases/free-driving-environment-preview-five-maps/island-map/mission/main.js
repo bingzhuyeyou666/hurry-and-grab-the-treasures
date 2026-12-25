@@ -2,7 +2,7 @@ import {makeMotoValleyCargoContact} from './moto-valley-cargo-contact.mjs';
 import {makeMotoRepairContact} from './moto-repair-contact.mjs';
 import {ASSISTED_LIMIT as TIDAL_ASSISTED_LIMIT} from './tidal/time-budget.mjs';
 import {coastalLookEnabled} from '../coastal-look.mjs';
-import {bindFlightPointer,hasScenarioFlightPointer,observeFlightChase} from './game-flight-pointer.mjs'
+import {bindFlightPointer,hasScenarioFlightPointer,observeFlightChase,alignFlightChase} from './game-flight-pointer.mjs'
 import {createFlightFeelStorage,resolveFlightSpecials,DEFAULT_FLIGHT_FEEL} from './keyboard-led-flight.mjs'
 import {createVehicleBindings} from './hub/vehicle-bindings.mjs'
 import {skiStartPrompt} from './ski-helm-rc3.mjs'
@@ -26,6 +26,7 @@ import {WorldBikeDrill} from './world-bike-route.mjs'
 import {IslandsFlightPractice} from './islands-flight-practice.mjs'
 import {IslandsFlightControlPractice,flightControlLessonCopy} from './islands-flight-control-lesson.mjs'
 import {IslandsManualLandingPractice} from './islands-manual-landing-practice.mjs';
+import {makeWhiteTowerRunwayShell} from './white-tower-runway-shell.mjs';
 import {createWhiteTowerParkingPaint,WHITE_TOWER_PARK} from './islands-apron-parking.mjs';
 import {IslandsSkiPractice} from './islands-ski-practice.mjs'
 import {IslandsContactPractice} from './islands-contact-practice.mjs'
@@ -205,6 +206,7 @@ const activeStage=()=>liveMap?liveMap.modelState().view:mission.stage;
 let dockSkip=false,snapNext=false,dockAudit=null,visualTransfer=null,landPlans=new Map(),interactHeld=false
 const standard=(c,s)=>new T.MeshStandardMaterial({color:c,roughness:.76,metalness:s||0})
 mark('fleet-start');const fleet=await getFleet({riderFallback:rider,waterCoat:sky.land.uniforms});mark('models')
+const whiteTowerRunwayShell=makeWhiteTowerRunwayShell(fleet.models[0][0]);
 officialMission.setMotoRepairContact(makeMotoRepairContact(fleet.models[0][1],course.existingRepairModel()));
 officialMission.setMotoValleyCargoContact(makeMotoValleyCargoContact(fleet.models[0][1],scene.getObjectByName('hazard:valley-crates')));
 mission.parking=await makeParkingGuard(fleet.models[0]);
@@ -780,7 +782,7 @@ function controls(){
  const air=modernAir(),select=air?modernFlightKeys():null,flying=air&&eligibleFlightSeat();
  if(air&&!flying){heldRollKeys.clear();heldBoostCode=null;}
  return {gas:vk('gas'),brake:vk('brake'),left:vk('left'),right:vk('right'),up:vk('up'),down:vk('down'),
-  ...(air?{airControlMode:'keyboard',airRollLeft:flying&&heldRollKeys.has(select.rollLeft),
+  ...(air?{airControlMode:'keyboard',airTurnScale:tideFlightFeel()?.turn??DEFAULT_FLIGHT_FEEL.turn,airRollLeft:flying&&heldRollKeys.has(select.rollLeft),
    airRollRight:flying&&heldRollKeys.has(select.rollRight),airBoostHeld:!!(flying&&heldBoostCode&&heldBoostCode===select.boost)}:{}),
   action:vk('action'),interact:interactKeyHeld(),select:vk('select')&&!air,reverse:vk('reverse'),jam:vk('jam'),
   bike:keys.has('Digit1'),truck:keys.has('Digit2'),use:vk('use'),resetHold:vk('resetHold')}
@@ -870,12 +872,14 @@ assist=bindAssist(preferences,{stage:activeStage,map:()=>liveMap?.id||lobby.peek
 }})
 function syncFlightSettings(){
  const f=flightFeel.read(),s=modernFlightKeys(f),list=$('flight-feel-boost'),legacy=f.mode==='legacy';
- for(const a of ['vertical','horizontal']){
+ for(const a of ['vertical','horizontal','turn']){
   $('flight-feel-'+a).value=Math.round(f[a]*100);
   $('flight-feel-'+a).disabled=legacy;
   $('flight-feel-'+a+'-value').textContent=Math.round(f[a]*100)+'%';
  }
  $('flight-feel-mode').value=f.mode;$('flight-feel-follow-roll').checked=f.followRoll;
+ $('flight-feel-invert-y').checked=f.invertY;$('flight-feel-invert-y').disabled=legacy;
+ $('flight-feel-auto-level').checked=f.autoLevel;$('flight-feel-auto-level').disabled=legacy;
  $('flight-feel-follow-roll').disabled=list.disabled=legacy;
  const options=['Space',...'BYNMUIOLZ'.split('').map(k=>'Key'+k),'Period','Comma'];
  const legal=options.filter(k=>modernFlightKeys({...f,boost:k}).boost===k);
@@ -887,17 +891,19 @@ function syncFlightSettings(){
   legacyBoost?formatCode(legacyBoost)+' 短按加速':'无可用加速键','新版灵敏度、加力键和追尾滚转设置仅用于键盘主转向'
  ].join(' · '):[kb('left','flight')+'/'+kb('right','flight')+' 主转向',
   formatCode(s.rollLeft)+'/'+formatCode(s.rollRight)+' 滚转',formatCode(s.interact)+' 降落确认／换乘',
-  formatCode(s.boost)+' 按住加力','左 Shift 观察'].join(' · ');
+  formatCode(s.boost)+' 按住加力',kb('up','flight')+'+'+kb('down','flight')+' 同按回平','左 Shift 观察'].join(' · ');
 }
 function saveFlightSettings(x,reset=false){
  const ok=flightFeel.save(x,reset);syncFlightSettings();clearHeld();lobby.refreshState();assist.sync();
  writeText($('flight-feel-status'),ok?'已保存 · 下一次出发生效':'本次可用，无法保存到浏览器。');
 }
 $('flight-feel-mode').onchange=e=>saveFlightSettings({...flightFeel.read(),mode:e.target.value});
-for(const a of ['vertical','horizontal']){
+for(const a of ['vertical','horizontal','turn']){
  $('flight-feel-'+a).oninput=e=>writeText($('flight-feel-'+a+'-value'),e.target.value+'%');
  $('flight-feel-'+a).onchange=e=>saveFlightSettings({...flightFeel.read(),[a]:Number(e.target.value)/100});
 }
+$('flight-feel-auto-level').onchange=e=>saveFlightSettings({...flightFeel.read(),autoLevel:e.target.checked});
+$('flight-feel-invert-y').onchange=e=>saveFlightSettings({...flightFeel.read(),invertY:e.target.checked});
 $('flight-feel-follow-roll').onchange=e=>saveFlightSettings({...flightFeel.read(),followRoll:e.target.checked});
 $('flight-feel-boost').onchange=e=>saveFlightSettings({...flightFeel.read(),boost:e.target.value});
 $('flight-feel-reset').onclick=()=>saveFlightSettings(DEFAULT_FLIGHT_FEEL,true);
@@ -986,7 +992,7 @@ function launchPractice(mode='transfer',gesture){
   contactDrill?.dispose();lobby.feedback('实碰练习暂不可用。正式进度未改变。',true);return;
  }
  const FlightDrill=['air-manual','air-park'].includes(mode)?IslandsManualLandingPractice:mode==='air-controls'?IslandsFlightControlPractice:mode==='air'?IslandsFlightPractice:null;
- const flightDrill=FlightDrill?new FlightDrill({terrain,visualAirGround:surface,roadWorld:land.surveyedRoad.mesh,requirePark:mode==='air-park'}):null;
+ const flightDrill=FlightDrill?new FlightDrill({terrain,visualAirGround:surface,roadWorld:land.surveyedRoad.mesh,requirePark:mode==='air-park',runwayShell:whiteTowerRunwayShell}):null;
  if(flightDrill)flightDrill.gameFlightFeel=flightFeel.read();
  if(flightDrill&&!flightDrill.go(flightDrill.gameFlightFeel.mode)){lobby.feedback('当前空中练习起点不在可飞区域。正式进度未变。',true);return;}
  const skiDrill=mode==='ski'?new IslandsSkiPractice({terrain}):null;
@@ -1841,7 +1847,9 @@ function syncModels(){
    c.position.x=c.position.x*(1-settling)+nodes[mission.island][0]*settling;
    if(landed)c.rotation.z=0;;
   }
-  if(mode==='landing'&&i){
+  if(mode==='landing'&&i&&!mission.whiteTowerRivalPark){
+   // Legacy other cinematic branches retain their existing presentation.
+   // White Tower third-loop now has one actual logical and rendered pose.
    // The two full-size hulls do not share a parking spot or cover the player's side of the canopy.
    const q=ease((mission.stageTick-431)/229),park=19.22*q;
    c.position.x+=Math.sin(a.heading)*park;c.position.z+=Math.cos(a.heading)*park;
@@ -2117,6 +2125,7 @@ function camera({p,e,mode,people,preview,sceneInfo},dt){
  const eye=new V(p.p.x-Math.sin(h)*d,p.p.y+y,p.p.z-Math.cos(h)*d)
  if(airObservation){target.y+=17*Math.tan(p.pitch||0);observeFlightChase(eye,target,p.p,h,airObservation,surface);}
  if(mode==='ready'){eye.x+=5;eye.y+=1;eye.z+=1;target.y-=1.45}
+ if(airborne&&modernAir())alignFlightChase(eye,target,p.p,h,p.pitch||0,{distance:12.3,height:5.2,lead:17,aimHeight:-2.25},airObservation,surface);
  if(landed){
   const t=clamp((mission.stageTick-615)/45,0,1);
   const side=new V(Math.cos(h),0,-Math.sin(h)),ahead=new V(Math.sin(h),0,Math.cos(h))
@@ -2162,7 +2171,7 @@ function camera({p,e,mode,people,preview,sceneInfo},dt){
  }
  const bridge=dockApproachFrom&&sceneInfo?.kind==='ski'
   ?dockApproach(dockApproachFrom,mission.stageTick,eye,target):null;
- const t=1-Math.exp(-dt*(sceneInfo?8.5:comfort.reduce?7.5:flying?9:23));
+ const t=1-Math.exp(-dt*(sceneInfo?8.5:comfort.reduce?7.5:airborne&&modernAir()?19:flying?9:23));
  if(bridge?.active){
   cam.position.copy(eye);look.copy(target);cam.fov=bridge.fov;
  }else if(snapNext||switched||marineSwitch||bikeSwitch||airSwitch||clearance?.factor<1||(comfort.reduce&&sceneInfo?.kind==='apron')||!did||eye.distanceTo(cam.position)>46){cam.position.copy(eye);look.copy(target)}else{cam.position.lerp(eye,t);look.lerp(target,t)}
@@ -2294,7 +2303,7 @@ function practiceCard(st){
   else if(st==='won')card(tag,practice.parkingPractice?'已在标记框内停稳':'已在跑道刹停',(practice.parkingPractice?'三轮在同一停车框内并已静止。':'三轮仍在铺装跑道内。')+policy,'再练一次',false,true);
   else {
    const why=practice.report().why;
-   const message=why==='runway-edge'?'飞机滑出了铺装跑道。':why==='off-strip'?'飞机接触了跑道以外的地面。':'撞击过重或机体倾斜；接近跑道时放缓下降、保持机翼水平。';
+   const message=why==='body-contact'?'原机身先触及真实跑道，练习终止。':why==='runway-edge'?'飞机滑出了铺装跑道。':why==='off-strip'?'飞机接触了跑道以外的地面。':'撞击过重或机体倾斜；接近跑道时放缓下降、保持机翼水平。';
    card(tag,'未能停在跑道上',message+policy,'再练一次',false,true);
   }
  }else if(practice.controlLesson){
@@ -2417,7 +2426,7 @@ function refresh({p,e,mode,rivalState}){
  $('engineState').hidden=!badge;document.body.classList.toggle('halted',!!a.stalled);
  if(badge){$('engineState').dataset.tone=badge.tone;writeText($('engineIcon'),badge.icon);writeText($('engineText'),badge.id==='restart'?(pickupRecovery?.badge??(mission.worldBike?bikeRestartCopy(kb):'已重启 · '+kb('brake')+' 倒车')):badge.id==='handoff'?(mode==='sea'?'上艇就绪':'换乘就绪')+' · '+kb('gas')+' 加速':badge.name)}
  $('impact').style.opacity=String(feedback.motion.border);
- const velocity=mechanicalBike?mechanicalBike.speedKmH:mode==='landing'&&mission.stageTick>=660?0:Math.round(Math.abs(p.speed)*readoutScale(mode));
+ const velocity=mechanicalBike?mechanicalBike.speedKmH:mode==='landing'&&mission.stageTick>=660?0:Math.round(Math.abs(freeFly?.pilot?.displayedNoseSpeed??p.speed)*readoutScale(mode));
  writeText($('velocity'),velocity===null?'—':String(velocity));
  writeText($('unit'),' km/h'+(p.speed<-.04?(mission.worldBike?' · 挪车':' · 倒车'):'')+(mode==='land'&&hasWorldPickup()?PARK_SPEED_SUFFIX:''));
  $('tach-fill').style.width=((mechanicalBike&&Number.isFinite(practice.bikePose.groundSpeed)?Math.min(1,practice.bikePose.groundSpeed/NOMINAL[1]):signal.speed)*100).toFixed(1)+'%';
@@ -2819,7 +2828,7 @@ function scenarioFrame(dt,input=null,options={}){
  const size=$('view').width+'×'+$('view').height;
  if(options.render!==false&&(!qa||window.__skipRelayRaster!==true||options.force)&&(st!=='paused'||mapDrawDirty||mapDimensions!==size)){
   if(!drawActiveCollectorDesk()){
-   liveMap.draw(innerWidth/innerHeight,comfort.reduce,comfort.quality,liveMap.flightPointerSeat?.()?flightPointer.view():null,modernAir()&&tideFlightFeel()?.followRoll===true);renderCalls++;
+   liveMap.draw(innerWidth/innerHeight,comfort.reduce,comfort.quality,liveMap.flightPointerSeat?.()?{...flightPointer.view(),noseFollow:modernAir()}:null,modernAir()&&tideFlightFeel()?.followRoll===true);renderCalls++;
   }
   mapDrawDirty=false;mapDimensions=size
  }

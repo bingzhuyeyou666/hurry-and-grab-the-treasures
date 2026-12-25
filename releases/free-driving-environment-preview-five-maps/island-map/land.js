@@ -3,7 +3,7 @@ import {createDrivableGroundRegistry} from './mission/drivable-ground-registry.m
 import {appendPDLoad54} from './mission/harbor/pd-load-surface-r54.mjs'
 import {layoutDoorwayCourts52} from './mission/urban/hf-doorway-courts-r52.mjs'
 import {buildBerth50} from './mission/harbor/berth-waterline-r50.mjs'
-import {airfield49,shoulders49,airfieldShoulder} from './mission/relief/airfield-apron-r49.mjs'
+import {airfield49,shoulders49,airfieldShoulder,whiteTowerRunwayTop} from './mission/relief/airfield-apron-r49.mjs'
 import {pavementBuffer45,PAVEMENT45} from './mission/relief/as-pavement-r45.mjs'
 import {bakeSlopeContact,CONTACT40} from './mission/relief/slope-contact-r40.mjs'
 import {buildBridgeDrain,cutDrainTile,fitDrainBank} from './mission/relief/bridge-drain-r37.mjs'
@@ -496,9 +496,19 @@ export function build(scene,mat,mark,options={}){
  }
 
  for(let [x,z] of fields){
- box(x,2.61,z,3.9,.2,55,gray,0,x===airfield49.x?airfield49.face:0)
- for(let i=-25;i<26;i+=2)box(x,2.815,z+i,.08,.025,1,ivory)
- for(let s of [-1,1])for(let j=-4;j<=4;j++)box(x+j*.32,2.815,z+24*s,.17,.025,2.4,ivory)
+ if(x===airfield49.x&&z===airfield49.z){
+  // Same original visible slab, not a new floor or an enlarged runway.
+  box(airfield49.x,airfield49.deck-.2,airfield49.z,2*airfield49.hw,.2,
+   2*airfield49.halfLength,gray,0,airfield49.face);
+  if(survey)survey.quad(...whiteTowerRunwayTop(),'white-tower-runway');
+ }else box(x,2.61,z,3.9,.2,55,gray);
+ // Painted marks are not separate raised terrain on the White Tower slab.
+ // Preserve their actual footprints, color and a tiny visible decal offset;
+ // the identical registered 2.81u support remains the physical surface.
+ const whiteField=x===airfield49.x&&z===airfield49.z;
+ const markY=whiteField?airfield49.deck+.00005:2.815,markH=whiteField?.00005:.025;
+ for(let i=-25;i<26;i+=2)box(x,markY,z+i,.08,markH,1,ivory)
+ for(let s of [-1,1])for(let j=-4;j<=4;j++)box(x+j*.32,markY,z+24*s,.17,markH,2.4,ivory)
  }
  for(const {v,color:faceColor,kind:role} of shoulders49(scenerySurface)){
   if(!colors.has(faceColor))colors.set(faceColor,new T.Color(faceColor).toArray());

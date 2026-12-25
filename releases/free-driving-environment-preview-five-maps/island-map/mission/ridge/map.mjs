@@ -1,3 +1,4 @@
+import {displayedGameNoseSpeed} from '../game-nose-motion.mjs';
 import {airBoostText} from '../arcade-air-boost.mjs'
 import {buildWorld} from './art.mjs'
 import {assemble,ridgeDisplayedGroundSpeed} from './fleet.mjs'
@@ -59,7 +60,7 @@ export const ridge=Object.freeze({
   const displayRecovery=Boolean(r.physicalRecovery?.contact);
   const sliding=Boolean(hull&&!displayRecovery&&hull.bridgeEscape?.mode!=='backing'&&r.v===0&&Math.round(hull.groundSpeed*3.6)>0);
   const drift=sliding?(fixture?'impact':Math.hypot(r.wind.x,r.wind.z)>.01?'current':null):null;
-  return {driving,dockReturn,craft:hull&&displayRecovery?{recoveryCoast:true}:null,contactFinish:r.physicalFinish,physicalRecovery:r.collisionRecoveryRead(),reversing:!!driving?.reversing||hull?.bridgeEscape?.mode==='backing',flight:air?{...air,speed:craft?.v,boost:r.boostRead(),...(runwayRetry?{runwayRetry:true}:{})}:null,
+  return {driving,dockReturn,craft:hull&&displayRecovery?{recoveryCoast:true}:null,contactFinish:r.physicalFinish,physicalRecovery:r.collisionRecoveryRead(),reversing:!!driving?.reversing||hull?.bridgeEscape?.mode==='backing',flight:air?{...air,speed:displayedGameNoseSpeed(craft,craft?.v),boost:r.boostRead(),...(runwayRetry?{runwayRetry:true}:{})}:null,
    cockpitPose:craft?{pitch:craft.pitch,bank:craft.bank,below:Number.isFinite(worldFloor)?craft.y-worldFloor:null}:null,airFailure:r.airFailure,d:r.d,height:r.height,targetHeight:r.location.y,caution:r.caution,skid:r.skid,wind:r.wind,objective:phase==='sea'&&r.ridgeSki?Math.hypot(f.s-r.s,f.x-r.location.x):r.sea?f.s-r.s:null,
    nextRing:r.marks.length,x:r.location.x,side:r.offset,
    timeInStage:r.timeInStage,foeX:f.x,pursuit:p,recoveryPath:r.recoveryPath,activeRoad,name:activeRoad&&phase==='land'?label[activeRoad]:r.sea&&phase==='sea'?label[r.sea]:stageName[phase],

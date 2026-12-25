@@ -5,7 +5,7 @@ import {tidalSkiEyes,TIDAL_SEATED_SKI_PROFILE} from './tidal-ski-eyes.mjs'
 import cabCluster from '../fleet/pickup-cab-cluster.glb'
 import {AIR_EYE,AIR_LENS,airViewAim} from '../air-view.mjs'
 import {cabGlassOnly} from '../truck-view.mjs'
-import {observeFlightChase} from '../game-flight-pointer.mjs'
+import {observeFlightChase,alignFlightChase} from '../game-flight-pointer.mjs'
 import {ATV_DOCK,atvDockStripes} from './atv-dock-feedback.mjs'
 import {freeATVCameraDistance} from './atv-physics.mjs'
 import {interceptRead,seatPoint,MOTION} from './intercept-presentation.mjs'
@@ -364,7 +364,8 @@ export async function assemble(scene,options={}){
    if(r.fly){const f=vec(-Math.sin(loc.yaw),0,-Math.cos(loc.yaw));eye.copy(player).addScaledVector(f,-13.4);eye.y+=5.02+easeIn*2;aim.copy(player).addScaledVector(f,23);}
    else follow(13.4,5.02+easeIn*2,23,1.18);
    aim.y=player.y+1.46-easeIn*6.1;camera.fov=56
-   if(r.fly&&!r.fly.ground&&flightObservation)observeFlightChase(eye,aim,player,loc.yaw+Math.PI,flightObservation,()=>V);
+   if(r.fly&&!r.fly.ground&&flightObservation?.noseFollow)alignFlightChase(eye,aim,player,loc.yaw+Math.PI,r.fly.pitch,{distance:13.4,height:5.02+easeIn*2,lead:23,aimHeight:1.46-easeIn*6.1},flightObservation,()=>V);
+   else if(r.fly&&!r.fly.ground&&flightObservation)observeFlightChase(eye,aim,player,loc.yaw+Math.PI,flightObservation,()=>V);
   }else if(mode==='apron'){
    const h=k<2?1.1:1.02;
    aim.copy(player).add(vec(0,.41,0));

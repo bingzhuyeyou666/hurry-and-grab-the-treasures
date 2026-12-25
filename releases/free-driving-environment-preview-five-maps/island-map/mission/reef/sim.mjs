@@ -3,7 +3,7 @@ import {createAirBoost,AIR_BOOST_PROFILE} from '../arcade-air-boost.mjs'
 import {createHeldFlightEnergy} from '../keyboard-led-flight.mjs'
 import {canBoostReefCraft} from './reef-world-flight.mjs'
 import {clearReefRecovery,prepareReefRecovery,contactReefRecovery,finishReefRecovery,reefRecoveryRead} from './physical-recovery.mjs'
-import {actualReefFixtures,startReefWater,clearReefWater,moveReefWater} from './reef-ski-world.mjs'
+import {actualReefFixtures,startReefWater,clearReefWater,moveReefWater,releaseReefFixtureBrake} from './reef-ski-world.mjs'
 import {releaseBrakeIntent} from '../maps/free-pickup-brake-intent.mjs';
 import {addReefRoadBed,startReefTruck,clearReefTruck,moveReefTruck} from './reef-world-pickup.mjs'
 import {startReefCraft,moveReefCraft,reefFlightRead} from './reef-world-flight.mjs'
@@ -50,7 +50,7 @@ export class Race{
   this.land=this.sea=this.divert=this.esc=null;this.depth=3.0;this.waterline=0;this.tagged=false;this.location=point(this.branch,this.s);
   this.reefPlane=this.freeFlight?startReefCraft():null;this.actualPark=null;this.airFailure=null;this.airInteract=false;
  }
- free(){if(this.world){clearReefRecovery(this);this.unload();this.world.free();this.world=null}}
+ free(){if(this.world){clearReefRecovery(this);this.unload();clearReefTruck(this);this.world.free();this.world=null}}
  unload(){
   // Reef removes the player body on the result transition, unlike Tide.
   // Restore the original filters while both original endpoints still exist.
@@ -78,6 +78,7 @@ export class Race{
  // hold into a fresh press. Releasing E re-arms only the current context.
  releaseControl(action){
   if(action===undefined)this.airBoost?.clearPending();
+  if(action===undefined||action==='brake')releaseReefFixtureBrake(this,action===undefined);
   if(this.reefTruck&&(action===undefined||action==='brake')){this.reefTruck.reverse=0;releaseBrakeIntent(this.reefTruck.brakeIntent);}
   if(action===undefined||action==='interact'){this.landInteract=false;this.airInteract=false;}
  }

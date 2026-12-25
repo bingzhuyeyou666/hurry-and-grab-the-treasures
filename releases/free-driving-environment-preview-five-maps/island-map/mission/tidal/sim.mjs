@@ -1,6 +1,7 @@
 import {physicalSkiPracticeClass} from './physical-ski-practice.mjs'
 import {deployFormalSki} from './formal-rapier-ski.mjs'
 import {deployFormalPickup} from './formal-rapier-pickup.mjs'
+import {registerPickupPracticeLand,releasePickupLand} from './physical-land-registry.mjs'
 import {physicalPickupPracticeClass} from './physical-pickup-practice.mjs'
 import {createAirBoost,AIR_BOOST_PROFILE} from '../arcade-air-boost.mjs'
 import {createHeldFlightEnergy} from '../keyboard-led-flight.mjs'
@@ -40,7 +41,7 @@ export class Race{
   this.waterBoundaries=this.options.freeBoat?addWaterBoundaries(this):[];
   this.reset()
  }
- free(){this.formalRigidTruck?.free();this.formalRigidTruck=null;this.formalRigidSki?.free();this.formalRigidSki=null;this.world.free()}
+ free(){this.formalRigidTruck?.free();this.formalRigidTruck=null;this.formalRigidSki?.free();this.formalRigidSki=null;this.clearFormalPickupLand();this.formalPickupLandSource=null;this.world.free()}
  setIntercept(enabled,key=''){
   if(this.stage!=='air'||this.ticks!==0||(enabled&&this.formalRapierSki))return false;
   this.intercept=freshIntercept(enabled===true,key);if(enabled===true){this.assistedClock=false;this.physicalFinish=false;}return true
@@ -68,9 +69,10 @@ export class Race{
   if(this.stage!=='air'||this.ticks!==0||!this.options.atvTrial||!this.options.freeTruck)return false;
   this.options.manualDock=on===true;return true;
  }
- setFormalRapierPickup(on){
+ setFormalRapierPickup(on,landSource=null){
   if(this.stage!=='air'||this.ticks!==0||this.landVehicle!==PICKUP||!this.options.freeTruck||!this.options.atvTrial)return false;
-  this.formalRapierPickup=on===true;return true;
+  this.formalRapierPickup=on===true;
+  this.formalPickupLandSource=this.formalRapierPickup&&typeof landSource==='function'?landSource:null;return true;
  }
  setFormalRapierSki(on,resources){
   if(this.stage!=='air'||this.ticks!==0||!this.options.freeBoat||this.intercept.enabled||(on&&typeof resources!=='function'))return false;
@@ -82,7 +84,7 @@ export class Race{
  reset(){
   this.options.manualDock=this.initialManualDock;this.airBoost?.release();this.keyboardAir=false;this.airBoost=this.options.freeAir?createAirBoost():null;
   clearPhysicalRecovery(this);this.physicalFinish=false;this.tidalExactContactSource=null;
-  this.pursuit=null;this.recoveryPath=null;this.terminalView=null;this.landingHeld=0;this.formalRapierPickup=false;this.formalRapierSki=false;this.formalSkiResources=null;this.dockEntryPhysical=null;
+  this.pursuit=null;this.recoveryPath=null;this.terminalView=null;this.landingHeld=0;this.formalRapierPickup=false;this.formalPickupLandSource=null;this.formalRapierSki=false;this.formalSkiResources=null;this.dockEntryPhysical=null;
   this.parkedBodies=clearParkedAirframe(this,this.parkedBodies);
   stopBoat(this);this.unload();this.stage='air';this.branch='air';this.t=0;this.ticks=0;this.s=-277;this.v=19;this.offset=0;this.steer=0;this.timeInStage=0;
   this.dockTruck=null;this.dockATV=null;this.parkIntent=false;this.hit=null;this.strikes=0;this.passes=0;this.marks=[];this.events=[];this.preferLand='bank';this.preferSea='lock';this.land=null;this.sea=null;this.clamped=false;this.divert=false;this.tagged=false;
@@ -97,11 +99,18 @@ export class Race{
  get permit(){return this.passes>=2}
  get open(){if(this.boat)return this.waterAccess??(this.t<=TIDE||this.permit);return this.sea?this.sea==='lock':this.t<=TIDE||this.permit}
  get done(){return ['won','lost'].includes(this.stage)}
- unload(){this.formalRigidTruck?.free();this.formalRigidTruck=null;this.pickupPose=null;this.formalRigidSki?.free();this.formalRigidSki=null;if(this.body)this.world.removeRigidBody(this.body);this.body=this.collider=null;this.atv=null;this.truck=null;this.world.timestep=DT;this.world.numSolverIterations=4}
+ clearFormalPickupLand(){if(this.formalPickupLand){releasePickupLand(R,this,this.formalPickupLand);this.formalPickupLand=null;}}
+ unload(){this.formalRigidTruck?.free();this.formalRigidTruck=null;this.pickupPose=null;this.clearFormalPickupLand();this.formalRigidSki?.free();this.formalRigidSki=null;if(this.body)this.world.removeRigidBody(this.body);this.body=this.collider=null;this.atv=null;this.truck=null;this.world.timestep=DT;this.world.numSolverIterations=4}
  deploy(water){
   this.unload();
   if(water&&this.formalRapierSki){this.formalRigidSki=deployFormalSki(this,R,this.formalSkiResources);return}
-  if(!water&&this.landVehicle===PICKUP&&this.formalRapierPickup){this.formalRigidTruck=deployFormalPickup(this,R);return}
+  if(!water&&this.landVehicle===PICKUP&&this.formalRapierPickup){
+   // Only the actual optional land stage, after legal flight handoff and
+   // before the same original chassis spawn. The dock keeps that chassis
+   // and support; sea/retry/disposal unload both without changing rules.
+   if(this.formalPickupLandSource)this.formalPickupLand=registerPickupPracticeLand(R,this,this.formalPickupLandSource());
+   this.formalRigidTruck=deployFormalPickup(this,R);return
+  }
   if(!water&&this.landVehicle===ATV){spawnATV(this,0,this.s);return}
   const [x,y,z]=water?[.46,.49,1.13]:[.536,.46,1.17];
   this.lift=water?.315:y;this.height=water?.036:V+.004;

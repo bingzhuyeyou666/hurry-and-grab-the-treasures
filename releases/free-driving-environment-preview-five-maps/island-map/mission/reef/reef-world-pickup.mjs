@@ -2,7 +2,7 @@
 // Navigation classifies the outcome; it never sets a pose or velocity.
 import R from '@dimforge/rapier3d-compat'
 import {createBrakeIntent,reversePressAllowed} from '../maps/free-pickup-brake-intent.mjs';
-import {DT,V,axis,point,width,route,tide,advisory,wet,clamp,bedTriangles} from './routes.mjs'
+import {DT,V,axis,point,width,route,tide,advisory,wet,clamp,bedTriangles,REEF_DOCK_PLATFORM,REEF_DOCK_POSTS} from './routes.mjs'
 import {TRUCK_GEOMETRY as M} from '../tidal/default-pickup-dynamics.mjs'
 import {placeParkedAirframe,clearParkedAirframe} from '../tidal/parked-airframe.mjs'
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -11,7 +11,7 @@ const rotation=y=>({x:0,y:Math.sin(y*.5),z:0,w:Math.cos(y*.5)});
 const tires=[[-M.track*.5,-1.72*.394],[M.track*.5,-1.72*.394],[-M.track*.5,1.76*.394],[M.track*.5,1.76*.394]];
 export const REEF_B2=Object.freeze({left:-1.24,right:1.24,back:211.7,front:214.8,max:.14});
 const B2_Y_BAND=.2,B2_FORWARD_COS=.958,REVERSE_ARM=.264;
-const downhill={x:0,y:-1,z:0};
+const downhill={x:0,y:-1,z:0},platformTop=REEF_DOCK_PLATFORM.y+REEF_DOCK_PLATFORM.h*.5;
 export function addReefRoadBed(r){
  const mesh=bedTriangles(-103,143,-76,218);
  return r.world.createCollider(R.ColliderDesc.trimesh(mesh.position,mesh.index,R.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(0));
@@ -19,9 +19,9 @@ export function addReefRoadBed(r){
 function ground(r,x,z,y){
  const base=y+.23;
  const hit=r.world.castRayAndGetNormal(new R.Ray({x,y:base,z},downhill),1.85,false,undefined,undefined,r.collider,r.body,
-  c=>c.handle===r.floor.handle||c.handle===r.reefRoadBed.handle);
+  c=>c.handle===r.floor.handle||c.handle===r.reefRoadBed.handle||c.handle===r.reefDockPlatform?.handle);
  if(!hit||hit.normal.y<.77)return null;
- const y0=base-hit.timeOfImpact,deck=hit.collider.handle===r.floor.handle;
+ const y0=base-hit.timeOfImpact,deck=hit.collider.handle===r.floor.handle||hit.collider.handle===r.reefDockPlatform?.handle;
  // A dry slope may be used, but the pickup does not gain buoyancy.
  if(!deck&&y0<Math.max(.53,.64*tide(-z,r.t)))return null;
  return {y:y0,deck};
@@ -37,9 +37,19 @@ function feet(r,x,z,y,yaw){
 export function startReefTruck(r){
  r.reefTruck={yaw:r.location.yaw,v:0,steer:0,reverse:0,brakeIntent:createBrakeIntent(),spin:0,pitch:0,contact:null,surface:'bridge'};
  r.landInteract=false;r.actualDock=null;
+ const d=REEF_DOCK_PLATFORM;
+ r.reefDockPlatform=r.world.createCollider(R.ColliderDesc.cuboid(d.w*.5,d.h*.5,d.d*.5).setTranslation(d.x,d.y,-d.s).setFriction(0));
+ r.refs.set(r.reefDockPlatform.handle,{id:d.id,type:'platform'});
+ r.reefDockPosts=REEF_DOCK_POSTS.map(p=>{
+  const points=[];for(const y of [-p.h*.5,p.h*.5])for(let i=0;i<p.sides;i++){const a=i*2*Math.PI/p.sides;points.push(Math.sin(a)*p.r,y,Math.cos(a)*p.r);}
+  const body=r.world.createCollider(R.ColliderDesc.convexHull(new Float32Array(points)).setTranslation(p.x,p.y,-p.s).setFriction(.24));
+  r.refs.set(body.handle,{id:p.id,type:'post'});return body;
+ });
  if(r.actualPark)r.parkedAir=placeParkedAirframe(r,r.actualPark);
 }
 export function clearReefTruck(r){
+ for(const body of r.reefDockPosts??[]){r.refs.delete(body.handle);r.world.removeCollider(body,true);}r.reefDockPosts=null;
+ if(r.reefDockPlatform){r.refs.delete(r.reefDockPlatform.handle);r.world.removeCollider(r.reefDockPlatform,true);r.reefDockPlatform=null;}
  if(r.parkedAir?.length)r.parkedAir=clearParkedAirframe(r,r.parkedAir);
  r.reefTruck=null;
 }
@@ -116,7 +126,11 @@ export function moveReefTruck(r,{gas,brake,direction,interact}){
  // corners can generate lateral slip; it is perpendicular to the body.
  const slip=sand?clamp(Math.abs(v)>1.4?excess*Math.sin(front*4.7)*(1.2+wetness*2.0):0,-1.65,1.65):0;
  let dx=(-Math.sin(mid)*v+Math.cos(mid)*slip)*DT,dz=(-Math.cos(mid)*v-Math.sin(mid)*slip)*DT;
- const guard=c=>r.refs.has(c.handle)&&c.isEnabled();
+ // The shared platform is real wheel support. When the chassis bottom
+ // is on its top plane (within the existing sweep skin), do not mistake
+ // that supporting floor for a vertical obstacle. Below that elevation
+ // the exact same solid's side remains collidable. No invisible border.
+ const guard=c=>r.refs.has(c.handle)&&c.isEnabled()&&(c.handle!==r.reefDockPlatform?.handle||a.y-r.lift<platformTop-.0025);
  if(r.world.intersectionWithShape(a,rotation(yaw),r.shape,undefined,undefined,r.collider,r.body,guard)){
   yaw=p.yaw;mid=yaw;dx=-Math.sin(yaw)*v*DT;dz=-Math.cos(yaw)*v*DT;
  }
@@ -128,7 +142,7 @@ export function moveReefTruck(r,{gas,brake,direction,interact}){
   if(ray){
    const frac=clamp((ray.time_of_impact-.00017)/DT);dx*=frac;dz*=frac;
    contact=r.refs.get(ray.collider.handle)?.id??null;blocked=frac<1;
-   if(blocked&&!r.hit&&Math.abs(v)>.66){r.hit={id:contact,type:'rail',sign:Math.sign(v),x:a.x,z:a.z,at:r.t};r.strikes++;r.event('impact',{object:contact});}
+   if(blocked&&!r.hit&&Math.abs(v)>.66){r.hit={id:contact,type:contact===REEF_DOCK_PLATFORM.id?'platform':REEF_DOCK_POSTS.some(p=>p.id===contact)?'post':'rail',sign:Math.sign(v),x:a.x,z:a.z,at:r.t};r.strikes++;r.event('impact',{object:contact});}
   }
  }
  const inSoft=sand&&-a.z>56&&-a.z<178;

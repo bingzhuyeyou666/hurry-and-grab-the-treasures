@@ -1,3 +1,4 @@
+import {gameNoseMotion,clearGameNose,commitGameNoseTravel} from '../game-nose-motion.mjs';
 export const canBoostPolarCraft=p=>!!p&&!p.onDeck&&p.y>POLAR_STRIP.y+4.55;
 import {keyboardFlightAxes,keyboardBank} from '../keyboard-led-flight.mjs'
 import {scenarioFlightAxes} from '../game-flight-pointer.mjs'
@@ -105,7 +106,8 @@ function firstWingPavementContact(old,next){
 }
 export function advancePolarPlane(p,inputs,score=()=>{},boost=null){
  const kb=inputs.airControlMode==='keyboard'&&!p.onDeck;
- const old={x:p.x,y:p.y,z:p.z,yaw:p.yaw,bank:p.bank,pitch:p.pitch},{turn,lift:vert,roll}=kb?keyboardFlightAxes(inputs,true,DT):scenarioFlightAxes(inputs,!p.onDeck,DT);
+ const old={x:p.x,y:p.y,z:p.z,yaw:p.yaw,bank:p.bank,pitch:p.pitch},axes=kb?keyboardFlightAxes(inputs,true,DT):scenarioFlightAxes(inputs,!p.onDeck,DT),{turn,lift:vert,roll}=axes;let nose=null;
+ if(p.onDeck)clearGameNose(p);
  const gas=inputs.gas&&!inputs.brake,brake=inputs.brake;
  if(p.onDeck){
   p.v=clamp(p.v+DT*(brake?-17.9:gas?9.1:-2.61),0,12.6);
@@ -116,12 +118,13 @@ export function advancePolarPlane(p,inputs,score=()=>{},boost=null){
   p.v=normal+(boost?.step(DT,{allowed:p.y>POLAR_STRIP.y+4.55,brake,normalSpeed:normal,ground:false,held:kb&&inputs.airBoostHeld===true})??0);
   const authority=.72+.19*(1-clamp((p.v-13.1)/21.9))-(brake?.04:0);
   const room=kb?clamp((p.y-POLAR_STRIP.y-3)/16):0;
-  p.turn=toward(p.turn,turn*authority*(1+.36*room),DT*(turn?2.89:4.2)*(1+room*(turn?.42:.17)));
-  p.dy=toward(p.dy,vert*(vert>0?8.9:10.1),DT*(vert?12.8:16.4));
+  p.turn=toward(p.turn,turn*authority*(1+.36*room)*(axes.turnScale??1),DT*(turn?2.89:4.2)*(1+room*(turn?.42:.17))*(axes.turnScale??1));
+  nose=kb?gameNoseMotion(p,axes,DT,p.v,8.9,10.1):null;
+  p.dy=nose?.vertical??toward(p.dy,vert*(vert>0?8.9:10.1),DT*(vert?12.8:16.4));
  }
  const rate=p.v>.08?p.turn:0,mid=angle(p.yaw-rate*DT*.5);
- p.yaw=angle(p.yaw-rate*DT);p.x-=p.v*Math.sin(mid)*DT;p.z-=p.v*Math.cos(mid)*DT;p.y+=p.dy*DT;
- p.bank=toward(p.bank,p.onDeck?0:kb?keyboardBank(-rate*.32,-roll):-rate*.39,DT*(kb?2.36:.98));p.pitch=toward(p.pitch,p.onDeck?0:clamp(p.dy/(p.v+4)*.53,-.16,.16),DT*.81);
+ const forward=nose?.horizontal??p.v;p.yaw=angle(p.yaw-rate*DT);p.x-=forward*Math.sin(mid)*DT;p.z-=forward*Math.cos(mid)*DT;p.y+=p.dy*DT;
+ p.bank=toward(p.bank,p.onDeck?0:kb?keyboardBank(-rate*.32,-roll):-rate*.39,DT*(kb?2.36:.98));p.pitch=nose?.pitch??toward(p.pitch,p.onDeck?0:clamp(p.dy/(p.v+4)*.53,-.16,.16),DT*.81);
  if(p.z>376||p.z<-9||Math.abs(p.x)>116||p.y>116)return 'flight-boundary';
  const isOverDeck=gears.every(a=>strip(transformed(p,a)));
  for(const a of hull){
@@ -152,7 +155,10 @@ export function advancePolarPlane(p,inputs,score=()=>{},boost=null){
   const hit=screenGate(real,mark.shape,old,p)?'real':screenGate(fake,mark.shape,old,p)?'fake':p.z<Math.min(real.z,fake.z)-14?'miss':null;
   if(hit){p.marks[i]=hit;score(i,hit);}
  });
+ commitGameNoseTravel(p,nose,old,DT);
  p.park=p.onDeck&&Math.abs(p.x)<POLAR_STRIP.parkX&&p.z>=POLAR_STRIP.park0&&p.z<=POLAR_STRIP.park1&&Math.cos(p.yaw)>.983&&p.v<=.12;
- return inputs.interact&&p.park?'parked':null;
+ // A fresh confirmation must not take the controls away during a new
+ // deliberate throttle press in the original low-speed parking tolerance.
+ return inputs.interact&&p.park&&!inputs.gas?'parked':null;
 }
 

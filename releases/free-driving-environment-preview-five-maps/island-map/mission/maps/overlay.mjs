@@ -39,7 +39,7 @@ export function renderScenarioHud(a,{target,key,guide,describe}){
  // Cloud Ridge publishes actual water displacement including current.
  // Its scalar a.v is only the propulsion component, not the speed gauge.
  const waterTravel=sea?a.waterSteering?.groundSpeed:undefined;
- put('velocity',String(Math.round((a.practicePickup?.speed??a.physicalGroundSpeed??waterTravel??Math.abs(a.v))*3.6)));
+ put('velocity',String(Math.round((a.practicePickup?.speed??a.physicalGroundSpeed??waterTravel??(air?a.flight?.speed:undefined)??Math.abs(a.v))*3.6)));
  $('tach-fill').style.width=Math.round(Math.min(1,Math.abs(waterTravel??a.v)/(air?35:sea?19:atv?12.65:16))*100)+'%';
  // The pursuit objective still points to scripted AI after genuine
  // contact. While coasting, report the two live hull centres instead.

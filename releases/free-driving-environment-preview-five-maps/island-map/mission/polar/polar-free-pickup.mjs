@@ -21,6 +21,8 @@ for(const id of Object.keys(navCells)){
  }
 }
 export const POLAR_B2=Object.freeze({x:1.32,back:135.75,front:138.25,stop:.15});
+const REVERSE_ARM=.255;
+export const polarTruckReversePending=r=>Boolean(r.polarTruck&&(r.v<0||r.polarTruck.hold>=REVERSE_ARM));
 export function polarTruckBed(r){
  const xs=fieldX.filter(x=>x>=-105&&x<=125),ss=fieldS.filter(s=>s>=-83&&s<=153),p=[],idx=[];
  for(let j=0;j<ss.length;j++)for(let i=0;i<xs.length;i++){
@@ -108,16 +110,16 @@ export function clearPolarTruck(r){
 }
 export function polarCanDock(r){
  const p=r.location,d=POLAR_B2;
- return Boolean(r.polarTruck&&!r.hit&&Math.abs(p.x)<d.x&&-p.z>=d.back&&-p.z<=d.front&&Math.abs(p.y-V)<.2&&Math.cos(p.yaw)>.952&&Math.abs(r.v)<=d.stop);
+ return Boolean(r.polarTruck&&!r.hit&&!polarTruckReversePending(r)&&Math.abs(p.x)<d.x&&-p.z>=d.back&&-p.z<=d.front&&Math.abs(p.y-V)<.2&&Math.cos(p.yaw)>.952&&Math.abs(r.v)<=d.stop);
 }
 export function movePolarTruck(r,{gas,brake,direction,interact}){
  const p=r.polarTruck,a=r.body.translation(),ol=p.v;
  const floor=support(r,a.x,a.z,a.y-r.lift,p.yaw),road=floor?.road??p.road;
- const hold=reversePressAllowed(p.brakeIntent,brake,gas,ol,.046)&&(Math.abs(ol)<.046||ol<0&&p.hold>=.255)?p.hold+DT:0;
+ const hold=reversePressAllowed(p.brakeIntent,brake,gas,ol,.046)&&(Math.abs(ol)<.046||ol<0&&p.hold>=REVERSE_ARM)?p.hold+DT:0;
  const downLoad=clamp(-(floor?.grade??0)*9.5,-3.6,4.9),exposed=road&&r.activeRoad==='switchback';
  const limit=road?(exposed?16.05:13.4):5.6;
  let v=ol;
- if(brake&&hold>=.255)v=toward(v,-3.58,(road?5.1:3.84)*DT);
+ if(brake&&hold>=REVERSE_ARM)v=toward(v,-3.58,(road?5.1:3.84)*DT);
  else if(brake)v=toward(v,0,(road?21.2:15.7)*DT);
  else if(gas&&ol<0)v=toward(v,0,14.5*DT);
  else if(gas&&ol>limit){
@@ -164,7 +166,9 @@ export function movePolarTruck(r,{gas,brake,direction,interact}){
  r.polarTruck={yaw,v:r.v,steer,hold,brakeIntent:p.brakeIntent,spin:p.spin+drive/M.radius,pitch,road:newFloor?.road??road,contact};
  refine(r,r.location,r.polarTruck.road);claim(r,old,r.location);
  const fresh=!!interact&&!r.landInteract;r.landInteract=!!interact;
- if(fresh&&polarCanDock(r)){
+ // A drive request remains a drive request, including the first small
+ // forward step across the unchanged parking tolerance.
+ if(fresh&&!gas&&polarCanDock(r)){
   r.actualDock={...r.location};if(!r.land){r.land=r.branch;r.event(r.land);}
   r.enter('dock');
  }

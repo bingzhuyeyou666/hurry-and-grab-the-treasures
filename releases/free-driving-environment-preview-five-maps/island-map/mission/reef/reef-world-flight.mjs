@@ -1,3 +1,4 @@
+import {gameNoseMotion,clearGameNose,commitGameNoseTravel} from '../game-nose-motion.mjs';
 export const canBoostReefCraft=p=>!!p&&!p.onDeck&&p.y>REEF_STRIP.floor+4.55;
 import {keyboardFlightAxes,keyboardBank} from '../keyboard-led-flight.mjs'
 import {scenarioFlightAxes} from '../game-flight-pointer.mjs'
@@ -86,7 +87,8 @@ function firstWingPavementContact(old,next){
 export function moveReefCraft(p,input,award,boost=null){
  if(!Number.isFinite(p.x+p.y+p.z+p.v))return 'invalid';
  const kb=input.airControlMode==='keyboard'&&!p.onDeck;
- const {gas,brake,interact}=input,{turn:steer,lift:vert,roll}=kb?keyboardFlightAxes(input,true,DT):scenarioFlightAxes(input,!p.onDeck,DT),old={...p};
+ const {gas,brake,interact}=input,axes=kb?keyboardFlightAxes(input,true,DT):scenarioFlightAxes(input,!p.onDeck,DT),{turn:steer,lift:vert,roll}=axes,old={...p};let nose=null;
+ if(p.onDeck)clearGameNose(p);
  const powered=gas&&!brake;
  if(p.onDeck){
   const cap=11.2;p.v=clamp(p.v+(brake?-15.2:powered?9.8:-2.75)*DT,0,cap);
@@ -100,15 +102,16 @@ export function moveReefCraft(p,input,award,boost=null){
   const authority=.88+.21*(1-clamp(p.v/32))-(brake?.062:0);
   // This map's legacy response was faster; leave more fine heading authority on approach.
   const room=kb?clamp((p.y-V-3)/15):0;
-  p.turn=step(p.turn,steer*authority*(1+.25*room),DT*(steer?3.18:4.35)*(1+room*(steer?.32:.15)));
+  p.turn=step(p.turn,steer*authority*(1+.25*room)*(axes.turnScale??1),DT*(steer?3.18:4.35)*(1+room*(steer?.32:.15))*(axes.turnScale??1));
   const desired=kb?vert*(vert<0?9.35:7.25):vert>0?7.25:vert<0?-9.35:0;
-  p.dy=step(p.dy,desired,DT*(vert?10.6:14.2));
+  nose=kb?gameNoseMotion(p,axes,DT,p.v,7.25,9.35):null;
+  p.dy=nose?.vertical??step(p.dy,desired,DT*(vert?10.6:14.2));
  }
  const k=p.v>.083?p.turn:0;
  const middle=wrap(p.yaw-k*DT*.5);
- p.yaw=wrap(p.yaw-k*DT);p.x-=Math.sin(middle)*p.v*DT;p.z-=Math.cos(middle)*p.v*DT;p.y+=p.dy*DT;
+ const forward=nose?.horizontal??p.v;p.yaw=wrap(p.yaw-k*DT);p.x-=Math.sin(middle)*forward*DT;p.z-=Math.cos(middle)*forward*DT;p.y+=p.dy*DT;
  p.bank=step(p.bank,p.onDeck?0:kb?keyboardBank(-k*.27,-roll):-k*.28,DT*(kb?2.36:1.21));
- p.pitch=step(p.pitch,p.onDeck?0:clamp(p.dy/(p.v+5)*.59,-.18,.16),DT*.94);
+ p.pitch=nose?.pitch??step(p.pitch,p.onDeck?0:clamp(p.dy/(p.v+5)*.59,-.18,.16),DT*.94);
  if(!p.onDeck){
   // Passing the route station outside the aperture can advance the
   // guide, but a manual re-approach may still earn the unchanged ring.
@@ -141,6 +144,7 @@ export function moveReefCraft(p,input,award,boost=null){
   if(p.y<.19)return 'water-contact';
   for(const q of sample(p.x,p.z,p.yaw,shell))if(p.y<Math.max(0,bedAt(q.x,-q.z))+.18)return 'shore-contact';
  }
+ commitGameNoseTravel(p,nose,old,DT);
  p.parked=p.onDeck&&Math.abs(p.x)<=REEF_STRIP.parkHalf&&p.z>=REEF_STRIP.parkA&&p.z<=REEF_STRIP.parkB&&Math.cos(p.yaw)>.982&&p.v<=.12;
  // A fresh dismount request is not permission to interrupt an intentional
  // new take-away command inside the nearly stationary parking tolerance.

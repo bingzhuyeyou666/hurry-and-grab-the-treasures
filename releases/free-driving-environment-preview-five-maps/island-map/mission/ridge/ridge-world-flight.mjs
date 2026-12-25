@@ -1,3 +1,4 @@
+import {gameNoseMotion,clearGameNose,commitGameNoseTravel} from '../game-nose-motion.mjs';
 export const canBoostRidgeCraft=p=>!!p&&!p.ground&&p.y>STRIP.floor+4.55;
 import {keyboardFlightAxes,keyboardBank} from '../keyboard-led-flight.mjs'
 import {scenarioFlightAxes} from '../game-flight-pointer.mjs'
@@ -122,24 +123,26 @@ export function stepRidgeCraft(f,i,mark=()=>{},boost=null){
  const old={x:f.x,y:f.y,z:f.z,yaw:f.yaw,bank:f.bank,pitch:f.pitch},walk=f.ground;
  const gas=!!i.gas&&!i.brake, brake=!!i.brake;
  const kb=i.airControlMode==='keyboard'&&!walk;
- const {turn,lift:vertical,roll}=kb?keyboardFlightAxes(i,true,DT):scenarioFlightAxes(i,!walk,DT);
+ const axes=kb?keyboardFlightAxes(i,true,DT):scenarioFlightAxes(i,!walk,DT),{turn,lift:vertical,roll}=axes;
+ if(walk)clearGameNose(f);
  const initial=walk?f.v:(boost?.normalSpeed(f.v)??f.v);
  const normal=clamp(initial+DT*(brake?(walk?-22.5:-14.48):gas?(walk?initial<19?3.5:-1.64:8.75):walk?-1.55:-.48),walk?0:13,35);
  f.v=normal+(boost?.step(DT,{allowed:!walk&&f.y>STRIP.floor+4.55,brake,normalSpeed:normal,ground:walk,held:kb&&i.airBoostHeld===true})??0);
  const weight=walk?.48*sh(f.v/5):.52-.14*sh((f.v-13)/22);
  const room=kb?Math.max(sh((f.y-STRIP.floor-3)/17),sh((f.z-104)/94)):0;
- f.turn=walk&&f.v<.04?0:move(f.turn,turn*weight*(1+room*.55),DT*(turn?1.52:2.48)*(1+room*(turn?.62:.23)));
+ f.turn=walk&&f.v<.04?0:move(f.turn,turn*weight*(1+room*.55)*(axes.turnScale??1),DT*(turn?1.52:2.48)*(1+room*(turn?.62:.23))*(axes.turnScale??1));
  // Exact stopped/straight ground heading is already a valid game pose.
  // Do not repeatedly renormalize an angle when no yaw movement occurred.
  if(!walk||f.turn!==0)f.yaw=angle(f.yaw-f.turn*DT);
- f.dy=walk?0:move(f.dy,vertical*(vertical>0?12.2:14.5),DT*(vertical?29:32));
- let x=f.x-f.v*Math.sin(f.yaw)*DT,z=f.z-f.v*Math.cos(f.yaw)*DT;
+ const nose=kb?gameNoseMotion(f,axes,DT,f.v,12.2,14.5):null;
+ f.dy=walk?0:nose?.vertical??move(f.dy,vertical*(vertical>0?12.2:14.5),DT*(vertical?29:32));
+ const forward=nose?.horizontal??f.v;let x=f.x-forward*Math.sin(f.yaw)*DT,z=f.z-forward*Math.cos(f.yaw)*DT;
  if(x<LIMITS.left||x>LIMITS.right||z>LIMITS.far||z<LIMITS.near)return 'outside';
  let y=walk?f.y:Math.min(LIMITS.ceiling,f.y+f.dy*DT);
  if(y===LIMITS.ceiling&&f.dy>0)f.dy=0;
  const groundAttitude=walk?ridgeSupportAttitude({x,y,z,yaw:f.yaw,bank:f.bank,pitch:f.pitch}):null;
  f.bank=move(f.bank,walk?groundAttitude?.bank??0:kb?keyboardBank(-f.turn*.40,-roll):-f.turn*.52,DT*(kb?2.36:.71));
- f.pitch=move(f.pitch,walk?groundAttitude?.pitch??0:f.dy*.0146,DT*.76);
+ f.pitch=nose?.pitch??move(f.pitch,walk?groundAttitude?.pitch??0:f.dy*.0146,DT*.76);
  if(walk){
   const support=ridgeWheelSupports({x,y,z,yaw:f.yaw,bank:f.bank,pitch:f.pitch});
   if(!support)return 'runway-edge';
@@ -173,7 +176,7 @@ export function stepRidgeCraft(f,i,mark=()=>{},boost=null){
   x=tyre.x;y=tyre.y;z=tyre.z;f.yaw=tyre.yaw;f.bank=tyre.bank;f.pitch=tyre.pitch;
   f.ground=true;f.dy=0;f.touchZ=z;
  }
- f.x=x;f.z=z;f.y=y;
+ f.x=x;f.z=z;f.y=y;commitGameNoseTravel(f,nose,old,DT);
  if(!walk)for(const [k,b]of markers.entries()){
   // Keep the true forward aperture and the first miss event. A player's
   // own second approach can earn a missed marker, but never earn it twice.

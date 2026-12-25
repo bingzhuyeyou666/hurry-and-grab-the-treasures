@@ -39,12 +39,14 @@ function instant(scene){
   add('b',c,p.addScaledVector(v,.5),vec(w,len,d),new T.Quaternion().setFromUnitVectors(up,v.normalize()),casts)
  }
  function flush(){
+  const meshes=[];
   for(const {key,items,casts} of collections.values()){
    const i=new T.InstancedMesh(shapes[key],flat,items.length);
    i.castShadow=casts;i.receiveShadow=true;
    for(let j=0;j<items.length;j++){i.setMatrixAt(j,items[j][0]);i.setColorAt(j,new T.Color(items[j][1]))}
-   scene.add(i);
+   scene.add(i);meshes.push(i);
   }
+  return meshes;
  }
  return {box,line,cylinder,add,flush}
 }
@@ -241,7 +243,7 @@ export async function buildWorld(scene){
  for(const s of GANTRY57.stations)crane(GANTRY57.x,s,-1,GANTRY57.sc,true);
  for(const s of [346,389])crane(-26,s,1,.9);
  for(const s of [341,362,390])crane(12,s,-1,.82);
- await addFreightCourt(scene,tex,{box,line});
+ const freight=await addFreightCourt(scene,tex,{box,line});
  for(const x of [-27,-24,-21,-18,-15,0,3,6,9,12,15]){
   for(let s=62;s<186;s+=5.2){
    if(rand()<.17||(x>=0&&s<83)||(x>=0&&s>170))continue;
@@ -253,16 +255,17 @@ export async function buildWorld(scene){
  // Warehouses and glazed control tower. Existing lots and extents remain in place.
  const [workshops,streetStudy,dockRoad]=await Promise.all([loadPairedWarehouses(),loadDockStreetArt(),loadTideDockRoad()]);
  const dockLots=streetStudy&&workshops?dockStreetLot(workshops):null;
+ const warehouseRoots=[];
  if(dockLots){
   scene.add(streetStudy);
   fitDockRoadMaterial(road,source,dockRoad);
   const crewAnnex=dockLots.get('-17.7:201');
-  crewAnnex.position.set(-17.7,1.411,-201);scene.add(crewAnnex);
+  crewAnnex.position.set(-17.7,1.411,-201);scene.add(crewAnnex);warehouseRoots.push(crewAnnex);
  }
  for(const [x,s,w,d] of [...runwayStores,[-19,40,15,22],[12,28,7,19],[11,228,9,19],[-17,226,10,14],[-31,370,7,16]]){
   if(s===370)continue;
   const fit=dockLots?.get(x+':'+s),body=fit??workshops?.get(x+':'+s);
-  if(body){body.position.set(x,V,-s);scene.add(body);continue;}
+  if(body){body.position.set(x,V,-s);scene.add(body);warehouseRoots.push(body);continue;}
   box(0x829aa6,x,V+2,s,w,4,d);box(white,x,V+4.1,s,w+.44,.24,d+.42);
   for(const side of [-1,1]){
    box(0x375060,x+side*w*.501,V+3.24,s,.05,.65,d*.93);
@@ -348,7 +351,7 @@ export async function buildWorld(scene){
  const pa=-RUNWAY.parkFrom,pb=-RUNWAY.parkTo,c=0x48e9e0;
  for(const side of [-1,1])box(c,side*RUNWAY.parkHalf,V+.018,(pa+pb)/2,.070,.018,pb-pa,0,false);
  for(const s of [pa,pb])box(c,0,V+.018,s,2*RUNWAY.parkHalf,.018,.070,0,false);
- flush();
+ const proceduralMeshes=flush();
  const beacons=airBeacons.map(({s,x,y,z,yaw},i)=>{
   const g=new T.Group();g.position.set(x,y,z);g.rotation.y=yaw;
   const tone=new T.MeshBasicMaterial({color:0xffa52f});
@@ -394,6 +397,11 @@ export async function buildWorld(scene){
  update.disposeOcean=updateSky.disposeOcean;update.oceanAudit=updateSky.oceanAudit;
  update.interceptView=showIntercept.snapshot;
  update.rivalLens=rivalInset(scene);
+ // The optional real pickup practice and the optional formal pickup land
+ // stage consume these exact static draw sources lazily. Default/ATV/air/sea
+ // never register them.
+ update.physicalPracticeLand=()=>({scene,slabs,proceduralMeshes,paving:freight.paving,
+  freightMeshes:freight.staticMeshes,warehouseRoots,streetRoot:dockLots?streetStudy:null,gantryBed:bed57});
  update.physicalPracticeShore=()=>({
   banks:shoreline.map(({id,geometry})=>({id,vertices:geometry.attributes.position.array,indices:new Uint32Array(geometry.index.array)})),
   terminals:physicalTerminals

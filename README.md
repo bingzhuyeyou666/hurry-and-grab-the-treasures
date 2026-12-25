@@ -1,14 +1,14 @@
 # 群岛追缉
 
-**当前试玩：五图自由驾驶、交互与三个真实操控入门课程。** [完整启动与操作说明](releases/free-driving-environment-preview-five-maps/README.md#启动最新版)。原位升级现有发布路径，原历史及其他发布目录保留。
+**当前试玩：五图飞机连续操控与机头相机跟随更新。** [完整启动及操作说明](releases/free-driving-environment-preview-five-maps/README.md#启动最新版)。原位更新原有发布目录，保留全部历史。
 
-下载完整仓库，使用 **Node.js 24**，进入 `releases/free-driving-environment-preview-five-maps`，依次运行 `npm ci --ignore-scripts`、`npm run prepare:terrain`、`npm run build:mission`（Windows PowerShell 可用 `npm.cmd`）。用桌面 Chrome/Edge 打开该目录内 `island-map/群岛追缉-五图联航.html`；不使用旧分离入口。
+下载完整仓库，安装 **Node.js 24**，进入 `releases/free-driving-environment-preview-five-maps`，依次运行 `npm ci --ignore-scripts`、`npm run prepare:terrain`、`npm run build:mission`（Windows PowerShell 使用 `npm.cmd`）。用桌面 Chrome/Edge 打开该目录内 `island-map/群岛追缉-五图联航.html`。不使用旧分离入口。
 
-新增原三岛飞行操控三步、潮港真艇五步、ATV 窄门与停车三个独立无分课程，累积实际自由操作、路线、视角、部分碰撞、换乘、非武器交互、回港收纳和天气状态的定向修复。保原玩法与奖励；飞机默认键盘主控仍可回退，正式原三岛自主降落与等身完整换乘尚未验收。
+本版重点：A/D 默认转向快35%（可调）；鼠标纵向持续改变真实机头俯仰、停手默认保持；反向移动或同时按当前升降键主动回平，可选自动回平默认关闭；正常座舱、追尾镜头随真实机头，左Shift仍独立观察。保独立键位、鼠标纵横灵敏度与坐舱各设置、旧鼠标主控回退。另保已验三个无分训练、潮港连通硬地真实皮卡、白塔真实接触相关修正、其它已验自由驾驶与交接状态。
 
-双独立官方离线输出117,397,824字节，SHA-256 `94c79e5caa7c30d2538c5f7f908da0141613881c2a237554a1e97545bfd129b7`。616项测试、596通过、20项原同名失败、0跳过。普通真人原速整局、原生真实相对鼠标、普通WebGL画面实测仍欠；未测帧率。现有五图素材、许可完全保留，未纳入待验美术和动作样板。
+双独立官方离线输出117,421,119字节，SHA-256 `13446698d3fe617417b5d69537696cc580d77149191655f8fe2873dfafbaf995`。637项测试、617通过、20项原同名失败、0跳过。真实生产固定步及相机方向已核，普通真人原速整局、原生真实相对鼠标和普通GPU/WebGL仍需试玩；**未测帧率**。正式原三岛完整自主降落及等身换乘尚未验，已有素材与许可不变。
 
-上一期完整试玩与启动说明可从固定 [a5dde8b6 发布历史](https://github.com/bingzhuyeyou666/hurry-and-grab-the-treasures/blob/a5dde8b6a2b651aeb36c6d9a7193720ef3f0f429/releases/free-driving-environment-preview-five-maps/README.md) 回看。
+上一期五图操控入门及启动说明可从固定 [0284b20 发布历史](https://github.com/bingzhuyeyou666/hurry-and-grab-the-treasures/blob/0284b20fd7170d9eda7ff72076bf702e651e71cb/releases/free-driving-environment-preview-five-maps/README.md) 回看。
 
 ## 历史说明
 

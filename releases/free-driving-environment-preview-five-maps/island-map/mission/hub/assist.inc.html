@@ -25,6 +25,9 @@
    <label class="assist-field" for="flight-feel-mode"><span><b>操控方式</b><small>从下一次出发或飞行练习开始生效；不改变其它载具。</small></span><select id="flight-feel-mode"><option value="keyboard">键盘主转向</option><option value="legacy">原版鼠标主转向</option></select></label>
    <label class="assist-field" for="flight-feel-vertical"><span><b>鼠标俯仰灵敏度</b><small id="flight-feel-vertical-value"></small></span><input id="flight-feel-vertical" type="range" min="45" max="200" value="100" aria-describedby="flight-feel-vertical-value"></label>
    <label class="assist-field" for="flight-feel-horizontal"><span><b>鼠标压翼灵敏度</b><small id="flight-feel-horizontal-value"></small></span><input id="flight-feel-horizontal" type="range" min="45" max="200" value="100" aria-describedby="flight-feel-horizontal-value"></label>
+   <label class="assist-field" for="flight-feel-turn"><span><b>键盘转向灵敏度</b><small id="flight-feel-turn-value"></small></span><input id="flight-feel-turn" type="range" min="75" max="180" value="135" aria-describedby="flight-feel-turn-value"></label>
+   <label class="assist-field"><input id="flight-feel-invert-y" type="checkbox"><span><b>反转鼠标纵向</b><small>默认前推下俯、后拉上仰；连续移动改变机头，默认停手保持角度。</small></span></label>
+   <label class="assist-field"><input id="flight-feel-auto-level" type="checkbox"><span><b>停手自动回平辅助</b><small>默认关闭：飞行鼠标仍捕获时保持当前机头，反向拖动或同时按升降键回平。</small></span></label>
    <label class="assist-field" for="flight-feel-boost"><span><b>飞机加力键</b><small>只影响键盘主转向模式；菜单内空格仍是原按钮功能。</small></span><select id="flight-feel-boost"></select></label>
    <label class="assist-field"><input id="flight-feel-follow-roll" type="checkbox"><span><b>追尾镜头跟随部分滚转</b><small>默认关闭；不改变飞行方向，也不影响独立观察。</small></span></label>
    <button type="button" id="flight-feel-reset">恢复飞机手感默认</button>

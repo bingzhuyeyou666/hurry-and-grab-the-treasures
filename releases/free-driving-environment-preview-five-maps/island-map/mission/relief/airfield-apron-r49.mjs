@@ -1,8 +1,15 @@
-// Original island A: rendering only. Dimensions are local game units, not real airfield advice.
-// The road, animated boarding path, old box/solid bounds, all runway markings and
-// altitude/collision queries are unaffected by these shore and material markings.
+// Original island A visible slab: shared rendering and actual local support.
+// Dimensions are fictional game units. The shoulder decoration, road, boarding
+// path and other runways retain their original geometry and behavior.
 export const airfield49=Object.freeze({x:192,z:310,hw:1.95,halfLength:27.5,deck:2.81,
  face:12.10,edge:12.26,parking:12.42,outer:12.58,grit:12.73});
+// The original visible Box top, same corners and diagonal as land.js box().
+export function whiteTowerRunwayTop(){
+ const {x,z,hw,halfLength,deck}=airfield49;
+ return [[x-hw,deck,z-halfLength],[x+hw,deck,z-halfLength],
+  [x+hw,deck,z+halfLength],[x-hw,deck,z+halfLength]];
+}
+
 const clamp=t=>Math.min(Math.max(t,0),1);
 const ease=t=>{t=clamp(t);return t*t*(3-2*t)};
 export function airfieldShoulder(d){

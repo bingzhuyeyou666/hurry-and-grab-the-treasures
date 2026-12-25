@@ -9,11 +9,14 @@ import short from './assets/r44/shipping-container-20ft-lod2.glb';
 import {courtY,groundAreas,basins,serviceSills,placements,donor} from './freight-court-layout.mjs';
 const iron=0x545b59,deck=0x6d7068,deckDust=0x73736a,gray=0x808079,slat=0x454b4a,amber=0xb59b63;
 function layoutPaving(scene,map,place){
- const color=new T.Color(),pos=[],cl=[],uv=[];
+ const color=new T.Color(),pos=[],cl=[],uv=[],physicalTop=[];
  const tile=(ax,as,bx,bs,c,y=courtY+.010,alt=null)=>{
   // Top is +Y. The double-end widths in alt clip the yard taper rather than paint the chase road.
+  const start=pos.length/3;
   const rim=alt||[ax,bx],a=[ax,y,-as],b=[bx,y,-as],d=[rim[0],y,-bs],e=[rim[1],y,-bs];
   for(const p of [a,b,d,b,e,d]){pos.push(...p);uv.push(p[0]*.133,-p[2]*.133);color.set(c);cl.push(color.r,color.g,color.b)}
+  // The original two actual concrete slab layers; thin lane paint is not support.
+  if(Math.abs(y-(courtY+.011))<1e-7||Math.abs(y-(courtY+.022))<1e-7)physicalTop.push(start,start+3);
  };
  for(const area of groundAreas){
   const n=Math.ceil((area.s1-area.s0)/2),yard=area.scheme==='yard';
@@ -74,7 +77,7 @@ function layoutPaving(scene,map,place){
   #endif`);
  };
  m.material.customProgramCacheKey=()=>'tidal-r44-concrete-grain';
- m.receiveShadow=true;m.name='潮汐货港 · 同原高程的箱区待转坪';scene.add(m);
+ m.receiveShadow=true;m.name='潮汐货港 · 同原高程的箱区待转坪';scene.add(m);return {mesh:m,physicalTop};
 }
 function transformPart(o){
  const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone(),out=new T.BufferGeometry();
@@ -87,7 +90,7 @@ function transformPart(o){
  out.applyMatrix4(o.matrixWorld);g.dispose();return out;
 }
 export async function addFreightCourt(scene,tex,place){
- layoutPaving(scene,tex,place);
+ const paving=layoutPaving(scene,tex,place),staticMeshes=[];
  const pose=new T.Object3D(),loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
  for(const [key,src] of Object.entries({handler,long,short})){
   const model=(await loader.parseAsync(embeddedBytes(src),'')).scene;
@@ -111,8 +114,9 @@ export async function addFreightCourt(scene,tex,place){
    }
    batch.computeBoundingBox();batch.computeBoundingSphere();
    batch.castShadow=true;batch.receiveShadow=true;
-   scene.add(batch);
+   scene.add(batch);staticMeshes.push({mesh:batch,kind:key});
   }
   if(faces!==donor[key].triangles)throw Error('R44 donor triangle count changed: '+key+' '+faces);
  }
+ return {paving,staticMeshes};
 }

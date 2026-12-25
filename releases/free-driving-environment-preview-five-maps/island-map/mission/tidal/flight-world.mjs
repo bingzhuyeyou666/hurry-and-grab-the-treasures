@@ -1,3 +1,4 @@
+import {gameNoseMotion,clearGameNose,commitGameNoseTravel,displayedGameNoseSpeed} from '../game-nose-motion.mjs';
 import {keyboardFlightAxes,keyboardTurnProfile,keyboardBank} from '../keyboard-led-flight.mjs'
 import {scenarioFlightAxes} from '../game-flight-pointer.mjs'
 import {LEFT_WING_BOUNDARY} from '../air-a-wing-boundary.mjs'
@@ -143,7 +144,7 @@ export function flightAdvice(f){
  // permitted game roll at the current visible pavement, never a motion command.
  const cautionPose={...f,y:f.y+Math.min(0,f.dy)*.35};
  return {degree,height:f.y,vertical:f.dy,index,look,missed,reentry,near,ground:f.ground,park:f.park,room,stopRoom,
-  lateral:f.x,speed:f.v,onApproach:f.y<15&&Math.abs(f.x)<4.6&&Math.cos(f.yaw)>.974,
+  lateral:f.x,speed:displayedGameNoseSpeed(f,f.v),onApproach:f.y<15&&Math.abs(f.x)<4.6&&Math.cos(f.yaw)>.974,
   runwayAligned:Math.abs(f.x)<=1.05&&Math.cos(f.yaw)>.990,runwayDistance:f.z-RUNWAY.parkFrom,
   pastParkBox:f.ground&&f.z<RUNWAY.parkTo,
   wingAdvisory:!f.ground&&tideWingMayContact(cautionPose)&&[-.82,.82].some(bank=>(tidalWingClearance({...cautionPose,bank})?.depth??Infinity)<1.25),
@@ -152,23 +153,25 @@ export function flightAdvice(f){
 export function flightStep(f,input,onMark=()=>{},boost=null){
  const before={x:f.x,y:f.y,z:f.z,yaw:f.yaw,bank:f.bank,pitch:f.pitch},oldGround=f.ground,brake=!!input.brake,gas=!!input.gas&&!brake;
  const kb=input.airControlMode==='keyboard'&&!oldGround;
- const {turn:control,lift,roll}=kb?keyboardFlightAxes(input,true,DT):scenarioFlightAxes(input,!oldGround,DT);
+ const axes=kb?keyboardFlightAxes(input,true,DT):scenarioFlightAxes(input,!oldGround,DT),{turn:control,lift,roll}=axes;
+ if(oldGround)clearGameNose(f);
  const lo=f.ground?0:12,hi=30;
  const initial=oldGround?f.v:(boost?.normalSpeed(f.v)??f.v);
  const normal=clamp(initial+(gas?(f.ground?(initial<19?3.8:-1.7):8.2):f.ground?-1.7:-.9)*DT-(brake?(f.ground?21.5:13):0)*DT,lo,hi);
  f.v=normal+(boost?.step(DT,{allowed:f.y>6&&!oldGround,brake,normalSpeed:normal,ground:oldGround,held:kb&&input.airBoostHeld===true})??0);
- const want=control*(oldGround?.52*clamp(f.v/5):(.62-.17*clamp((f.v-12)/18))*(kb?keyboardTurnProfile.rateScale:1));
+ const want=control*(oldGround?.52*clamp(f.v/5):(.62-.17*clamp((f.v-12)/18))*(kb?keyboardTurnProfile.rateScale*axes.turnScale:1));
  const cross=want*f.turn<0,slew=cross?2.55:control?1.62:2.49;
- const feel=kb?(cross?keyboardTurnProfile.reverseScale:control?keyboardTurnProfile.riseScale:keyboardTurnProfile.releaseScale):1;
+ const feel=kb?(cross?keyboardTurnProfile.reverseScale:control?keyboardTurnProfile.riseScale:keyboardTurnProfile.releaseScale)*axes.turnScale:1;
  f.turn=oldGround&&f.v<.03?0:move(f.turn,want,DT*slew*feel);
  f.yaw=angle(f.yaw-f.turn*DT);
- f.dy=oldGround?0:move(f.dy,lift*(lift<0?14.8:10.1),DT*(lift?29:30));
+ const nose=kb?gameNoseMotion(f,axes,DT,f.v,10.1,14.8):null;
+ f.dy=oldGround?0:nose?.vertical??move(f.dy,lift*(lift<0?14.8:10.1),DT*(lift?29:30));
  const yHigh=f.y>=AIR_BOX.high&&f.dy>0;
  if(yHigh)f.dy=0;
  const autoBank=tidalAutomaticBankWeight(f);
  f.bank=move(f.bank,oldGround?0:kb?keyboardBank(-f.turn*.38*autoBank,-roll):-f.turn*.49*autoBank,(kb?2.36:.66)*DT);
- f.pitch=move(f.pitch,oldGround?0:.015*f.dy,.79*DT);
- const x=f.x-Math.sin(f.yaw)*f.v*DT,z=f.z-Math.cos(f.yaw)*f.v*DT;
+ f.pitch=nose?.pitch??move(f.pitch,oldGround?0:.015*f.dy,.79*DT);
+ const forward=nose?.horizontal??f.v,x=f.x-Math.sin(f.yaw)*forward*DT,z=f.z-Math.cos(f.yaw)*forward*DT;
  if(x<AIR_BOX.minX||x>AIR_BOX.maxX||z>AIR_BOX.far||z<AIR_BOX.near)return 'outside';
  const strip=insideStrip(x,z,f.yaw);
  if(oldGround&&!strip)return 'runway-exit';
@@ -185,7 +188,7 @@ export function flightStep(f,input,onMark=()=>{},boost=null){
   if(f.v>22.6||Math.cos(f.yaw)<.969||f.dy< -5.9)return 'hard-landing';
   y=RUNWAY.y;f.ground=true;f.dy=0;f.touchAt=z;
  }
- f.x=x;f.y=y;f.z=z;
+ f.x=x;f.y=y;f.z=z;commitGameNoseTravel(f,nose,before,DT);
  if(!oldGround)for(const [i,g]of airBeacons.entries()){
   if(f.rings[i]===true)continue;
   const result=crossedBeacon(before,f,g);

@@ -286,7 +286,7 @@ export function makeLobby({onLaunch,prepareOriginalContact,onPractice,onFreePrac
     const toggle=button(rapierPickupTrial?'真实物理皮卡：已开':'真实物理皮卡：试用',()=>{
      rapierPickupTrial=!rapierPickupTrial;render();$(id)?.focus({preventScroll:true});
     },{id,pressed:rapierPickupTrial});
-    const help=el('small','只替换本次追缉的皮卡陆段。请提早刹车；原 65 秒、换艇和奖励规则不变。');
+    const help=el('small','只替换本次追缉的皮卡陆段；港区连通硬地和实际静态实体参与物理。请提早刹车；原 65 秒、换艇和奖励规则不变。');
     help.id=id+'-note';toggle.setAttribute('aria-describedby',help.id);box.append(toggle,help);s.append(box);
    }
    {

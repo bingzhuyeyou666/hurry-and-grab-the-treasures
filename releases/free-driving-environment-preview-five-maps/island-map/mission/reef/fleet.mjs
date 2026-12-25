@@ -5,7 +5,7 @@ import cabCluster from '../fleet/pickup-cab-cluster.glb'
 import {AIR_EYE,AIR_LENS,airViewAim} from '../air-view.mjs'
 import {cabGlassOnly,stockPickupRearPose} from '../truck-view.mjs'
 import {driverLensFov} from '../driver-lens.mjs'
-import {observeFlightChase} from '../game-flight-pointer.mjs'
+import {observeFlightChase,alignFlightChase} from '../game-flight-pointer.mjs'
 import {createRivalWreckVisual,frameWaterRecovery} from '../maps/rival-wreck-visual.mjs'
 import * as T from 'three'
 import {bindPaint} from '../maps/paint.mjs'
@@ -200,7 +200,8 @@ export async function assemble(scene){
     const f=vec(-Math.sin(loc.yaw),0,-Math.cos(loc.yaw));eye.copy(player).addScaledVector(f,-13.4);eye.y+=5.02+easeIn*2;aim.copy(player).addScaledVector(f,23);
    }else follow(13.4,5.02+easeIn*2,23,1.18);
    aim.y=player.y+1.45-easeIn*5.0+loc.pitch*10.4;camera.fov=56
-   if(r.reefPlane&&!r.reefPlane.onDeck&&flightObservation)observeFlightChase(eye,aim,player,loc.yaw+Math.PI,flightObservation,(x,z)=>ground(x,-z));
+   if(r.reefPlane&&!r.reefPlane.onDeck&&flightObservation?.noseFollow)alignFlightChase(eye,aim,player,loc.yaw+Math.PI,r.reefPlane.pitch,{distance:13.4,height:5.02+easeIn*2,lead:23,aimHeight:1.45-easeIn*5.0},flightObservation,(x,z)=>ground(x,-z));
+   else if(r.reefPlane&&!r.reefPlane.onDeck&&flightObservation)observeFlightChase(eye,aim,player,loc.yaw+Math.PI,flightObservation,(x,z)=>ground(x,-z));
   }else if(mode==='apron'){
    const h=k<2?1.1:1.02;
    aim.copy(player).add(vec(0,.41,0));

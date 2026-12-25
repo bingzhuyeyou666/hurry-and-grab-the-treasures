@@ -1,3 +1,4 @@
+import {displayedGameNoseSpeed} from '../game-nose-motion.mjs';
 import {physicalGap,pursuitCandidate} from '../maps/sea-pursuit.mjs'
 import {airBoostText} from '../arcade-air-boost.mjs'
 import {buildWorld} from './art.mjs'
@@ -7,7 +8,7 @@ import {DT,LIMIT,stageName,label,rings,target,anchor,tunnel,course,clamp} from '
 import {pilot} from './pilot.mjs'
 import {unconfirmedSeaCue,quietFirstFloatCue} from './sea-cues.mjs'
 import {polarFixtureLookahead,waterFixtureText} from '../maps/water-fixture-lookahead.mjs'
-import {polarCanDock} from './polar-free-pickup.mjs'
+import {polarCanDock,polarTruckReversePending} from './polar-free-pickup.mjs'
 import {polarFlightAdvice,polarRunwayCue} from './polar-world-flight.mjs'
 const failures={air:'polar-missed',timeout:'polar-timeout',unidentified:'polar-unidentified',decoy:'polar-decoy',overshoot:'polar-missed'};
 const pierReverseText=(mode,brake)=>{
@@ -54,7 +55,7 @@ export const polar=Object.freeze({
   const craft=k?{heading:(Math.round(-k.yaw*180/Math.PI)+360)%360,ground:k.groundSpeed,depth:null,pierBack:k.pierBack?.mode??null,
    bearing:bearing===null?null:Math.atan2(Math.sin(bearing),Math.cos(bearing))}:null;
   const plane=ph==='air'?r.polarPlane:null;
-  return {craft,activeRoad,contactFinish:r.physicalFinish,physicalRecovery:r.collisionRecoveryRead(),fixtureAhead:k?polarFixtureLookahead(r):null,truck:r.polarTruck?{park:polarCanDock(r),contact:r.polarTruck.contact,backing:r.v<-.04,rearAirframe:r.hit?.id==='parked-player-airframe'&&r.hit.sign<0}:null,flight:plane?{...polarFlightAdvice(plane),speed:plane.v,vertical:plane.dy,boost:r.boostRead()}:null,
+  return {craft,activeRoad,contactFinish:r.physicalFinish,physicalRecovery:r.collisionRecoveryRead(),fixtureAhead:k?polarFixtureLookahead(r):null,truck:r.polarTruck?{park:polarCanDock(r),contact:r.polarTruck.contact,backing:r.v<-.04,reversePending:polarTruckReversePending(r),rearAirframe:r.hit?.id==='parked-player-airframe'&&r.hit.sign<0}:null,flight:plane?{...polarFlightAdvice(plane),speed:displayedGameNoseSpeed(plane,plane?.v),vertical:plane.dy,boost:r.boostRead()}:null,
    cockpitPose:plane?{pitch:plane.pitch,bank:plane.bank,routeText:'真信标 '+r.passes+'/3'}:null,flightFailure:r.flightFailure,d:r.d,branch:r.branch,nextRing:r.marks.length,side:r.offset,height:r.height,timeInStage:r.timeInStage,foeX:f.x,pursuit:r.pursuitRead(),pursuitIdentity,objectiveDistance,recoveryPath:r.recoveryPath,x:r.location.x,objective:r.sea?f.s-r.s:null,
    name:ph==='land'&&activeRoad?label[activeRoad]:ph==='sea'&&r.sea?label[r.sea]:ph==='sea'&&r.polarSki?'开阔水面':stageName[ph],
    token:r.token,confirmed:r.confirmed,decodeProgress:r.decodeProgress,decoySeen:r.decoySeen,mark:f.mark,symbol:f.symbol,code:f.code,
@@ -72,7 +73,7 @@ export const polar=Object.freeze({
   if(sea&&a.contactFinish&&a.pursuit?.ready&&!a.hit&&a.confirmed&&!a.pursuitIdentity?.different)return {status,warning:(a.pursuit.hp===0?'目标已失力':'已两次减速')+' · 对准目标艇，在可通航水面缓速贴到艇身',routes,notes,choice,critical:true};
   if(air&&a.flight){
    const f=a.flight;
-   hint=f.park?'已停稳 · '+key('interact')+' 离机换乘':f.ground?'青框内 '+key('brake')+' 刹停':f.near?polarRunwayCue(f,key):
+   hint=f.park?'青框就位 · 松开 '+key('gas')+'，按 '+key('interact')+' 离机换乘':f.ground?'青框内 '+key('brake')+' 刹停':f.near?polarRunwayCue(f,key):
     f.i>=0?rings[f.i].name+' · '+key('left')+'/'+key('right')+' 转向 · 目标高度 '+Math.round(f.aimHeight)+' u · 忽略断线 × 标':'自行对正跑道';
   }else if(air){
    const mark=rings[a.nextRing];
@@ -86,7 +87,7 @@ export const polar=Object.freeze({
    routes=['扫灯近路','常亮隧道'];notes=['扫灯照到锚点时走对车道，可获额外 6 秒。','全程稳定照明，无需依赖扫灯。'];choice=a.preferLand==='switchback'?1:2;
    hint=apron?'降落换乘不扣时 · 看陆路提示':a.truck?key('left')+'/'+key('right')+' 转方向 · 看牌自行驶入岔路':'过岔口前选陆路';
   }else if(land){
-   if(a.truck&&a.s>125)hint=a.truck.park?'B2 已停稳 · '+key('interact')+' 下车登艇':'驶入 B2 青框 · '+key('brake')+' 刹停';
+   if(a.truck&&a.s>125)hint=a.truck.park?'B2 青框就位 · 松开 '+key('gas')+'，按 '+key('interact')+' 下车登艇':a.truck.reversePending?'松开 '+key('brake')+'，让车停稳后再确认':'驶入 B2 青框 · '+key('brake')+' 刹停';
    else if(a.hit&&a.truck){warning='撞停 · '+key('brake')+' 倒车退出';hint=warning;}
    else if(a.activeRoad==='switchback'&&a.d>anchor.s-23&&!a.anchorPassed){
     const side=Math.abs(anchor.lane-a.side)<=1.06?'保持左线':anchor.lane<a.side?key('left')+' 靠左':key('right')+' 稍向右';

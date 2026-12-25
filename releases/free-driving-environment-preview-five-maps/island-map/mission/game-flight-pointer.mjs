@@ -14,14 +14,19 @@ export function createFlightPointerRoute({feel=()=>null}={}){
   },
   // The caller uses this only once per actual flight simulation tick.
   tick(dt=1/60){
-   if(!active||watching)return {mouseSteer:0,mouseLift:0};
+   if(!active)return {mouseSteer:0,mouseLift:0};
    const profile=feel(),keyboard=profile?.mode==='keyboard';
+   if(watching)return keyboard?{mouseSteer:0,mouseLift:0,mouseRoll:0,pitchCaptured:true,pitchAutoLevel:profile.autoLevel===true,pitchDelta:0}:{mouseSteer:0,mouseLift:0};
    turn=clamp(turn-dxSum*(keyboard ? .020*profile.horizontal : .037),-1,1);
    // Physical mouse travel forward is negative Y. For the keyboard-led
    // profile this requests a downward nose, not a camera tilt.
    lift=clamp(lift-dySum*(keyboard ? -.048*profile.vertical : .037),-1,1);
+   // Integrate the *real relative packets* at the virtual game's fixed steps.
+   // Unlike the old temporary lift stick, total travel is not decayed or
+   // saturated before the actual game's bounded pitch intent receives it.
+   const pitchDelta=keyboard?dySum*.0026*(profile.vertical||1)*(profile.invertY?-1:1):0;
    dxSum=dySum=0;
-   const out=keyboard?{mouseSteer:0,mouseLift:lift,mouseRoll:-turn}:{mouseSteer:turn,mouseLift:lift};
+   const out=keyboard?{mouseSteer:0,mouseLift:lift,mouseRoll:-turn,pitchCaptured:true,pitchAutoLevel:profile.autoLevel===true,pitchDelta}:{mouseSteer:turn,mouseLift:lift};
    // Same physical release time at islands' 60 Hz and Reef's 120 Hz.
    const decay=.84**((Number.isFinite(dt)&&dt>0?Math.min(dt,1/30):1/60)*60);
    turn=Math.abs(turn)<.0001?0:turn*decay;lift=Math.abs(lift)<.0001?0:lift*decay;
@@ -75,6 +80,30 @@ export function observeFlightChase(eye,target,pos,heading,view,ground){
  return true;
 }
 
+// Rotate the whole existing chase framing (eye and aim) with the real
+// fictional game hull, not just a compressed change in a distant target Y.
+// Preserve the authored level-flight camera composition and optional roll.
+export function alignFlightChase(eye,target,pos,heading,pitch,framing,view,ground){
+ const p=Number.isFinite(pitch)?Math.max(-1.35,Math.min(1.35,pitch)):0;
+ const {distance,height,lead,aimHeight}=framing;
+ const bias=Math.atan2(aimHeight-height,lead+distance);
+ // Keep the small authored framing bias at normal attitudes. Only the
+ // extreme camera angle is bounded short of vertical, so yaw never flips.
+ const safe=Math.max(-1.48,Math.min(1.48,p+bias))-bias;
+ const sx=Math.sin(heading),sz=Math.cos(heading),cp=Math.cos(safe),sp=Math.sin(safe);
+ const dx=-distance*cp-height*sp,dz=lead*cp-aimHeight*sp;
+ eye.set(pos.x+sx*dx,pos.y-distance*sp+height*cp,pos.z+sz*dx);
+ target.set(pos.x+sx*dz,pos.y+lead*sp+aimHeight*cp,pos.z+sz*dz);
+ if(view?.observing||view?.yaw||view?.pitch)observeFlightChase(eye,target,pos,heading,view,ground);
+ else{
+  const floor=ground(eye.x,eye.z);
+  if(Number.isFinite(floor)&&eye.y<floor+.9){
+   // Keep the desired orientation when the actual visible surface restricts
+   // the eye. This does not write to the aircraft or authorize any movement.
+   const rise=floor+.9-eye.y;eye.y+=rise;target.y+=rise;
+  }
+ }
+}
 export function bindFlightPointer({doc,win,canvas,button,label,panel,allowed,visible,feel}){
  const route=createFlightPointerRoute({feel});
  const owns=()=>doc.pointerLockElement===canvas;
@@ -87,7 +116,7 @@ export function bindFlightPointer({doc,win,canvas,button,label,panel,allowed,vis
  function paint(){
   const show=ready(), on=held();
   panel.hidden=!show;button.hidden=!show||on||!!pending;
-  const text=!show?'':on?(feel?.()?.mode==='keyboard'?'键盘主转向 · 鼠标俯仰／微压翼 · 左 Shift 观察':'移动鼠标操纵飞机 · 按住左 Shift 观察'):
+  const text=!show?'':on?(feel?.()?.mode==='keyboard'?(feel?.()?.autoLevel?'鼠标相对俯仰 · 停手渐回平 · 左 Shift 观察':'鼠标相对俯仰 · 停手保持机头 · 左 Shift 观察'):'移动鼠标操纵飞机 · 按住左 Shift 观察'):
     pending?'正在请求锁定鼠标…':failed?'未能锁定鼠标 · 仍可用键盘，或点击重试':'点击获取鼠标 · 键盘仍可操纵';
   if(label.textContent!==text)label.textContent=text;
  }

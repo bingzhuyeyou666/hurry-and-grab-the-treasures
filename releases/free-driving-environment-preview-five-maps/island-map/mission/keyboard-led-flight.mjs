@@ -4,10 +4,10 @@ const axis=x=>Number.isFinite(x)?clamp(x,-1,1):0;
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
 export const FLIGHT_FEEL_KEY='archipelago.flight-feel.v1';
 const isFlightBoostCode=k=>k==='Space'||!['KeyC','KeyV'].includes(k)&&/^(?:Key[A-Z]|Digit[056789]|Numpad[0-9]|Period|Comma|BracketLeft|BracketRight|Semicolon|Quote|Backslash|Minus|Equal|Slash)$/.test(k??'');
-export const DEFAULT_FLIGHT_FEEL=Object.freeze({mode:'keyboard',vertical:1,horizontal:1,followRoll:false});
+export const DEFAULT_FLIGHT_FEEL=Object.freeze({mode:'keyboard',vertical:1,horizontal:1,turn:1.35,invertY:false,autoLevel:false,followRoll:false});
 export function normalizeFlightFeel(x={}){
  const sensitivity=(n)=>Number.isFinite(n)?Math.round(clamp(n,.45,2)*100)/100:1;
- return {mode:x?.mode==='legacy'?'legacy':'keyboard',vertical:sensitivity(x?.vertical),horizontal:sensitivity(x?.horizontal),followRoll:x?.followRoll===true,boost:isFlightBoostCode(x?.boost)?x.boost:'Space'};
+ return {mode:x?.mode==='legacy'?'legacy':'keyboard',vertical:sensitivity(x?.vertical),horizontal:sensitivity(x?.horizontal),turn:Number.isFinite(x?.turn)?Math.round(clamp(x.turn,.75,1.8)*100)/100:1.35,invertY:x?.invertY===true,autoLevel:x?.autoLevel===true,followRoll:x?.followRoll===true,boost:isFlightBoostCode(x?.boost)?x.boost:'Space'};
 }
 export function resolveFlightSpecials(base,stored={}){
  const entries=Object.fromEntries(Object.keys(base).filter(k=>k!=='interact').map(k=>[k,base[k]]));
@@ -25,9 +25,10 @@ export function resolveFlightSpecials(base,stored={}){
 }
 export function keyboardFlightAxes(input,airborne,dt){
  const mouse=airborne&&typeof input.readFlightPointer==='function'?input.readFlightPointer(dt):null;
- const rollHeld=!!(input.airRollLeft||input.airRollRight);
- return {turn:(+!!input.right)-(+!!input.left),
-  lift:input.climb||input.descend?(+!!input.climb)-(+!!input.descend):axis(mouse?.mouseLift),
+ const rollHeld=!!(input.airRollLeft||input.airRollRight),explicitLift=!!(input.climb||input.descend),pitchCaptured=mouse?.pitchCaptured===true;
+ return {turn:(+!!input.right)-(+!!input.left),turnScale:airborne&&Number.isFinite(input.airTurnScale)?clamp(input.airTurnScale,.75,1.8):1,
+  lift:explicitLift?(+!!input.climb)-(+!!input.descend):pitchCaptured?0:axis(mouse?.mouseLift),
+  pitchCaptured,pitchAutoLevel:mouse?.pitchAutoLevel===true,pitchDelta:pitchCaptured&&Number.isFinite(mouse.pitchDelta)?mouse.pitchDelta:0,explicitLift,levelHeld:!!(input.climb&&input.descend),
   roll:airborne?(rollHeld?(+!!input.airRollRight)-(+!!input.airRollLeft):axis(mouse?.mouseRoll)*.24):0};
 }
 // Both old and new profiles use the existing map speed upper envelope;

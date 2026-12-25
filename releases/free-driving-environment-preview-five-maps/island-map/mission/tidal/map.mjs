@@ -1,4 +1,5 @@
 import {airBoostText} from '../arcade-air-boost.mjs'
+import {tidalPickupPracticeRearCheck} from '../truck-view.mjs'
 import {boatBearingFromBow,boatTurnHint} from '../hub/handling-guide.mjs'
 import {atvDockAdvice} from './atv-dock-feedback.mjs'
 import {tidalLandNavigation,tidalLandText} from './land-navigation.mjs'
@@ -62,7 +63,7 @@ function practiceSkiObstruction(r){
 import {atvGateLessonCue} from './atv-gate-lesson.mjs';
 import {skiControlLessonCue} from './ski-control-lesson.mjs';
 export const tidal=Object.freeze({
- id:'tidal-port',physicalSkiPractice:()=>({...tidal,practiceMode:'physical-ski',describe:physicalSkiCopy}),skiControlPractice:()=>({...tidal,practiceMode:'physical-ski',skiControlLesson:true,describe:physicalSkiCopy}),physicalPickupPractice:()=>({...tidal,practiceMode:'physical-pickup',describe:physicalPickupCopy}),atvPractice:()=>({...tidal,practiceMode:'atv',describe:practiceCopy}),atvGatePractice:()=>({...tidal,practiceMode:'atv',atvGateLesson:true,describe:practiceCopy}),options:Object.freeze({atvTrial:true,freeAir:true,freeBoat:true,freeTruck:true}),prepare:(r,key,settings,physicalSkiResources)=>{r.setLandVehicle(settings.landVehicle===ATV?ATV:PICKUP);r.setManualDock(settings.tidalManualDock===true);r.setIntercept(settings.intercept===true,key);r.setClockAssist(settings.tidalAssisted===true);r.setPhysicalFinish(settings.physicalFinish===true);if(settings.airControlMode==='keyboard')r.setKeyboardAir();r.setFormalRapierPickup(settings.formalRapierPickup===true);if(settings.formalRapierSki===true)r.setFormalRapierSki(true,physicalSkiResources);if(r.physicalFinish&&typeof physicalSkiResources==='function')r.setTidalContactGeometry(physicalSkiResources)},step:DT,limit:LIMIT,allowedLimit:r=>r.deadline,initPhysics,Race,assemble,buildWorld,pilot,
+ id:'tidal-port',physicalSkiPractice:()=>({...tidal,practiceMode:'physical-ski',describe:physicalSkiCopy}),skiControlPractice:()=>({...tidal,practiceMode:'physical-ski',skiControlLesson:true,describe:physicalSkiCopy}),physicalPickupPractice:()=>({...tidal,practiceMode:'physical-pickup',describe:physicalPickupCopy,rearHold:true,rearCheck:tidalPickupPracticeRearCheck}),atvPractice:()=>({...tidal,practiceMode:'atv',describe:practiceCopy}),atvGatePractice:()=>({...tidal,practiceMode:'atv',atvGateLesson:true,describe:practiceCopy}),options:Object.freeze({atvTrial:true,freeAir:true,freeBoat:true,freeTruck:true}),prepare:(r,key,settings,physicalSkiResources,physicalLandSource)=>{r.setLandVehicle(settings.landVehicle===ATV?ATV:PICKUP);r.setManualDock(settings.tidalManualDock===true);r.setIntercept(settings.intercept===true,key);r.setClockAssist(settings.tidalAssisted===true);r.setPhysicalFinish(settings.physicalFinish===true);if(settings.airControlMode==='keyboard')r.setKeyboardAir();r.setFormalRapierPickup(settings.formalRapierPickup===true,physicalLandSource);if(settings.formalRapierSki===true)r.setFormalRapierSki(true,physicalSkiResources);if(r.physicalFinish&&typeof physicalSkiResources==='function')r.setTidalContactGeometry(physicalSkiResources)},step:DT,limit:LIMIT,allowedLimit:r=>r.deadline,initPhysics,Race,assemble,buildWorld,pilot,
  timeout:'tidal-timeout',missed:'tidal-missed',
  failure:r=>r.airFailure?'tidal-missed':null,
  failureText:(r,scene)=>scene?.airFailure==='wing-touch'?'机翼碰到潮港铺面。低空先松开滚转、回正并缓降，同一目标可以重试。':scene?.airFailure?'未能安全进入跑道。留在进场空域，沿跑道减速着陆后开进青框。同一目标可以重试。':null,
@@ -93,9 +94,10 @@ export const tidal=Object.freeze({
   const groundNav=phase==='land'&&vehicle?tidalLandNavigation(r.location,r.v,Boolean(r.atv),vehicle.edge,r.atv?.through===true):null;
   const roadNow=groundNav?groundNav.road:r.land,waterNow=r.activeWaterway??r.sea;
   return {craft:coastingGround===null?null:{ground:coastingGround,recoveryCoast:true},rearPickupAirframe:rearAirframeTouchedByPickup(r),formalRapierPickup:r.formalRapierPickup===true,formalRapierSki:r.formalRapierSki===true,
+   ...(r.formalPickupLand?{formalLandCoverage:true,formalLandStaticContact:r.pickupPose?.hits.some(h=>h.id.startsWith('actual-visual-')&&h.contactPoints>0&&h.clearance<=.0022)}:{}),
    physicalSki:r.formalRigidSki?r.skiPose:null,physicalGroundSpeed:coastingGround??(phase==='land'&&r.atv?r.atv.planarSpeed:r.formalRigidSki?r.skiPose?.speed:(phase==='land'&&(r.formalRigidTruck||r.practiceMode==='physical-pickup'))?r.pickupPose?.planar:undefined),assistedClock:r.assistedClock,contactFinish:r.physicalFinish,physicalRecovery:r.collisionRecoveryRead(),groundNav,activeWaterway:r.activeWaterway,waterNow,tenderGuide:phase==='sea'?tenderGuide(r):null,freeBoat:r.options.freeBoat===true,outerMouth:phase==='sea'&&r.boat&&!r.open?outerMouthCue({x:r.location.x,z:r.location.z,yaw:r.boat.yaw}):null,boatBearing,flight:r.flightRead(),cockpitPose:phase==='air'&&r.fly?{pitch:r.fly.pitch,bank:r.fly.bank}:null,airFailure:r.airFailure,intercept:h,interceptHelm:phase==='sea'&&r.boat?interceptHelm(h,r.boat):null,permit:r.permit,open:r.open,divert:r.divert,objective:r.boat?Math.hypot(f.s-r.s,f.x-r.location.x):r.sea?f.s-r.s:null,nextRing:r.marks.length,x:r.location.x,side:r.offset,steer:r.steer,timeInStage:r.timeInStage,foeX:f.x,pursuit,recoveryPath:r.recoveryPath,
    ...(r.practiceMode==='atv'&&r.atvLesson?{atvLesson:r.atvLesson.read()}:{}),
-   ...(r.practiceMode==='physical-pickup'?{practicePickup:{wheels:r.pickupPose?.groundCount??0,heading:r.location.yaw,speed:r.planar,parked:r.pickupParked,fell:r.pickupFell}}:{}),
+   ...(r.practiceMode==='physical-pickup'?{practicePickup:{wheels:r.pickupPose?.groundCount??0,heading:r.location.yaw,speed:r.planar,parked:r.pickupParked,fell:r.pickupFell,landCoverage:!!r.landPhysics,staticContact:r.landPhysics&&r.pickupPose?.hits.some(h=>h.id.startsWith('actual-visual-')&&h.contactPoints>0&&h.clearance<=.0022)}}:{}),
    landingHeld:r.landingHeld,...(r.options.manualDock?{manualDock:{ready:r.manualDockReady()}}:{}),landVehicle:r.landVehicle,freeTruck:r.landVehicle===PICKUP&&r.options.freeTruck===true,reversing:!!(r.atv||r.truck)&&r.v<-.04,atvEdge:r.atv?.edge===true||r.truck?.edge===true,airframeBlock:r.atv?.reversing===true&&r.atv?.clearance?.id==='parked-player-airframe',parkIntent:r.parkIntent,atvDock:(r.atv||r.truck)&&phase==='land'?atvDockAdvice({s:-r.location.z,x:r.location.x,heading:(r.atv||r.truck).yaw,v:r.v,edge:(r.atv||r.truck).edge,hit:r.hit,pickup:Boolean(r.truck),realPickup:r.formalRapierPickup===true}):null,passedSlot:r.atv?.through===true,
    name:phase==='apron'&&r.landVehicle===ATV?'转乘 ATV':roadNow&&phase==='land'?label[roadNow]:waterNow&&phase==='sea'?label[waterNow]:stageName[phase],
    fraction:phase==='air'?clamp((r.s+277)/267):phase==='land'?clamp(r.s/239):phase==='sea'?clamp((r.s-250)/(f.s-250)):1}
@@ -187,8 +189,9 @@ export const tidal=Object.freeze({
   else if(sea)hint='沿航标航行';
   if(land&&(atv||a.freeTruck)){
    if(realPickup&&a.rearPickupAirframe)warning='车尾接触停放的飞机 · 松开 '+key('brake')+'，停稳后按 '+key('gas')+' 前行脱离';
+   else if(realPickup&&a.formalLandStaticContact)warning='车身贴住港区实体 · 停稳，观察前后再选择脱离方向';
    else if(realPickup&&a.hit&&!a.reversing)warning='车体接触障碍 · 刹停后松开，再按住 '+key('brake')+' 主动倒离';
-   else if(realPickup&&a.atvEdge)warning='车轮失去路面支撑 · 保持在港区道路上';
+   else if(realPickup&&a.atvEdge)warning=a.formalLandCoverage?'车轮失去真实硬质地面支撑 · 松油，观察能否安全脱离':'车轮失去路面支撑 · 保持在港区道路上';
    else if(a.airframeBlock)warning='后方有停放的飞机 · 松开 '+key('brake')+'，再按 '+key('gas')+' 前进';
    else if(a.atvEdge)warning='已到路面边缘 · 松开油门，倒车后换个方向';
    else if(a.hit&&!a.reversing)warning=a.freeTruck?'撞停 · 松开 '+key('gas')+'/'+key('brake')+'，再按住 '+key('brake')+' 倒车':
@@ -240,7 +243,8 @@ function physicalPickupCopy(a,key){
  if(p?.fell)warning='已驶离受支撑路面 · 可重新开始本次练习';
  else if(p?.parked)warning='已在 B2 青框停稳 · 本练习不会自动换艇';
  else if(a.hit&&!a.reversing)warning='车体接触障碍 · 刹停后松开，再长按 '+brake+' 主动倒离';
- else if(p?.wheels<4)warning='车轮离地 · 降低速度，保持在原路面内';
+ else if(p?.staticContact)warning='车身贴住港区实体 · 停稳，观察前后再选择脱离方向';
+ else if(p?.wheels<4)warning=p.landCoverage?'车轮离地 · 降速回到实际可见承托面':'车轮离地 · 降低速度，保持在原路面内';
  else if(a.atvDock?.phase==='passed')warning='已越过 B2 青框 · '+brake+' 刹停后主动退回';
  else if(a.atvDock?.phase==='align')warning='对准 B2 青框，减速后自行驶入';
  else if(a.atvDock)warning='B2 青框前请提早减速，低速驶入后刹停';

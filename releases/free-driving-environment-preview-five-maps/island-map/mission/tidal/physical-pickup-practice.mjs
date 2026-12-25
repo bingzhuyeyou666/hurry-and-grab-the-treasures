@@ -1,4 +1,6 @@
+import {registerPickupPracticeLand} from './physical-land-registry.mjs';
 import {makePhysicalPickup} from './rapier-pickup-vehicle.mjs';
+import {trackPickupContactImpacts} from './pickup-impact-contact.mjs';
 import {axis,DT,point,V} from './routes.mjs';
 import {ATV_DOCK,PICKUP_DOCK_MAX,atvDockWindow} from './atv-dock-feedback.mjs';
 import * as brakeAPI from '../maps/free-pickup-brake-intent.mjs';
@@ -9,9 +11,10 @@ export function physicalPickupPracticeClass(Race,R){
   get practiceMode(){return 'physical-pickup';}
   reset(){this.physicalPickup?.free();this.physicalPickup=null;super.reset();}
   free(){this.physicalPickup?.free();this.physicalPickup=null;super.free();}
-  startPractice(){
+  startPractice({land}={}){
+   if(land&&!this.landPhysics)this.landPhysics=registerPickupPracticeLand(R,this,land);
    this.physicalPickup=makePhysicalPickup({R,practiceWorld:this,setStart:point('bank',0),brakeAPI});
-   this.pickupFell=false;this.parkingSample=null;this.stage='land';this.branch='bank';this.land=null;this.touching=new Set();
+   this.pickupFell=false;this.parkingSample=null;this.stage='land';this.branch='bank';this.land=null;this.reportedContacts=new Set();
    this.readPickup(this.physicalPickup.read());
   }
   releaseControl(action){if(this.physicalPickup)this.physicalPickup.release(action);else super.releaseControl(action);}
@@ -29,9 +32,7 @@ export function physicalPickupPracticeClass(Race,R){
     this.land=this.branch=Math.abs(q.pos.x-axis('yard',this.s))<Math.abs(q.pos.x-axis('bank',this.s))?'yard':'bank';
    }
    this.offset=q.pos.x-axis(this.branch,this.s);
-   const loaded=q.hits.filter(c=>c.impulse>1e-5),contacts=new Set(loaded.map(c=>c.id));
-   for(const id of contacts)if(!this.touching.has(id)){this.strikes++;this.event('impact',{obstacle:id});}
-   this.touching=contacts;this.hit=loaded[0]??null;
+   this.hit=trackPickupContactImpacts(q.hits,this.reportedContacts,id=>{this.strikes++;this.event('impact',{obstacle:id});});
    this.parkIntent=q.groundCount===4&&this.v<=PICKUP_DOCK_MAX&&atvDockWindow(this.s,q.pos.x,q.pos.y,V,q.yaw,this.v);
    // The ray suspension reports an instantaneous contact correction
    // every solver tick, even when chassis position is stable. Require
@@ -42,6 +43,6 @@ export function physicalPickupPracticeClass(Race,R){
    this.pickupParked=Boolean(this.parkingSample&&this.ticks-this.parkingSample.tick>=18);
    this.pickupFell=q.pos.y<V-3;
   }
-  snapshot(){return {...super.snapshot(),physicalPickup:{pose:this.pickupPose,parked:this.pickupParked===true,fell:this.pickupFell===true,box:ATV_DOCK}};}
+  snapshot(){return {...super.snapshot(),physicalPickup:{pose:this.pickupPose,parked:this.pickupParked===true,fell:this.pickupFell===true,box:ATV_DOCK,...(this.landPhysics?{landPhysics:this.landPhysics}:null)}};}
  };
 }

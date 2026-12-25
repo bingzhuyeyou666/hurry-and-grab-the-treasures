@@ -1,3 +1,4 @@
+import {displayedGameNoseSpeed} from '../game-nose-motion.mjs';
 import {airBoostText} from '../arcade-air-boost.mjs'
 import {buildWorld} from './art.mjs'
 import {assemble,reefDisplayedGroundSpeed} from './fleet.mjs'
@@ -41,11 +42,11 @@ export const reef=Object.freeze({
  project:r=>{
   const f=r.rival(),phase=r.stage,choice=hasAirRouteChoice(r)?'air':phase==='apron'||phase==='land'&&!r.land?'land':phase==='land'&&r.branch==='sand'?'escape':phase==='dock'||phase==='sea'&&!r.sea&&(!r.reefSki||r.s<269)?'sea':null;
   const h=r.reefSki,yaw=h?.yaw??0;
-  const craft=h?{ground:reefDisplayedGroundSpeed(r),recoveryCoast:!!r.physicalRecovery?.contact,heading:(Math.round(-yaw*180/Math.PI)+360)%360,
+  const craft=h?{ground:reefDisplayedGroundSpeed(r),fixtureEscape:h.fixtureEscape,recoveryCoast:!!r.physicalRecovery?.contact,heading:(Math.round(-yaw*180/Math.PI)+360)%360,
    offset:Math.atan2(Math.sin(Math.atan2(-(f.x-r.location.x),f.s-r.s)-yaw),Math.cos(Math.atan2(-(f.x-r.location.x),f.s-r.s)-yaw))}:null;
   const plane=phase==='air'?r.reefPlane:null,air=r.flightRead();
   const gate=air?.group==='airReef'?'○ 内礁':air?.group==='airCape'?'◇ 外沙洲':'';
-  return {craft,contactFinish:r.physicalFinish,physicalRecovery:r.collisionRecoveryRead(),shoalGuide:h?reefShoalGuide(r):null,fixtureAhead:h?reefFixtureLookahead(r):null,flight:air?{...air,speed:plane?.v,vertical:plane?.dy,boost:r.boostRead()}:null,
+  return {craft,contactFinish:r.physicalFinish,physicalRecovery:r.collisionRecoveryRead(),shoalGuide:h?reefShoalGuide(r):null,fixtureAhead:h?reefFixtureLookahead(r):null,flight:air?{...air,speed:displayedGameNoseSpeed(plane,plane?.v),vertical:plane?.dy,boost:r.boostRead()}:null,
    cockpitPose:plane?{pitch:plane.pitch,bank:plane.bank,routeText:gate?(plane.confirmed?'已穿 ':'导向 ')+gate:''}:null,truck:r.reefTruck?{park:canReefDock(r),dockNav:reefDockCue(r),surface:r.reefTruck.surface,contact:r.reefTruck.contact,rearContact:r.hit?.sign===-1?r.hit.id:null}:null,airFailure:r.airFailure,d:r.d,branch:r.branch,nextRing:r.marks.length,side:r.offset,timeInStage:r.timeInStage,foeX:f.x,pursuit:r.pursuitRead(),recoveryPath:r.recoveryPath,x:r.location.x,objective:r.sea?f.s-r.s:null,
    name:phase==='land'&&r.land?r.branch.startsWith('ramp')?'蓝标坡道':label[r.branch]:phase==='sea'&&r.sea?label[r.sea]:phase==='sea'&&r.reefSki?'开阔水面':stageName[phase],
    choice,preferAir:r.preferAir,airline:r.airline,depth:r.depth,wet:r.wetness,groundings:r.groundings,queued:r.esc,divert:r.divert,hitType:r.hit?.type||null,caution:r.caution,
@@ -57,7 +58,7 @@ export const reef=Object.freeze({
   const boostMenu=airBoostText(a.flight?.boost,key('boost'));if(boostMenu)status+=' · '+boostMenu;
   let routes=null,notes=null,choice=1,hint='',warning='';
   if(sea&&a.physicalRecovery?.contact)return {status:'目标艇已停机 · 等两艇停稳',warning:'已确认实碰 · 目标艇失效，待两艇停稳后回收',routes,notes,choice,critical:true};
-  if(sea&&a.contactFinish&&a.pursuit?.ready&&!a.hit)return {status,warning:(a.pursuit.hp===0?'目标已失力':'已两次减速')+' · 对准目标艇，在可通航水面缓速贴到艇身',routes,notes,choice,critical:true};
+  if(sea&&a.contactFinish&&a.pursuit?.ready&&!a.hit&&!a.craft?.fixtureEscape)return {status,warning:(a.pursuit.hp===0?'目标已失力':'已两次减速')+' · 对准目标艇，在可通航水面缓速贴到艇身',routes,notes,choice,critical:true};
   if(a.choice==='air'){
    routes=['○ 内礁进场','◇ 外沙洲进场'];notes=['左侧圆形；选择只改提示，不转向。','右侧菱形；选择只改提示，不转向。'];choice=a.preferAir==='airReef'?1:2;
    hint=a.flight?key('left')+'/'+key('right')+' 转向 · '+key('up')+'/'+key('down')+' 升降 · 飞进真正航标':'低空进场 · 前段选航线';
@@ -103,6 +104,10 @@ export const reef=Object.freeze({
    else if(q.nearbyRed)warning+='，注意邻近红菱形标柱';
   }
   if(sea&&!warning&&!a.handoffSteerHeld&&a.fixtureAhead)warning=waterFixtureText(a.fixtureAhead,key);
+  if(sea&&a.craft?.fixtureEscape){
+   const e=a.craft.fixtureEscape,b=key('brake'),g=key('gas');
+   warning=e.rearBlocked?'艇尾退路受阻 · 松开 '+b+'，观察周围或重试':e.finished?'已退开 · 松开 '+b+'，再 '+g+' 配合转向绕开':e.active?'正在低速退离 · 松开 '+b+' 即停':e.distance>.04?'已退离一段 · 可长按 '+b+' 继续，或 '+g+' 配合转向绕开':'艇艏被实体卡住 · 松开 '+g+'，重新长按 '+b+' 退离';
+  }
   if(a.truck?.rearContact)warning=(a.truck.rearContact==='parked-player-airframe'?'倒车撞到停放的飞机':'车尾撞停')+' · 松开 '+key('brake')+'，按 '+key('gas')+' 前进离开';
   else if(a.hit)warning=a.hitType==='shoal'?'浅礁托底 · 等艇退开再绕行':a.hitType==='bog'?'湿沙打滑 · '+key('brake')+' 倒车脱困，再低速走':a.truck?'撞停 · '+key('brake')+' 倒车退离':'撞停 · 等待重新起步';
   return {status,routes,notes,choice,hint,warning,critical:!!warning||Boolean(a.flight?.ground||a.flight?.park)||sea&&a.s>453||a.choice==='air'}
