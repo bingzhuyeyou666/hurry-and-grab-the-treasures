@@ -1,6 +1,8 @@
 import {V} from './routes.mjs'
 export const ATV='trail_atv', PICKUP='pickup', GATE_S=127.5, SLOT_X=-9.21;
 export const SLOT_WIDTH=1.05, SLOT_TOP=1.29, TRIAL_DETOUR_X=-7.04;
+// The existing visible guide lines; training observes their true location.
+export const ATV_GATE_GUIDE=Object.freeze({s:GATE_S-4,length:4.8,half:.34});
 const add=(id,left,right,y,h,s=GATE_S,depth=1.20)=>({
  id,type:'atv-trial',center:{x:(left+right)/2,y,z:-s},half:{x:(right-left)/2,y:h,z:depth},yaw:0
 });

@@ -35,6 +35,7 @@ export const ridge=Object.freeze({
  failure:r=>r.airFailure?'ridge-missed':null,
  failureText:(r,scene)=>scene?.airFailure==='wing-touch'?'机翼碰到山口跑道。下次接地前把机翼摆平；重试仍是同一件实物。':scene?.airFailure?'未能在山口跑道安全停稳。越过真实山体，沿找得到的跑道降落，停进青框后可换乘。同一目标可重试。':null,
  label:'云脊水库',number:'03',ride:{speed:{0:35,5:17.3},purpose:{0:'转头和升降通过真实山谷信标，降落停稳后换车。',2:'下坡车速随坡度与路线变化；回头弯看建议速度。',5:'从水库坡道换艇；顺流／逆流会改变推进距离。'}},
+ rearHold:true,rearCheck:r=>r.stage==='land'&&!!r.ridgeTruck,
  driverView:r=>(r.stage==='air'&&r.freeFlight===true&&Boolean(r.ridgePlane))||(r.stage==='land'&&Boolean(r.ridgeTruck))||(r.stage==='sea'&&Boolean(r.ridgeSki)),
  pace:{air:35,truck:16.05,ski:19},inputs:['gas','brake','left','right','up','down','interact','jam','action'],
  controls:({jam,action,gas,brake,left,right,up,down,interact,climb=up,descend=down}={})=>({jam,action,gas,brake,left,right,climb,descend,interact}),
@@ -56,30 +57,36 @@ export const ridge=Object.freeze({
   const runwayRetry=!!craft&&craft.ground&&!craft.park&&craft.v<=.04&&craft.z<STRIP.parkA-.15&&Math.cos(craft.yaw)>.992;
   const hull=phase==='sea'?r.ridgeSki:null, fixture=r.hit?.id??null;
   const displayRecovery=Boolean(r.physicalRecovery?.contact);
-  const sliding=Boolean(hull&&!displayRecovery&&r.v===0&&Math.round(hull.groundSpeed*3.6)>0);
+  const sliding=Boolean(hull&&!displayRecovery&&hull.bridgeEscape?.mode!=='backing'&&r.v===0&&Math.round(hull.groundSpeed*3.6)>0);
   const drift=sliding?(fixture?'impact':Math.hypot(r.wind.x,r.wind.z)>.01?'current':null):null;
-  return {driving,dockReturn,craft:hull&&displayRecovery?{recoveryCoast:true}:null,contactFinish:r.physicalFinish,physicalRecovery:r.collisionRecoveryRead(),reversing:!!driving?.reversing,flight:air?{...air,speed:craft?.v,boost:r.boostRead(),...(runwayRetry?{runwayRetry:true}:{})}:null,
+  return {driving,dockReturn,craft:hull&&displayRecovery?{recoveryCoast:true}:null,contactFinish:r.physicalFinish,physicalRecovery:r.collisionRecoveryRead(),reversing:!!driving?.reversing||hull?.bridgeEscape?.mode==='backing',flight:air?{...air,speed:craft?.v,boost:r.boostRead(),...(runwayRetry?{runwayRetry:true}:{})}:null,
    cockpitPose:craft?{pitch:craft.pitch,bank:craft.bank,below:Number.isFinite(worldFloor)?craft.y-worldFloor:null}:null,airFailure:r.airFailure,d:r.d,height:r.height,targetHeight:r.location.y,caution:r.caution,skid:r.skid,wind:r.wind,objective:phase==='sea'&&r.ridgeSki?Math.hypot(f.s-r.s,f.x-r.location.x):r.sea?f.s-r.s:null,
    nextRing:r.marks.length,x:r.location.x,side:r.offset,
    timeInStage:r.timeInStage,foeX:f.x,pursuit:p,recoveryPath:r.recoveryPath,activeRoad,name:activeRoad&&phase==='land'?label[activeRoad]:r.sea&&phase==='sea'?label[r.sea]:stageName[phase],
-   waterSteering:hull?{yaw:r.location.yaw,groundSpeed:ridgeDisplayedGroundSpeed(r),flow:r.wind.zone,hit:fixture,drift}:null,
+   waterSteering:hull?{yaw:r.location.yaw,groundSpeed:ridgeDisplayedGroundSpeed(r),flow:r.wind.zone,hit:fixture,drift,bridgeEscape:hull.bridgeEscape?.mode??null}:null,
    fraction:clamp(r.d/course[r.branch][1])}
  },
  describe:(a,key,{guide=true}={})=>{
   const ph=a.phase,air=ph==='air',land=ph==='land',sea=ph==='sea',dock=ph==='dock',apron=ph==='apron';
   let status=air?'高度 '+Math.round(a.targetHeight)+(a.flight?' u · 航向 '+String(a.flight.heading).padStart(3,'0')+'°':'')+' · 信标 '+a.passes+'/3':land?'下行高度 '+Math.round(a.targetHeight):
    sea&&a.waterSteering?(a.waterSteering.flow==='rapid'?'顺流 · '+(Math.abs(a.wind.across)<.55?'横流较弱':'注意横流'):a.waterSteering.flow==='quiet'?'逆流 · 注意艇速':'开阔水面'):sea&&a.sea==='rapid'?'顺流':'坡道衔接';
+  if(air&&!a.flight?.ground&&a.flight?.missed)status+=' · 可补过 '+a.flight.missed+' 座';
   const boostMenu=airBoostText(a.flight?.boost,key('boost'));if(boostMenu)status+=' · '+boostMenu;
   let routes=null,notes=null,choice=1,hint='';
   if(sea&&a.physicalRecovery?.contact)return {status:'目标艇已停机 · 等两艇停稳',warning:'已确认实碰 · 目标艇失效，待两艇停稳后回收',routes,notes,choice,critical:true};
   if(sea&&a.waterSteering?.drift==='impact')status='碰后漂移 · 推进暂停';
   else if(sea&&a.waterSteering?.drift==='current')status='水流推移 · 未推进';
+  if(sea&&a.waterSteering?.bridgeEscape){
+   const b=key('brake'),g=key('gas'),mode=a.waterSteering.bridgeEscape;
+   const warning=({brake:'桥台挡住艇艏 · 松开 '+g+'，按 '+b+' 刹停后松开',release:'已停稳 · 松开 '+b+' 后重新按住',ready:'按住 '+b+' 主动倒离桥台 · 松手即停',backing:'正在主动倒离 · 松开 '+b+' 停止，再转向',clear:'已倒离 · 松开 '+b+'，再选择绕行方向','rear-blocked':'艇尾水域受阻 · 已停止，松开 '+b+'，勿继续硬退'})[mode];
+   if(warning)return {status,warning,routes,notes,choice,critical:true};
+  }
   if(sea&&a.contactFinish&&a.pursuit?.ready&&!a.hit)return {status,warning:(a.pursuit.hp===0?'目标已失力':'已两次减速')+' · 对准目标艇，在可通航水面缓速贴到艇身',routes,notes,choice,critical:true};
   if(apron||land&&!a.land){routes=['回头弯','观景长路'];notes=['左侧回头弯较短，自己转向驶入，需提前刹车。','右侧观景长路更宽，自行转向，不会自动带路。'];choice=a.preferLand==='switchback'?1:2}
   if(dock||sea&&!a.sea&&(!a.waterSteering||a.s<195)){routes=['逆流稳线','顺流远线'];notes=['左侧青浮标，逆流较慢。此项只提示航线，不会替你转向。','右侧黄浮标，水流更强。自行驶入，可随时转向。'];choice=a.preferSea==='quiet'?1:2}
   if(air&&a.flight){
    const f=a.flight;
-   if(f.park)hint='已停稳 · '+key('interact')+' 离机换乘';
+   if(f.park)hint='青框就位 · 松开 '+key('gas')+'，按 '+key('interact')+' 离机换乘';
    else if(f.runwayRetry)hint='已停稳，青框在机尾方向 · 暂停后可重试同一目标';
    else if(f.ground)hint=f.brakeSpace>f.remaining-.15?'青框在前 · '+key('brake')+' 刹停':'低速对正青框 · '+key('left')+'/'+key('right')+' 调头，随后停车';
    else if(f.near){
@@ -87,6 +94,7 @@ export const ridge=Object.freeze({
     else if(f.runway==='ahead')hint='山口跑道在前 · '+key('down')+' 缓降、'+key('brake')+' 减速';
     else hint='已接近山口跑道 · 先确认位置与进场方向';
    }
+   else if(f.reentry)hint='补过信标 '+(f.reentry.index+1)+(Math.abs(f.reentry.look)>.10?(f.reentry.look>0?' 在左':' 在右'):' 在前')+' · 从原方向实际穿过才计一次';
    else if(f.i>=0)hint='信标 '+(f.i+1)+(Math.abs(f.look)>.10?(f.look>0?' 在左':' 在右'):' 在前')+' · '+key('left')+'/'+key('right')+' 转向，'+key('up')+'/'+key('down')+' 升降';
    else hint=key('left')+'/'+key('right')+' 转向 · '+key('up')+'/'+key('down')+' 控制高度';
   }else if(air){
@@ -98,7 +106,7 @@ export const ridge=Object.freeze({
    }
    if(a.d>course.air[1]-106)hint='自动对准山口跑道';
   }else if(apron)hint='换乘皮卡 · 选下山路';
-  else if(land&&a.driving?.park)hint='已停在 B2 · '+key('interact')+' 下车换艇';
+  else if(land&&a.driving?.park)hint='B2 青框就位 · 松开 '+key('gas')+'，按 '+key('interact')+' 下车换艇';
   else if(land&&a.driving?.rearContact)hint=(a.driving.rearContact==='parked-player-airframe'?'倒车撞到停放的飞机':'车尾撞停')+' · 松开 '+key('brake')+'，按 '+key('gas')+' 前进离开';
   else if(land&&a.driving?.blocked)hint='车辆碰撞 · '+key('brake')+' 按住倒开，避开挡路处';
   else if(land&&a.dockReturn)hint=dockReturnText(a.dockReturn,key);
@@ -124,6 +132,7 @@ export const ridge=Object.freeze({
    if(a.sea==='rapid'&&a.s>289&&a.s<327)hint='向左绕第二组浮台 · '+key('left');
    if(a.s>393)hint=Math.abs(a.foeX-a.x)>2.05?(a.foeX<a.x?'从左靠近目标 · '+key('left'):'从右靠近目标 · '+key('right')):'向前截住运送艇';
   }
-  return {status,routes,notes,choice,hint,warning:a.waterSteering?.hit||a.driving?.park||a.driving?.blocked||a.driving?.reversing||a.dockReturn?hint:null,critical:Boolean(a.flight?.park||a.flight?.ground||a.dockReturn)||(land&&a.activeRoad==='switchback'&&a.caution<12.2)||(sea&&a.s>393)}
+  const approachingMiss=air&&a.flight&&!a.flight.ground&&!a.flight.near&&!!a.flight.reentry;
+  return {status,routes,notes,choice,hint,warning:approachingMiss||a.waterSteering?.hit||a.driving?.park||a.driving?.blocked||a.driving?.reversing||a.dockReturn?hint:null,critical:Boolean(approachingMiss||a.flight?.park||a.flight?.ground||a.dockReturn)||(land&&a.activeRoad==='switchback'&&a.caution<12.2)||(sea&&a.s>393)}
  }
 })

@@ -45,3 +45,6 @@ body.atv-rider #hud #player{display:none}
  #atv-speed-panel{width:140px;padding:.41em .55em}
  #atv-view-control{min-height:36px}
 }
+
+#atv-inspect-hint{display:block;margin-top:.42em;font-size:.78em;color:var(--atv-quiet)}
+#atv-inspect-hint[hidden]{display:none}

@@ -33,11 +33,11 @@ function advance(p,c,seed,player,step){
  c.s+=Math.max(0,c.v)*step;
  if(c.hp>0)c.x+=clamp(seed.x-c.x,-.6*step,.6*step);
 }
-function nearer(p,x){
+export function pursuitCandidate(p,x){
  return p.alternate&&Math.abs(p.alternate.x-x)<Math.abs(p.real.x-x)?p.alternate:p.real;
 }
 export function advancePursuit(p,{player,real,alternate=null,input,step,notify}){
- const action=nearer(p,player.x),dz=action.s-player.s;
+ const action=pursuitCandidate(p,player.x),dz=action.s-player.s;
  const aligned=Math.abs(player.x-action.x)<=usableSide(p);
  const gap=physicalGap(action,player);
  p.tick++;
@@ -68,7 +68,7 @@ export function catchWindow(p,c,player,longitudinal,lateral){
 export function pursuedExit(p){return p.real.s>=p.end-1.8&&!recoverable(p,p.real);}
 export function pursuitHint(p,player,confirmed=true){
  if(!p)return null;
- const selected=nearer(p,player.x),gap=physicalGap(selected,player),side=selected.x-player.x;
+ const selected=pursuitCandidate(p,player.x),gap=physicalGap(selected,player),side=selected.x-player.x;
  return {
   charges:p.charges,next:p.nextJ-p.tick,sideLimit:usableSide(p),
   gap,side,
@@ -84,6 +84,14 @@ export function pursuitLine(a,key){
  const p=a.pursuit;if(!p)return '';
  if(a.confirmed===false)return '';
  if(a.contactFinish&&a.physicalRecovery?.contact)return '已确认实碰 · 两艇滑停后回收';
+ // Polar already discloses the correct symbol after an earned scan.
+ // The nearby candidate's state must not be presented as the real
+ // collectible carrier's state, but never identify it before that scan.
+ const identity=a.confirmed===true?a.pursuitIdentity:null;
+ if(identity?.different&&(p.ready||p.gap<=46)){
+  const prefix=identity.nearby+(p.hp===0?' 已停机':p.ready?' 已两次减速':' 是当前邻近灯号');
+  return prefix+' · 核对真灯 '+identity.verified;
+ }
  if(p.ready){
   const allowed=p.hp===0?'目标艇已失去动力':'已两次减速';
   return allowed+(a.contactFinish?' · 减速，对准并实际碰到艇身':' · 减速贴近，自动回收');

@@ -14,6 +14,7 @@ const toward=(a,b,m)=>a+clamp(b-a,-m,m);
 const zero={x:0,y:-1,z:0};
 const wheel=[[-M.track/2,-1.72*.394],[M.track/2,-1.72*.394],[-M.track/2,1.76*.394],[M.track/2,1.76*.394]];
 export const RIDGE_PARK=Object.freeze({half:1.52,back:134.6,front:138.55,max:.16});
+const REVERSE_ARM=.255;
 const paved={switchback:new Map(),scenic:new Map()};
 const grid=(x,z)=>Math.floor(x/8)+':'+Math.floor(-z/8);
 for(const id of Object.keys(paved)){
@@ -101,7 +102,9 @@ function classify(r,x,z,y,asphalt){
 }
 const stop=(c,v,m)=>c?Math.max(0,v-m):Math.min(0,v+m);
 export function ridgeTruckCanPark(r){
- if(!r.ridgeTruck)return false;
+ // A real reverse drive request is not a parked pickup. Preserve the
+ // original box, slope, forward heading and positive stop tolerance.
+ if(!r.ridgeTruck||r.v<0||r.ridgeTruck.arm>=REVERSE_ARM)return false;
  const p=r.location,lo=RIDGE_PARK;
  return -p.z>=lo.back&&-p.z<=lo.front&&Math.abs(p.x)<lo.half&&Math.abs(p.y-V)<.24&&Math.cos(p.yaw)>.956&&Math.abs(r.v)<=lo.max&&!r.hit;
 }
@@ -109,8 +112,8 @@ export function moveRidgeTruck(r,{gas,brake,direction,interact}){
  const p=r.ridgeTruck, raw=r.body.translation(), ol=p.v, before=contacts(r,raw.x,raw.y,raw.z,p.yaw);
  const brakeOnly=reversePressAllowed(p.brakeIntent,brake,gas,ol,.043), fresh=!!interact&&!r.truckInteract;
  r.truckInteract=!!interact;
- const arm=brakeOnly&&(Math.abs(ol)<.043||ol<0&&p.arm>=.255)?p.arm+DT:0;
- const rollingBack=brakeOnly&&(arm>=.255||ol<-.045&&p.arm>=.255), grade=before?.grade??0;
+ const arm=brakeOnly&&(Math.abs(ol)<.043||ol<0&&p.arm>=REVERSE_ARM)?p.arm+DT:0;
+ const rollingBack=brakeOnly&&(arm>=REVERSE_ARM||ol<-.045&&p.arm>=REVERSE_ARM), grade=before?.grade??0;
  const grip=before?.road??p.road, cap=grip?(r.activeRoad==='scenic'?14.9:16.35):5.9;
  const load=clamp(-grade*9.4,-3.75,3.8);
  let v=ol;
@@ -165,6 +168,6 @@ export function moveRidgeTruck(r,{gas,brake,direction,interact}){
  r.ridgeTruck={yaw,v:r.v,steer,arm,brakeIntent:p.brakeIntent,dir:Math.sign(r.v),spin:p.spin+dist/M.radius,pitch,road:after?.road??p.road,contact};
  r.location={x:post.x,y:post.y-r.lift+.003,z:post.z,yaw,pitch,t:{x:-Math.sin(yaw),y:0,z:-Math.cos(yaw)}};
  if(r.ticks%5===0||r.d>course[r.branch][1]-21)classify(r,post.x,post.z,r.location.y,r.ridgeTruck.road);
- if(fresh&&ridgeTruckCanPark(r)){r.actualDock={...r.location};r.enter('dock');return true}
+ if(fresh&&!gas&&ridgeTruckCanPark(r)){r.actualDock={...r.location};r.enter('dock');return true}
  return false;
 }

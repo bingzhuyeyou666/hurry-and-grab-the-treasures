@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import {bindPaint,isolateVehicleMaterials} from './maps/paint.mjs';
+import {createRequire} from 'node:module';
+const {createProgress}=createRequire(import.meta.url)('./hub/progress.js');
+
+test('the separate stock lantern boat owns its material palette while a purchased player ski paint is equipped and removed',()=>{
+ const progress=createProgress({storage:null});
+ const skin=progress.getCatalog().find(i=>i.id==='ski-searibbon');
+ assert.equal(progress.settleRun({id:'paint-1',outcome:'won',reason:'sea-recovery',timeMs:60000}).reward,100);
+ assert(progress.purchase(skin.id).ok);
+ assert(progress.equip('water-ski',skin.id).ok);
+ const body=new T.MeshStandardMaterial({color:0xe5d7c8,name:'ivory'}),
+ lamp=new T.MeshStandardMaterial({color:0x37dce5,emissive:0x37dce5,name:'cyan guide lamps'});
+ const geometry=new T.BoxGeometry(1,1,1),player=new T.Group;
+ player.add(new T.Mesh(geometry,body),new T.Mesh(geometry,[body,lamp]));
+ const alternate=player.clone(true);
+ const stock=[body.color.getHex(),lamp.color.getHex(),lamp.emissive.getHex()];
+ assert.equal(alternate.children[0].material,body);
+ isolateVehicleMaterials(alternate);
+ const alternateBody=alternate.children[0].material,alternateLamp=alternate.children[1].material[1];
+ assert.notEqual(alternateBody,body);
+ assert.notEqual(alternateLamp,lamp);
+ assert.equal(alternate.children[1].material[0],alternateBody);
+ assert.equal(alternate.children[0].geometry,geometry);
+ const colors=()=>[alternateBody.color.getHex(),alternateLamp.color.getHex(),alternateLamp.emissive.getHex()];
+ assert.deepEqual(colors(),stock);
+ const paint=bindPaint(()=>{},{'water-ski':player});
+ const find=id=>progress.getCatalog().find(i=>i.id===id);
+ paint.paint(progress.getState().equipped,find);
+ assert.deepEqual(paint.paintState(),{'water-ski':skin.id});
+ assert.equal(body.color.getHexString(),'224e74');
+ assert.equal(lamp.emissive.getHexString(),'bbfeed');
+ assert.deepEqual(colors(),stock);
+ assert(progress.equip('water-ski',null).ok);
+ paint.paint(progress.getState().equipped,find);
+ assert.deepEqual([body.color.getHex(),lamp.color.getHex(),lamp.emissive.getHex()],stock);
+ assert.deepEqual(colors(),stock);
+ assert.equal(progress.getState().balance,10);
+});

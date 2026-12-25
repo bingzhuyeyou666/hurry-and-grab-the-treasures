@@ -56,8 +56,15 @@ export function createHeldFlightEnergy(profile){
    if(held)inhibit=true;
    if(active)finish();
   }
-  if(held&&!down&&!inhibit&&allowed&&!brake&&!active&&cool<=1e-7&&energy>=.24){
-   active=true;age=0;tail=0;activations++;
+  if(held&&!down&&!inhibit&&!active){
+   if(allowed&&!brake&&cool<=1e-7&&energy>=.24){
+    active=true;age=0;tail=0;activations++;
+   }else{
+    // An actual rejected depression is not queued through cooldown or
+    // recharge. Keep the physical-release requirement visible and true,
+    // just like a press held through exhaustion or ineligible flight.
+    inhibit=true;
+   }
   }
   down=held===true;
   if(active){
@@ -75,7 +82,7 @@ export function createHeldFlightEnergy(profile){
   return extra;
  }
  function read(allowed=true){
-  return {kind:'held',allowed,available:allowed&&cool<=1e-7&&!inhibit&&energy>=.24,mode:active?'active':cool>1e-7?'cooldown':energy<.999?'charge':'ready',energy,
+  return {kind:'held',allowed,available:allowed&&cool<=1e-7&&!inhibit&&!down&&!active&&energy>=.24,mode:active?'active':cool>1e-7?'cooldown':energy<.999?'charge':'ready',energy,
    active:active?energy*c.drain:0,cooldown:cool,extra,activations,requireRelease:inhibit};
  }
  function clearPending(){

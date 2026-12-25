@@ -3,7 +3,7 @@ import {tidalSkiEyes as stockSkiEyes} from '../tidal/tidal-ski-eyes.mjs'
 import {bindStockPickupCab} from '../tidal/tidal-pickup-cab.mjs'
 import cabCluster from '../fleet/pickup-cab-cluster.glb'
 import {AIR_EYE,AIR_LENS,airViewAim} from '../air-view.mjs'
-import {cabGlassOnly} from '../truck-view.mjs'
+import {cabGlassOnly,stockPickupRearPose} from '../truck-view.mjs'
 import {driverLensFov} from '../driver-lens.mjs'
 import {observeFlightChase} from '../game-flight-pointer.mjs'
 import {createRivalWreckVisual,frameWaterRecovery} from '../maps/rival-wreck-visual.mjs'
@@ -22,9 +22,10 @@ import transferSrc from '../fleet/hero-transitions.glb'
 import {embeddedBytes} from '../../embedded-assets.mjs'
 import assets,{fingerprints} from '../treasure-assets/catalog.generated.js'
 const entries=Object.entries(assets),ids=entries.map(([id])=>id);
-// Keep the actual reef/deep-cut boards and shallow-water cues above the
-// stock nose from this seat; no rim, glass, HUD or geometry is invented.
-const reefSkiLens=Object.freeze({slope:-.48,fov:81,pitchCarry:.39});
+// The camera sits on the actual stock seated facial eye line. The reef's
+// two widely separated fixed channel boards need the tested slightly wider
+// lens so both remain readable before the player's real turn.
+const reefSkiLens=Object.freeze({eye:Object.freeze([0,.7641,-.302]),slope:-.53,fov:85,pitchCarry:.39});
 import {boardingPath,standFromAircraft,standBefore,actorWalk,atSeat} from './apron.mjs'
 import {canopyAngle,doorAngle,startFor} from './transfer.mjs'
 import {V,SWITCH_A,SWITCH_B,clamp,ease,rampY,target,point,flightAttitude,firstRun,firstLand,lastLand,firstWater,course,bedAt as ground} from './routes.mjs'
@@ -87,17 +88,22 @@ export async function assemble(scene){
  const dockWalk={pts:[carExit,vec(-1.00,V,-215.75),vec(-.8,V,-216.2),vec(0,rampY(216.88),-216.88),jetStep]};
  dockWalk.lens=dockWalk.pts.slice(1).map((p,i)=>p.distanceTo(dockWalk.pts[i]));dockWalk.length=dockWalk.lens.reduce((a,b)=>a+b,0);
  const player=vec();let lastPark=null,arrived=null,seenDock=null,realDock=null;
- function update(camera,r,view,clock,selected,reduce=false,driverEye='chase',driverLensChoice='normal',_rear,flightObservation=null){
+ function update(camera,r,view,clock,selected,reduce=false,driverEye='chase',driverLensChoice='normal',lookRear=false,flightObservation=null){
   const index=ids.indexOf(selected),treasure=allPrizes[index];
   if(!treasure)throw Error("实物不在联航共享目录");
-  const phase=r.done?r.events.filter(e=>['air','apron','land','dock','sea'].includes(e.id)).at(-2)?.id||'air':r.stage;
-  const mode=r.done?(r.sea||r.branch==='lock'||r.branch==='ocean'||r.freeWater&&(r.branch==='reef'||r.branch==='outer')?'sea':r.land||r.branch==='yard'||r.branch==='bank'?'land':'air'):phase;
-  const k=r.timeInStage,loc=r.location,s=r.s,d=r.d;
+  const terminal=view==='lost'?r.terminalView:null;
+  // A route is a navigation choice rather than a mounted vehicle. Preserve
+  // the exact final scene during a failure, including an interrupted transfer.
+  const mode=terminal?.stage??(r.done?(r.sea||r.branch==='lock'||r.branch==='ocean'||r.freeWater&&(r.branch==='reef'||r.branch==='outer')?'sea':r.land||r.branch==='yard'||r.branch==='bank'?'land':'air'):r.stage);
+  const {timeInStage:k,location:loc,s,d}=terminal??r;
+  const truckPose=terminal?.truck??r.reefTruck,skiPose=terminal?.ski??r.reefSki;
   player.set(loc.x,loc.y,loc.z);
   objects.forEach(o=>o.visible=false);
   canopy.rotation.x=door.rotation.y=0;
   if(r.actualPark){const z=r.actualPark;place(plane,z.x,z.y,-z.z,z.yaw);}else place(plane,...firstRun);
   place(truck,...firstLand);place(jet,...firstWater);
+  const wheelPose=mode==='land'?(truckPose??{spin:-d/.211,steer:0}):mode==='dock'||mode==='sea'?r.parkedTruckView:null;
+  for(let i=0;i<wheels.length;i++)wheels[i].rotation.set(wheelPose?.spin??0,i<2?(wheelPose?.steer??0):0,0,'YXZ');
   plane.visible=mode==='air'||mode==='apron'||(mode==='land'&&s<30);
   truck.visible=mode==='land'||mode==='dock'||mode==='apron'||mode==='air'&&s>-80||mode==='sea'&&s<248;
   jet.visible=mode==='sea'||mode==='dock'||mode==='land'&&s>166;
@@ -123,7 +129,6 @@ export async function assemble(scene){
   }else if(mode==='land'){
    place(truck,loc.x,loc.y,s,loc.yaw);
    truck.rotation.x=loc.pitch;
-   for(let i=0;i<wheels.length;i++)wheels[i].rotation.set(r.reefTruck?r.reefTruck.spin:-d/.211,r.reefTruck&&i<2?r.reefTruck.steer:0,0,'YXZ');
    sit(motorist,seat(truck))
   }else if(mode==='dock'){
    if(r.actualDock){
@@ -144,11 +149,12 @@ export async function assemble(scene){
   }else{
    if(r.actualDock){const p=r.actualDock;place(truck,p.x,p.y,-p.z,p.yaw);}else place(truck,...lastLand);
    place(jet,loc.x,loc.y+.015*Math.sin(clock*9),s,loc.yaw);
-   jet.rotation.z=r.reefSki?r.reefSki.roll*(reduce?.43:1):-r.steer*.026;
-   if(r.reefSki)jet.rotation.x=r.reefSki.pitch*(reduce?.55:1);
+   jet.rotation.z=skiPose?skiPose.roll*(reduce?.43:1):-r.steer*.026;
+   if(skiPose)jet.rotation.x=skiPose.pitch*(reduce?.55:1);
    sit(mariner,seat(jet))
   }
-  const cabActive=view!=='ready'&&view!=='won'&&view!=='lost'&&mode==='land'&&!!r.reefTruck&&driverEye==='rider';
+  const rearActive=!!(lookRear&&r.reefTruck&&mode==='land'&&!r.done&&view==='run');
+  const cabActive=!rearActive&&view!=='ready'&&view!=='won'&&view!=='lost'&&mode==='land'&&!!r.reefTruck&&driverEye==='rider';
   pickupCab.update(cabActive,r.reefTruck?.v,r.reefTruck?.steer);
   let physicalRivalDraw=null;
   const realContact=r.collisionRecoveryRead?.();
@@ -162,7 +168,9 @@ export async function assemble(scene){
    if(realContact)physicalRivalDraw={x:foe.position.x,y:foe.position.y,z:foe.position.z,yaw:foe.rotation.y};
    treasure.visible=true;treasure.scale.setScalar(.72);
    if(r.physicalFinish){
-    const owner=view==='won'?jet:foe,a=owner.getObjectByName('cargo_anchor');
+    // A verified stop awards the collectible, not a jump across seawater.
+    // Keep the load at this map's actual opponent cargo anchor through the result.
+    const owner=foe,a=owner.getObjectByName('cargo_anchor');
     treasure.scale.setScalar(.46);treasure.position.copy(a.getWorldPosition(vec()));treasure.quaternion.copy(owner.quaternion);treasure.updateMatrixWorld(true)
    }else place(treasure,f.x,1.95+.1*Math.sin(clock*3),f.s,clock*.95)
   }
@@ -206,9 +214,10 @@ export async function assemble(scene){
    eye.copy(player).add(vec(-3.27,1.33,-2.01)).lerp(vec(-2.74,2.32,-222.8),u);
    const b=ease((k-3.94)/.41);eye.lerp(vec(0,2.38,-221.5),b);aim.lerp(vec(0,.44,-233),b)
   }else if(mode==='land'){
-   if(cabActive)pickupCab.pose(eye,aim,camera,driverLensChoice);
+   if(rearActive)stockPickupRearPose(truck,eye,aim,camera,(x,z)=>ground(x,-z));
+   else if(cabActive)pickupCab.pose(eye,aim,camera,driverLensChoice);
    else{
-    if(r.reefTruck){const f=vec(-Math.sin(loc.yaw),0,-Math.cos(loc.yaw));
+    if(truckPose){const f=vec(-Math.sin(loc.yaw),0,-Math.cos(loc.yaw));
      eye.copy(player).addScaledVector(f,-4.31);eye.y+=2.34;aim.copy(player).addScaledVector(f,6.2);aim.y+=.5+loc.pitch*1.4;
     }else follow(4.31,2.34,6.2,.5);
     eye.y=Math.max(eye.y,ground(eye.x,-eye.z)+.42);
@@ -216,7 +225,7 @@ export async function assemble(scene){
   }else if(bowActive){
    stockSkiEyes(eye,aim,camera,mariner,r.reefSki,reduce,driverLensChoice,reefSkiLens);
   }else {
-   if(r.reefSki){const f=vec(-Math.sin(loc.yaw),0,-Math.cos(loc.yaw));eye.copy(player).addScaledVector(f,-4.62);eye.y+=2.09;aim.copy(player).addScaledVector(f,6);aim.y+=.48;}
+   if(skiPose){const f=vec(-Math.sin(loc.yaw),0,-Math.cos(loc.yaw));eye.copy(player).addScaledVector(f,-4.62);eye.y+=2.09;aim.copy(player).addScaledVector(f,6);aim.y+=.48;}
    else follow(4.62,2.09,6,.48);camera.fov=59
   }
   // The established two-boat frame stays on chase and results. Do
@@ -229,11 +238,11 @@ export async function assemble(scene){
    foe.visible=guard.visible=false;
    treasure.scale.setScalar(.92);treasure.position.copy(player).add(vec(-.19,1.32,-.62));treasure.lookAt(eye);treasure.rotateY(.3*Math.sin(clock*1.5))
   }
-  if(camera.aspect<1.22)camera.fov+=Math.min(inFlightSeat||cabActive||bowActive?13:23,(1.22-camera.aspect)*35);
+  if(camera.aspect<1.22)camera.fov+=Math.min(inFlightSeat||cabActive||rearActive||bowActive?13:23,(1.22-camera.aspect)*35);
   camera.position.copy(eye);camera.lookAt(aim);camera.updateProjectionMatrix();camera.updateMatrixWorld();
   return {player,physicalRivalDraw,wreck,driverShot:r.reefPlane&&mode==='air'?{view:inFlightSeat?'cockpit':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,
    visualBank:seatBank,glass:flightGlass.count,body:plane.visible,pilot:pilot.visible,model:plane.position.toArray()}
-   :r.reefTruck&&mode==='land'?{view:cabActive?'cab':'chase',eye:eye.toArray(),aim:aim.toArray(),
+   :r.reefTruck&&mode==='land'?{view:rearActive?'rear':cabActive?'cab':'chase',eye:eye.toArray(),aim:aim.toArray(),
    near:camera.near,fov:camera.fov,frontSteer:r.reefTruck.steer,bodyPitch:loc.pitch,cab:pickupCab.read()}:r.reefSki&&mode==='sea'?{view:bowActive?'bow':'chase',eye:eye.toArray(),aim:aim.toArray(),
    near:camera.near,fov:camera.fov,yaw:r.reefSki.yaw,rudder:r.reefSki.steer,groundKmH:reefDisplayedGroundSpeed(r)*3.6}:null,motion:actor.visible?actor.motion:mode,clear:apron.clearance,cargo:{id:selected,sha256:fingerprints[selected],visible:treasure.visible,where:view==='won'?'recovered':mode==='sea'?'enemy-boat':'in-transit'}}
  }

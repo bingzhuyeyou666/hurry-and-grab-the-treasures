@@ -29,6 +29,8 @@ export function createAtvInstruments(doc,toggle){
     attr(button,'aria-label',(rider?(boat?'返回摩托艇第三人称跟随':pickup?'返回皮卡第三人称跟随':'返回 ATV 第三人称跟随'):
       boat?'切到摩托艇艇首视角':pickup?'切到皮卡驾驶席':'切到 ATV 骑手视角')+(key?'（'+key+'）':''));
     attr(button,'aria-keyshortcuts',/^[a-z0-9]$/i.test(key)?key.toUpperCase():'');
+    const inspect=id('atv-inspect-hint');
+    if(inspect){hidden(inspect,!rider||boat||pickup||!next.inspectKey);if(rider&&!boat&&!pickup&&next.inspectKey)text(inspect,next.inspecting?'松开 '+next.inspectKey+' 返回道路':'按住 '+next.inspectKey+' 查看实体仪表');}
     if(!rider)return;
     const display=atvDisplay(next);
     text(value,display.speed);

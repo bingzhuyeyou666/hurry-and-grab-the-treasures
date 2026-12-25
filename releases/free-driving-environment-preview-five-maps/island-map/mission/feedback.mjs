@@ -20,6 +20,19 @@ export function scenarioDriveSignal(state,input,pace,enabled){
  // Confirmed Rapier contact hands the craft over to the recovery solver.
  // Its inertia still drives the travel layer; the held pedal adds no thrust.
  const coasting=phase==='sea'&&!!state.physicalRecovery?.contact;
+ // Tide Port's actual rigid-body ski has a physical reverse bucket in
+ // both practice and the explicitly selected formal mode. The brake key
+ // is not propulsion while stopping or arming reverse, and requesting
+ // forward while sliding backwards is still a physical stop. Route the
+ // existing engine feedback from the last real solver step, not the key
+ // label. The original coasting and other vehicles are unchanged.
+ const ski=phase==='sea'&&!coasting?(state.practice==='physical-ski'?state.practiceSki:
+  state.formalRapierSki===true?state.physicalSki:null):null;
+ if(ski&&Number.isFinite(ski.thrust)&&Number.isFinite(ski.signed)){
+  const back=ski.thrust< -1e-5,ahead=ski.thrust>1e-5;
+  const loaded=back?input.brake&&!input.gas:ahead&&input.gas&&!input.brake;
+  return {type,speed,throttle:loaded?1:0,reverse:back||ski.signed<-.04};
+ }
  const powered=!coasting&&(reverse?input.brake&&!input.gas:input.gas&&!input.brake);
  return {type,speed,throttle:powered?1:0,reverse};
 }

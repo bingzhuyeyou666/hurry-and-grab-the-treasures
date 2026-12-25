@@ -18,6 +18,8 @@ const groundShape=Object.freeze({...MOTO_SHAPE,corners:motoCorners,overlap:motoO
 export function bikePark(p){return Math.abs(p.speed)<.034&&Math.abs(p.y-2.98)<.23&&motoCorners(p).every(([x,z])=>Math.abs(x-PARK.x)<PARK.w*.5&&Math.abs(z-PARK.z)<PARK.l*.5);}
 export class WorldBikeMission extends WorldPickupMission {
  reset(){super.reset();this.bike=null;this.worldBike=false;this.bikePose=null;this.bikeSpacing=null;}
+ setMotoRepairContact(contact){this.motoRepairContact=contact;}
+ setMotoValleyCargoContact(contact){this.motoValleyCargoContact=contact;}
  enterLand(){
   super.enterLand();if(this.player.kind!==1)return;
   this.mountMoto({...playerFromActor(this.player),y:this.player.p.y-.052});
@@ -27,7 +29,14 @@ export class WorldBikeMission extends WorldPickupMission {
  bikeContact(p){
   const g=this.contactOnGround(p);if(g.id)return g;
   const obst=p.x>739&&p.x<762&&p.z>417&&p.z<434&&g.y<3.4?SOLIDS:Math.abs(g.y-3)<.45?streetCargo:[];
-  for(const o of obst)if(near(o,p)<3.65&&motoOverlap(p,o))return {id:o.id,y:p.y};
+  for(const o of obst)if(near(o,p)<3.65){
+   // Only the original formal valley crate's proven early-contact case
+   // uses the actual fitted motorcycle parts. Everything else retains
+   // the existing conservative collision shape and all parking rules.
+   const fitted=o.id==='valley-crates'&&this.motoValleyCargoContact
+    ?this.motoValleyCargoContact(p,g,o,this.bike?.read().wheel??0):null;
+   if(fitted??motoOverlap(p,o))return {id:o.id,y:p.y};
+  }
   const b=playerFromActor(this.enemy);
   if(Math.abs(b.y-g.y)<.88&&near(b,p)<3.6&&motoOverlap(p,targetRect(b)))return {id:'rival-body',y:p.y};
   return g;
@@ -62,9 +71,19 @@ export class WorldBikeMission extends WorldPickupMission {
   const a=this.player,b=this.enemy,prior=this.bike.read();
   if(edge('jam')&&!this.signal){this.signal=1;this.jam=360;this.emit('jam');}
   const {p,stopped}=this.moveBike(input,edge);
-  if(Math.abs(p.y-3)<.42&&!this.carried){
-   const o=streetKits.find(o=>!this.taken.has(o.id)&&touchingItem(prior,p,o));
-   if(o){this.carried=o.type;this.taken.add(o.id);this.counts.picked++;this.emit('item-pick',{item:o.type,id:o.id});}
+  // One notice per actual repair-case approach. No additional item
+  // type, slot, obstacle or recovery rule receives the wider query.
+  const contact=this.motoRepairContact;
+  if(this.fullNotice){
+   const previous=streetKits.find(o=>o.id===this.fullNotice);
+   if(!this.carried||!previous||this.taken.has(previous.id)||!contact?.near(p,previous))this.fullNotice='';
+  }
+  if(Math.abs(p.y-3)<.42){
+   const o=streetKits.find(o=>!this.taken.has(o.id)&&(!this.carried||o.type==='repair'&&contact)&&
+    !(this.carried&&this.fullNotice===o.id)&&
+    (touchingItem(prior,p,o)||o.type==='repair'&&contact?.sweep(prior,p,o,this.tickNo)));
+   if(o&&!this.carried){this.carried=o.type;this.taken.add(o.id);this.counts.picked++;this.fullNotice='';this.emit('item-pick',{item:o.type,id:o.id});}
+   else if(o?.type==='repair'){this.fullNotice=o.id;this.emit('item-refused',{cause:'occupied'});}
   }
   const arrived=!this.landStops&&this.actualBikerival(p);
   if(!this.landStops){this.shoot(input,a,b,7.9,25,2.25);if(b.hp===0){this.landStops=true;b.speed=0;this.emit('stopped');}}
@@ -77,10 +96,13 @@ export class WorldBikeMission extends WorldPickupMission {
    return;
   }
   if(arrived&&this.jam===0){this.enemyAtDock=true;this.emitOnce('enemy-at-dock');}
-  if(this.dockReady&&this.enemyAtDock&&!stopped&&edge('interact')){this.releaseWorldInput();this.setStage('dock');}
+  // The same motorcycle training rule applies in a formal run: never
+  // hand off during an intentional throttle reversal through parking speed.
+  if(this.dockReady&&this.enemyAtDock&&!stopped&&!input.gas&&edge('interact')){this.releaseWorldInput();this.setStage('dock');}
  }
  snapshot(){return {...super.snapshot(),freeBike:this.worldBike&&['land','dock','paused'].includes(this.stage)?
-  {chassis:this.bikePose,guide:this.worldNav,spacing:this.bikeSpacing,parked:this.dockReady}:null};}
+  {chassis:this.bikePose,guide:this.worldNav,spacing:this.bikeSpacing,parked:this.dockReady}:null,
+  ...(this.worldBike&&this.motoRepairContact?{bikeRepairGeometry:true}:null)};}
 }
 export class WorldBikeDrill extends WorldBikeMission {
  constructor(terrain,world){

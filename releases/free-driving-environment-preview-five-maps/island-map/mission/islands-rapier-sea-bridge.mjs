@@ -2,7 +2,10 @@
 // Only after original in-game eligibility does a local Rapier world take over
 // actual model/player coordinates. Standard gameplay does not initialize it.
 import R from '@dimforge/rapier3d-compat'
+import {createIslandsBerthPostColliders,createIslandsBerthPostHull,ISLANDS_BERTH_NORMAL_GROUP} from './islands-berth-ski-contact.mjs'
 import {createWaterContactHull,relativeClosure,genuineWaterContact,beginWaterCoast,coastWaterBodies,readWaterBody} from './maps/rapier-water-recovery.mjs'
+import {installIslandsVisibleContactPair,collectIslandsSkiShell} from './islands-visible-ski-contact.mjs';
+export {collectIslandsSkiShell};
 const DT=1/60;
 const HALF=Object.freeze({x:.432,y:.36,z:1.077}),Y=.34,LIFT=.22;
 const OPEN_WATER_COAST_DAMPING=.94;
@@ -36,7 +39,7 @@ const save=a=>({x:a.p.x,z:a.p.z,heading:a.heading,speed:a.speed});
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 let init;
 export function prepareIslandsRapier(){return init??=R.init().catch(error=>{init=null;throw error;});}
-export function createIslandsSeaBridge(){
+export function createIslandsSeaBridge(shells=null){
  let t=null;
  function clear(){if(t){t.world.free();t=null;}}
  function begin(m,before){
@@ -56,13 +59,17 @@ export function createIslandsSeaBridge(){
    if(i&&j){const a=j*row+i;idx.push(a-row-1,a-1,a-row,a-row,a-1,a);}
   }
   const bed=world.createCollider(R.ColliderDesc.trimesh(new Float32Array(vert),new Uint32Array(idx),R.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(.45).setContactSkin(.001));
+  const posts=createIslandsBerthPostColliders(world,R,(wx,wz)=>m.terrain(wx,wz),x,z,span);
+  if(posts.length)bed.setCollisionGroups(ISLANDS_BERTH_NORMAL_GROUP);
   const make=q=>{
    const r=createWaterContactHull(world,{x:q.x-x,y:Y,z:q.z-z,half:HALF});
+   if(posts.length)createIslandsBerthPostHull(world,R,r.hull,r.collider);
    r.hull.setRotation(yaw(q.heading),true);
    return r
   };
   const p=make(player),e=make(enemy);p.hull.lockRotations(true,true);
-  return {world,bed,p,e,x,z,contact:null,ticks:0,quiet:0,smoke:[]};
+  let pair;try{pair=installIslandsVisibleContactPair(world,bed,p,e,shells,LIFT);}catch(err){world.free();throw err;}
+  return {world,bed,p,e,pair,x,z,contact:null,ticks:0,quiet:0,smoke:[]};
  }
  const adopt=(a,s,b,coasting=false)=>{
   a.p.x=s.x+b.x;a.p.z=s.z+b.z;a.heading=wrap(b.yaw-Math.PI);
@@ -90,7 +97,7 @@ export function createIslandsSeaBridge(){
   if(!m.water(s.x+pp.x,s.z+pp.z)||!m.water(s.x+ee.x,s.z+ee.z)
     ||[pp,ee].some(q=>Math.max(Math.abs(q.x),Math.abs(q.z))>5.6)){clear();return false;}
   adopt(m.player,s,pp);adopt(m.enemy,s,ee);
-  const solved=genuineWaterContact(s.world,s.p.collider,s.e.collider,c);
+  const solved=genuineWaterContact(s.world,s.pair.own,s.pair.other,c);
   if(!solved)return false;
   s.contact={...solved,method,clock:m.seaTicks,tick:m.tickNo,closure:c,
     playerStart:{...pp,x:s.x+pp.x,z:s.z+pp.z},rivalStart:{...ee,x:s.x+ee.x,z:s.z+ee.z}};
@@ -116,9 +123,9 @@ export function createIslandsSeaBridge(){
   let bedPair=false;
   t.world.contactPairsWith(t.e.collider,c=>{if(c.handle===t.bed.handle)bedPair=true;});
   return {bedPair,p:{...p,x:t.x+p.x,z:t.z+p.z},e:{...e,x:t.x+e.x,z:t.z+e.z},
-   ticks:t.ticks,settled:!!t.contact&&t.quiet>=22,contact:t.contact,openWaterCoast:!!t.contact&&t.openWaterCoast===true};
+   ticks:t.ticks,settled:!!t.contact&&t.quiet>=22,contact:t.contact,openWaterCoast:!!t.contact&&t.openWaterCoast===true,pair:t.pair.checks};
  }
  const readImpactVisual=()=>t?.contact?{contact:true,ticks:t.ticks*2,smoke:t.smoke}:null;
  return Object.freeze({clear,update,coast,read,readImpactVisual,sample:m=>({player:save(m.player),enemy:save(m.enemy)}),
-  get impact(){return t?.contact??null;}});
+  get impact(){return t?.contact??null;},get ownsPose(){return !!t;}});
 }

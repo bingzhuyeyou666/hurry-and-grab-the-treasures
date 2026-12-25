@@ -42,7 +42,15 @@ export function createWorldAirControl(start,space,boost=null){
   const kb=input.airControlMode==='keyboard';
   const oldSpeed=p.speed;
   const normal=easeTo(boost?.normalSpeed(oldSpeed)??oldSpeed,demand,AIR_INPUT.rate*dt);
-  p.speed=normal+(input.allowAirBoost===true?boost?.step(dt,{allowed:p.y>16,brake:!!input.brake,normalSpeed:normal,ground:false,held:kb&&input.airBoostHeld===true})??0:0);
+  // A physical press in the intentionally unboosted chase belongs to
+  // that press, even when the third circuit later grants return boost.
+  // Observe its held/released state with permission false; never apply a
+  // bonus during that leg or promote a retained key into a new activation.
+  const permitted=input.allowAirBoost===true;
+  const request={allowed:permitted&&p.y>16,brake:!!input.brake,normalSpeed:normal,ground:false,held:kb&&input.airBoostHeld===true};
+  const extra=permitted?boost?.step(dt,request)??0:0;
+  if(kb&&!permitted)boost?.step(dt,request);
+  p.speed=normal+extra;
   // Read the optional relative pointer channel once at the fixed simulation step.
   // This map's world heading uses the opposite yaw sign to the four scenario maps.
   const modern=kb?keyboardFlightAxes({...input,climb:input.up,descend:input.down},true,dt):null;

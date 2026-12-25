@@ -372,8 +372,11 @@ export async function buildWorld(scene){
   showIntercept.update(race,t,reduce,lastImage?.counterMotion,lastImage?.rivalAct);
   updateSky(camera,player,t,mist,_quality,race.stage);gate.visible=!race.open;closed.visible=!race.open;opened.visible=race.open;
   for(const [i,{g,tone,s}] of beacons.entries()){
-   g.visible=race.stage==='air'&&(race.fly?race.fly.rings[i]!==false&&race.s<s+20:race.s<s+20);
-   const mark=race.fly?race.fly.rings[i]:race.marks[i];tone.color.setHex(mark===true?0x42ffb7:mark===false?0xe35b33:0xffaa28)
+   const mark=race.fly?race.fly.rings[i]:race.marks[i];
+   // A missed real beacon must remain visibly present for a player who
+   // turns back. The existing view/frustum and all physical geometry stay.
+   g.visible=race.stage==='air'&&(race.fly?!race.fly.ground&&(mark===false||race.s<s+20):race.s<s+20);
+   tone.color.setHex(mark===true?0x42ffb7:mark===false?0xe35b33:0xffaa28)
   }
   foam.visible=race.stage==='sea'&&race.v>.1;
   if(foam.visible){

@@ -57,8 +57,19 @@ export function fitRidgeDockAndBuoys(r){
  r.refs.set(base.handle,o);base.setEnabled(false);
  return [...posts,base];
 }
+const BRIDGE_ESCAPE_LIMIT=2.40,BRIDGE_ESCAPE_SPEED=1.06;
+// The explicit local stern movement is tied to a witnessed obstruction,
+// not a route, progress station, or a general alternative propulsion mode.
+export function releaseRidgeSkiEscape(r,action){
+  const p=r.ridgeSki,e=p?.bridgeEscape;if(!e)return;
+  if(action===undefined){p.bridgeEscape=null;return;}
+  if(action==='brake'){
+   if(e.mode==='release')p.bridgeEscape={mode:'ready'};
+   else if(['backing','clear','rear-blocked'].includes(e.mode))p.bridgeEscape=null;
+  }
+ }
 export function startRidgeSki(r){
- r.ridgeSki={yaw:r.location.yaw,u:0,dv:0,vx:0,vz:0,rudder:0,lean:0,pitch:0,groundSpeed:0,courses:{quiet:0,rapid:0}};
+ r.ridgeSki={yaw:r.location.yaw,u:0,dv:0,vx:0,vz:0,rudder:0,lean:0,pitch:0,groundSpeed:0,courses:{quiet:0,rapid:0},bridgeEscape:null};
  for(const c of r.skiBuoys)c.setEnabled(true);
 }
 export function clearRidgeSki(r){
@@ -89,9 +100,39 @@ export function moveRidgeSki(r,{gas,brake,direction}){
  const fx=-Math.sin(yaw),fz=-Math.cos(yaw);
  let dv=u?clamp((p.vx*(-fz)+p.vz*fx)*Math.exp(-DT*(brake?6.9:oil?4.9:3.75)),-u,u):0;
  const advance=Math.sqrt(Math.max(0,u*u-dv*dv)), vx=advance*fx-dv*fz,vz=advance*fz+dv*fx;
- let wx=vx+water.x,wz=vz+water.z, powered=u;
+ let wx=vx+water.x,wz=vz+water.z, powered=u,escape=p.bridgeEscape??null;
  const hit=h=>cast(h,wx,wz), reachesLand=h=>ridgeSkiTouchesBank(raw.x+wx*DT,raw.z+wz*DT,h);
- if(r.hit){
+ // At sub-threshold propulsion the old code zeros the jet on every
+ // actual bridge-face contact. The helm never acquires turning authority.
+ // Do not change normal brakes/recoil or turn an unblocked shore into a
+ // reverse lane: demand this exact real hull/bridge witness, at rest.
+ const bowBlocked=()=>{
+  const front=cast(p.yaw,-Math.sin(p.yaw)*.035/DT,-Math.cos(p.yaw)*.035/DT);
+  return front&&r.refs.get(front.collider.handle)?.id===eastBridgeAbutment.id&&
+   !ridgeSkiTouchesBank(raw.x,raw.z,p.yaw);
+ };
+ if(r.hit||gas&&brake)escape=null;
+ else if(escape){
+  if(['backing','clear','rear-blocked'].includes(escape.mode)){
+   if(!brake)escape=null;
+  }else if(p.u>.14||p.groundSpeed>.2||!bowBlocked())escape=null;
+  else if(oil)escape={mode:'brake'};
+  else if(escape.mode==='brake'&&brake)escape={mode:'release'};
+  else if(escape.mode==='release'&&!brake)escape={mode:'ready'};
+  else if(escape.mode==='ready'&&brake)escape={mode:'backing',moved:0,speed:0,stall:0};
+ }
+ const intentionalBack=escape&&['backing','clear','rear-blocked'].includes(escape.mode);
+ if(intentionalBack){
+  wx=wz=powered=rudder=0;yaw=p.yaw;
+  if(escape.mode==='backing'){
+   const speed=Math.min(BRIDGE_ESCAPE_SPEED,escape.speed+DT*2.65,Math.max(0,(BRIDGE_ESCAPE_LIMIT-escape.moved)/DT));
+   wx=Math.sin(yaw)*speed;wz=Math.cos(yaw)*speed;
+   // Actual sternward displacement, using the same six real bed samples
+   // and unchanged Rapier hull sweep as the forward control. No snap/rail.
+   if(hit(yaw)||reachesLand(yaw)){wx=wz=0;escape={mode:'rear-blocked'};}
+   else escape={...escape,speed};
+  }
+ }else if(r.hit){
   const before=r.t-r.hit.at, push=r.hit.recoil*(ease((before-.38)/.88)-ease((before-DT-.38)/.88))/DT;
   wx=push*r.hit.dx;wz=push*r.hit.dz;powered=0;rudder=0;yaw=p.yaw;
   if(Math.hypot(wx,wz)>1e-5&&(hit(yaw)||reachesLand(yaw))){wx=0;wz=0;}
@@ -103,21 +144,30 @@ export function moveRidgeSki(r,{gas,brake,direction}){
     const id=land?'lake-bank':r.refs.get(b.collider.handle).id;
     r.lastSkiImpact=id;r.hit={id,at:r.t,stop:r.s,recoil:Math.min(4.5,Math.hypot(raw.x,raw.z+151)),
      dx:-wx/norm,dz:-wz/norm};
-    r.strikes++;r.event('impact',{object:id});
+    r.strikes++;r.event('impact',{object:id});escape=null;
+   }else if(!land&&b&&r.refs.get(b.collider.handle)?.id===eastBridgeAbutment.id&&
+      oil&&p.groundSpeed<=.2&&p.u<=.14&&bowBlocked()) {
+    // A gentle, genuinely blocked attempt, not a proximity indicator.
+    escape={mode:'brake'};
    }
    powered=0;wx=0;wz=0;rudder=0;
   }else if(u>.43||norm<.25)r.lastSkiImpact=null;
  }
  r.body.setRotation(rot(yaw),true);r.body.setLinvel({x:wx,y:0,z:wz},true);r.world.step();
  const pos=r.body.translation(),groundSpeed=Math.hypot(pos.x-raw.x,pos.z-raw.z)/DT;
+ if(escape?.mode==='backing'){
+  const travel=Math.max(0,(pos.x-raw.x)*Math.sin(yaw)+(pos.z-raw.z)*Math.cos(yaw));
+  const moved=escape.moved+travel,stall=escape.speed>.04&&travel<.00002?escape.stall+1:0;
+  escape=moved>=BRIDGE_ESCAPE_LIMIT-.0001?{mode:'clear'}:stall>=12?{mode:'rear-blocked'}:{...escape,moved,stall};
+ }
  const courses=p.courses;
  const lean=toward(p.lean,-rudder*.245*clamp(powered/9),1.05*DT);
  r.s=-pos.z;r.v=powered;r.steer=rudder;
- r.ridgeSki={yaw,u:powered,dv:powered?dv:0,vx:powered?vx:0,vz:powered?vz:0,rudder,lean,pitch:toward(p.pitch,clamp((powered-old)*.18,-.045,.035),DT*.65),groundSpeed,courses};
+ r.ridgeSki={yaw,u:powered,dv:powered?dv:0,vx:powered?vx:0,vz:powered?vz:0,rudder,lean,pitch:toward(p.pitch,clamp((powered-old)*.18,-.045,.035),DT*.65),groundSpeed,courses,bridgeEscape:escape};
  const sensed=ridgeLakeFlow(pos.x,pos.z,r.t);
  // Classify only a meaningful distance in the distinct sections of the
  // two currents, not whichever foam the skiff touches at the final merge.
- if(sensed.zone&&r.s>=210&&r.s<375){
+ if(!intentionalBack&&sensed.zone&&r.s>=210&&r.s<375){
   courses[sensed.zone]+=Math.min(.23,Math.abs(pos.z-raw.z));
   const primary=courses.rapid>courses.quiet+10?'rapid':courses.quiet>courses.rapid+10?'quiet':r.sea;
   if(primary&&primary!==r.sea){r.sea=primary;r.branch=primary;r.event(primary);}

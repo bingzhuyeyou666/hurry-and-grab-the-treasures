@@ -10,7 +10,7 @@ const toward=(x,y,max)=>x+clamp(y-x,-max,max);
 const rotation=y=>({x:0,y:Math.sin(y*.5),z:0,w:Math.cos(y*.5)});
 const tires=[[-M.track*.5,-1.72*.394],[M.track*.5,-1.72*.394],[-M.track*.5,1.76*.394],[M.track*.5,1.76*.394]];
 export const REEF_B2=Object.freeze({left:-1.24,right:1.24,back:211.7,front:214.8,max:.14});
-const B2_Y_BAND=.2,B2_FORWARD_COS=.958;
+const B2_Y_BAND=.2,B2_FORWARD_COS=.958,REVERSE_ARM=.264;
 const downhill={x:0,y:-1,z:0};
 export function addReefRoadBed(r){
  const mesh=bedTriangles(-103,143,-76,218);
@@ -64,7 +64,9 @@ function signedStreet(r,raw,running){
  return best?.id??'shoulder';
 }
 export function canReefDock(r){
- if(!r.reefTruck||r.hit)return false;
+ // Negative ground motion or a deliberate, armed reversing pedal is
+ // not a parked vehicle, even inside the old speed tolerance.
+ if(!r.reefTruck||r.hit||r.v<0||r.reefTruck.reverse>=REVERSE_ARM)return false;
  const {x,y,z,yaw}=r.location,p=REEF_B2;
  return x>=p.left&&x<=p.right&&-z>=p.back&&-z<=p.front&&Math.abs(y-V)<B2_Y_BAND&&Math.cos(yaw)>B2_FORWARD_COS&&Math.abs(r.v)<=p.max;
 }
@@ -90,13 +92,13 @@ export function reefDockCue(r){
 export function moveReefTruck(r,{gas,brake,direction,interact}){
  const p=r.reefTruck,a=r.body.translation(),old=p.v,base=feet(r,a.x,a.z,a.y-r.lift,p.yaw);
  const mode=signedStreet(r,{x:a.x,z:a.z,y:a.y-r.lift},base?.deck),wetness=mode==='sand'?wet(-a.z,r.t):0;
- const reverse=reversePressAllowed(p.brakeIntent,brake,gas,old,.046)&&(Math.abs(old)<.046||old<0&&p.reverse>=.264)?p.reverse+DT:0;
+ const reverse=reversePressAllowed(p.brakeIntent,brake,gas,old,.046)&&(Math.abs(old)<.046||old<0&&p.reverse>=REVERSE_ARM)?p.reverse+DT:0;
  const load=clamp(-(base?.grade??0)*9.1,-4,4);
  const safe=advisory('sand',-a.z,r.t),sand=mode==='sand';
  const cap=sand?16:base?.deck?14.4:5.5;
  const excess=sand?Math.max(0,old-safe):0;
  let v=old;
- if(brake&&reverse>=.264)v=toward(v,-3.45,(sand?3.9:5.1)*DT);
+ if(brake&&reverse>=REVERSE_ARM)v=toward(v,-3.45,(sand?3.9:5.1)*DT);
  else if(brake)v=toward(v,0,(sand?16.3:20.2)*DT);
  else if(gas&&v<0)v=toward(v,0,14*DT);
  else if(gas&&v>cap){
@@ -145,7 +147,7 @@ export function moveReefTruck(r,{gas,brake,direction,interact}){
  r.location={x:post.x,y:post.y-r.lift+.003,z:post.z,yaw,pitch,ratio:1};r.s=-post.z;r.d+=Math.hypot(post.x-a.x,post.z-a.z);r.v=speed;r.steer=front;
  r.offset=post.x-axis(r.branch,r.s);
  const fresh=!!interact&&!r.landInteract;r.landInteract=!!interact;
- if(fresh&&canReefDock(r)){r.actualDock={...r.location};if(!r.land){r.land=mode==='sand'?'sand':'bridge';r.event(r.land);}
+ if(fresh&&!gas&&canReefDock(r)){r.actualDock={...r.location};if(!r.land){r.land=mode==='sand'?'sand':'bridge';r.event(r.land);}
   r.enter('dock');}
 }
 

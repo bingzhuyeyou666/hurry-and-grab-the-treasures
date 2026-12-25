@@ -16,6 +16,7 @@ import {makeQuayBody} from './mission/harbor/quay-wall-r24.mjs'
 import {integratePortApproach,writeYard} from './mission/harbor/port-approach-r38.mjs'
 import {coastalLot,coastDistrictSites,installCoastalDistrict} from './mission/urban/hf-coastal-district.mjs'
 import {apronUnion,nodeApron,throatPaint} from './mission/urban/coastal-aprons.mjs'
+import {hEastTurnout} from './mission/urban/h-east-turnout.mjs'
 import {makeOuterShoal,shoalCell} from './outer-shoal.mjs'
 import {grove} from './grove'
 import {oldPDPlot,oldSkylinePlot,installPDCity,installPDViaduct} from './mission/urban/pd-city-viaduct.mjs'
@@ -449,6 +450,15 @@ export function build(scene,mat,mark,options={}){
  // visible, drivable turnout. No steering aid or ground past its slope.
  for(const [station,turnR] of [['S',4.35],['H',4.60],['T',3.65],['F',3.55],['P',3.55]]){
  const [tx,tz]=nodes[station],taper=1.26,steps=18;
+ if(station==='H'){
+  const expanded=hEastTurnout(tx,tz,scenerySurface);
+  apron.H.push(expanded.top);
+  for(const Q of expanded.slopes){
+   if(survey)survey.quad(...Q,'H东侧实铺面连续边坡');
+   quad(...Q,0x878276,7.2);
+  }
+  continue;
+ }
  for(let i=-steps/2;i<steps/2;i++){
   const a=i*2*turnR/steps,b=(i+1)*2*turnR/steps;
   const za=Math.sqrt(Math.max(0,turnR*turnR-a*a)),zb=Math.sqrt(Math.max(0,turnR*turnR-b*b));

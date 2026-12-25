@@ -19,6 +19,31 @@ export function vehicleCameraKeys(effectiveActionFor,{boost=null}={}){
 // Optional reverse visibility only. Use the parked truck's actual heading,
 // never flip its steering or change what happened to the world state.
 export const rearCheckAvailable=speed=>Number.isFinite(speed)&&speed<=.12;
+// The original pickup-v04 rear bed anchor already used by Tide Port. This
+// is a single temporary rear camera, not a mirror, steering or motion input.
+// Keep it attached to the actual local body and clear of the local surface.
+export function stockPickupRearPose(truck,eye,aim,camera,surface){
+ truck.localToWorld(eye.set(0,2.73,2.09));
+ const y=surface?.(eye.x,eye.z);if(Number.isFinite(y))eye.y=Math.max(eye.y,y+.34);
+ aim.set(0,0,1).applyQuaternion(truck.quaternion).setY(0).normalize().multiplyScalar(5.4).add(eye);aim.y-=1.02;
+ camera.fov=64;camera.near=.035;
+}
+// One physical hold belongs to one active driving session and input source.
+// Release is idempotent and cannot attach a previous vehicle's camera.
+export function createScenarioRearHold(){
+ let held=null;
+ return {
+  begin(owner,code){
+   if(held||!code||!owner?.definition?.rearHold||!owner.holdRearCheck?.(true))return false;
+   held={owner,code};return true;
+  },
+  end(code=null){
+   if(!held||code!==null&&code!==held.code)return false;
+   const {owner}=held;held=null;return owner.closeRearCheck?.()===true;
+  },
+  active:()=>held!==null
+ };
+}
 export const REAR_CHECK_LENS=Object.freeze({fov:64,near:.035,eyeBack:.89,eyeHeight:.81,lookBack:3.6,lookDrop:1.77});
 export function placeRearCheck(eye,aim,position,heading,surface){
  const r=REAR_CHECK_LENS,fx=Math.sin(heading),fz=Math.cos(heading);

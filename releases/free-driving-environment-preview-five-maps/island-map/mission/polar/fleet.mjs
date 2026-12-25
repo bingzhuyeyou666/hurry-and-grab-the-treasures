@@ -9,7 +9,7 @@ import {bindTidalPickupCab as bindVerifiedStockPickupCab} from '../tidal/tidal-p
 import cabCluster from '../fleet/pickup-cab-cluster.glb'
 import {makePickupFrame58,posePickupLamps58} from './pickup-light-r58.mjs'
 import * as T from 'three'
-import {bindPaint} from '../maps/paint.mjs'
+import {bindPaint,isolateVehicleMaterials} from '../maps/paint.mjs'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import planeSrc from '../fleet/air-A.glb'
@@ -58,6 +58,9 @@ export async function assemble(scene,options={}){
    const c=o.material.color;if(c&&c.r>.2)c.lerp(new T.Color(0xc45143),.78)
   })
  }
+ // The alternate lantern craft uses the stock model and its original lamp
+ // palette: a player's bought skin must never recolor this separate vessel.
+ isolateVehicleMaterials(falseBoat);
  plane.scale.setScalar(.78);truck.scale.setScalar(.394);jet.scale.setScalar(.64);foe.scale.setScalar(.64);falseBoat.scale.setScalar(.64);
  const flightGlass=cabGlassOnly(plane);
  const canopy=plane.getObjectByName('canopy_hinge'),door=truck.getObjectByName('door_driver_hinge');
@@ -178,7 +181,9 @@ export async function assemble(scene,options={}){
    }else sit(guard,seat(foe));
    treasure.visible=r.confirmed;treasure.scale.setScalar(.72);
    if(r.physicalFinish&&r.confirmed){
-    const owner=view==='won'?jet:foe,a=owner.getObjectByName('cargo_anchor');
+    // A verified stop awards the collectible, not a jump across seawater.
+    // Keep the load at this map's actual opponent cargo anchor through the result.
+    const owner=foe,a=owner.getObjectByName('cargo_anchor');
     treasure.scale.setScalar(.46);treasure.position.copy(a.getWorldPosition(vec()));treasure.quaternion.copy(owner.quaternion);treasure.updateMatrixWorld(true)
    }else place(treasure,f.x,1.95+.1*Math.sin(clock*3),f.s,clock*.95)
   }

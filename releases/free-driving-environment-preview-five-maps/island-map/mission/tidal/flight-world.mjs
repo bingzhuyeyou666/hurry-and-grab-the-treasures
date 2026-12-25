@@ -128,12 +128,21 @@ export function flightAdvice(f){
  const degree=(Math.round(-f.yaw*180/Math.PI+360)%360).toString().padStart(3,'0');
  const near=f.z<=79&&f.z>=RUNWAY.to&&Math.abs(f.x)<20;
  const index=f.rings.findIndex(v=>v===null),q=airBeacons[index],look=q?angle(Math.atan2(-(q.x-f.x),f.z-q.z)-f.yaw):0;
+ // Uncaptured real beacons remain available. Keep the ordinary onward
+ // guide unless the player is already approaching a missed physical
+ // aperture from its original forward side.
+ const missed=f.rings.filter(v=>v===false).length;
+ const reentry=f.ground?null:airBeacons.map((g,i)=>{
+  if(f.rings[i]!==false||signed(f,g)>=0||Math.cos(f.yaw-g.yaw)<.45)return null;
+  const distance=Math.hypot(g.x-f.x,g.z-f.z),bearing=angle(Math.atan2(-(g.x-f.x),f.z-g.z)-f.yaw);
+  return distance<=80&&Math.abs(bearing)<.85?{index:i,look:bearing,distance}:null;
+ }).filter(Boolean).sort((a,b)=>a.distance-b.distance)[0]??null;
  const room=f.x< AIR_BOX.minX+13||f.x>AIR_BOX.maxX-13||f.z>AIR_BOX.far-13||f.z<AIR_BOX.near+1;
  const stopRoom=Math.max(0,(f.v*f.v-.85*.85)/(2*23.20));
  // Advisory only: a brief continuation of the actual descent plus either
  // permitted game roll at the current visible pavement, never a motion command.
  const cautionPose={...f,y:f.y+Math.min(0,f.dy)*.35};
- return {degree,height:f.y,vertical:f.dy,index,look,near,ground:f.ground,park:f.park,room,stopRoom,
+ return {degree,height:f.y,vertical:f.dy,index,look,missed,reentry,near,ground:f.ground,park:f.park,room,stopRoom,
   lateral:f.x,speed:f.v,onApproach:f.y<15&&Math.abs(f.x)<4.6&&Math.cos(f.yaw)>.974,
   runwayAligned:Math.abs(f.x)<=1.05&&Math.cos(f.yaw)>.990,runwayDistance:f.z-RUNWAY.parkFrom,
   pastParkBox:f.ground&&f.z<RUNWAY.parkTo,
@@ -178,9 +187,12 @@ export function flightStep(f,input,onMark=()=>{},boost=null){
  }
  f.x=x;f.y=y;f.z=z;
  if(!oldGround)for(const [i,g]of airBeacons.entries()){
-  if(f.rings[i]!==null)continue;
+  if(f.rings[i]===true)continue;
   const result=crossedBeacon(before,f,g);
-  if(result!==null){f.rings[i]=result;onMark(i,result);}
+  // A miss is historical feedback, not a permanently consumed checkpoint.
+  // Still demand the same forward plane and actual visible aperture.
+  // Repeated misses and crossings of an already captured beacon add nothing.
+  if(result===true||result===false&&f.rings[i]===null){f.rings[i]=result;onMark(i,result);}
  }
  f.park=f.ground&&f.z<=RUNWAY.parkFrom&&f.z>=RUNWAY.parkTo&&Math.abs(f.x)<RUNWAY.parkHalf&&
     Math.cos(f.yaw)>.992&&f.v<=.85;

@@ -1,4 +1,5 @@
 import {SEA_SUPPLY} from './pursuit-presence.mjs'
+import {repairCasePose} from './moto-repair-contact.mjs'
 import {embeddedBytes} from '../embedded-assets.mjs'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -171,7 +172,10 @@ export async function courseView(scene){
    for(const {spec,g,model,ring} of items){
     g.visible=stage==='land'&&!state.taken.includes(spec.id);
     if(g.visible){
-     model.rotation.y=seconds*.96;model.position.y=.175+Math.sin(seconds*3+spec.s)*.042;
+     // Only the original motorcycle's real repair contact uses the
+     // fixed-step item pose. Other pickups keep their existing animation.
+     if(spec.type==='repair'&&state.bikeRepairGeometry){const pose=repairCasePose(spec,state.tick);model.rotation.y=pose.yaw;model.position.y=pose.y}
+     else{model.rotation.y=seconds*.96;model.position.y=.175+Math.sin(seconds*3+spec.s)*.042;}
      ring.material.opacity=.64+Math.cos(seconds*2.9)*.16;
     }
    }

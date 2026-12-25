@@ -1,12 +1,14 @@
 # 群岛追缉
 
-**当前试玩：五图自由驾驶与追捕更新。** [完整启动与操作说明](releases/free-driving-environment-preview-five-maps/README.md#启动最新版)。沿用原发布路径，原环境预览和其他历史版本保留。
+**当前试玩：五图自由驾驶、交互与三个真实操控入门课程。** [完整启动与操作说明](releases/free-driving-environment-preview-five-maps/README.md#启动最新版)。原位升级现有发布路径，原历史及其他发布目录保留。
 
-下载完整仓库、使用 **Node.js 24**，在原来的 `releases/free-driving-environment-preview-five-maps` 目录执行 `npm ci --ignore-scripts`、`npm run prepare:terrain`、`npm run build:mission`（Windows PowerShell 可用 `npm.cmd`）。用 Chrome/Edge 打开该目录下 **island-map/群岛追缉-五图联航.html**。不使用旧分离入口。
+下载完整仓库，使用 **Node.js 24**，进入 `releases/free-driving-environment-preview-five-maps`，依次运行 `npm ci --ignore-scripts`、`npm run prepare:terrain`、`npm run build:mission`（Windows PowerShell 可用 `npm.cmd`）。用桌面 Chrome/Edge 打开该目录内 `island-map/群岛追缉-五图联航.html`；不使用旧分离入口。
 
-飞机默认键盘主控（W/S、A/D、Q/E及鼠标微调、Space有限加力）；本版包含通过定向验收的真实碰撞、自由路线和各载具独立操作修复，保既有五图环境及正式追捕资格。原三岛手动降落训练仍独立于正式辅助路线，等身正式换乘未完成。
+新增原三岛飞行操控三步、潮港真艇五步、ATV 窄门与停车三个独立无分课程，累积实际自由操作、路线、视角、部分碰撞、换乘、非武器交互、回港收纳和天气状态的定向修复。保原玩法与奖励；飞机默认键盘主控仍可回退，正式原三岛自主降落与等身完整换乘尚未验收。
 
-普通真人原速整局、真实相对鼠标、普通WebGL画质仍待验证，未测帧率。本次实际套件494项、475通过、19项原同名失败、0跳过；官方离线构建117,318,090字节，SHA-256 `5e56894d2638a0a6ae6201aaf8ee6ed2975d7f3bae62c672a3872fc49276f0f9`。完整各项说明见发布目录README。旧版和逐件素材许可保留。
+双独立官方离线输出117,397,824字节，SHA-256 `94c79e5caa7c30d2538c5f7f908da0141613881c2a237554a1e97545bfd129b7`。616项测试、596通过、20项原同名失败、0跳过。普通真人原速整局、原生真实相对鼠标、普通WebGL画面实测仍欠；未测帧率。现有五图素材、许可完全保留，未纳入待验美术和动作样板。
+
+上一期完整试玩与启动说明可从固定 [a5dde8b6 发布历史](https://github.com/bingzhuyeyou666/hurry-and-grab-the-treasures/blob/a5dde8b6a2b651aeb36c6d9a7193720ef3f0f429/releases/free-driving-environment-preview-five-maps/README.md) 回看。
 
 ## 历史说明
 

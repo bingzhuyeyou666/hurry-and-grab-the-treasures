@@ -10,9 +10,12 @@ function showRouteTip(){
 }
 export function dismissScenarioTip(){
  if($('map-route-info').hidden||$('hud').hidden)return false;
+ // A keyboard-focused route hint owns its first Escape. A merely
+ // hovered hint must close without stealing the driver's pause key.
+ const consumes=focusedTip!==null&&focusedTip===document.activeElement;
  if(focusedTip)dismissed.add(focusedTip);
  if(hoveredTip)dismissed.add(hoveredTip);
- showRouteTip();return true
+ showRouteTip();return consumes
 }
 function initRouteTips(){
  if(hintsReady)return;hintsReady=true;
@@ -28,8 +31,8 @@ export function renderScenarioHud(a,{target,key,guide,describe}){
  const ph=a.phase,air=ph==='air',land=ph==='land',sea=ph==='sea',dock=ph==='dock',apron=ph==='apron';
  const ui=describe(a,key,{guide});initRouteTips();
  const practice=a.practice==='atv'||a.practice==='physical-pickup'||a.practice==='physical-ski';
- put('leg',air?'01':land||apron?'02':'03');put('phase',a.practice==='physical-ski'?'真实物理摩托艇练习':a.practice==='physical-pickup'?'真实物理皮卡练习':practice?'ATV 自由练习':a.name);put('lap',ui.status);
- put('tidal-clock',practice?'自由练习 · 不计正式成绩':a.physicalRecovery?.contact?'已接触 · 等两艇停稳':(a.assistedClock?'新手限时 ':'行动限时 ')+a.left.toFixed(1)+' 秒');
+ put('leg',air?'01':land||apron?'02':'03');put('phase',a.atvLesson?'ATV 窄门与停车训练':a.skiLesson?'真艇操控入门训练':a.practice==='physical-ski'?'真实物理摩托艇练习':a.practice==='physical-pickup'?'真实物理皮卡练习':practice?'ATV 自由练习':a.name);put('lap',ui.status);
+ put('tidal-clock',a.atvLesson?'路线训练 · 不计正式成绩':a.skiLesson?'分步训练 · 不计正式成绩':practice?'自由练习 · 不计正式成绩':a.physicalRecovery?.contact?'已接触 · 等两艇停稳':(a.assistedClock?'新手限时 ':'行动限时 ')+a.left.toFixed(1)+' 秒');
  $('tidal-clock').classList.toggle('tidal-urgent',!practice&&a.left<10&&!a.physicalRecovery?.contact);
  const atv=a.landVehicle==='trail_atv',landName=atv?'轻型 ATV':'重装皮卡';
  put('vehicle',air?'云隼飞机':apron?'飞机 → '+(atv?'ATV':'皮卡'):dock?(atv?'ATV':'皮卡')+' → 摩托艇':sea?(a.formalRapierSki?'单人摩托艇 · 真实物理':'单人摩托艇'):landName);
@@ -43,7 +46,7 @@ export function renderScenarioHud(a,{target,key,guide,describe}){
  const hull=sea&&a.physicalRecovery?.contact?a.physicalRecovery:null;
  const own=a.location;
  const gap=hull?[hull.x,hull.z,own?.x,own?.z].every(Number.isFinite)
-  ?Math.hypot(hull.x-own.x,hull.z-own.z):NaN:a.objective;
+  ?Math.hypot(hull.x-own.x,hull.z-own.z):NaN:(a.objectiveDistance??a.objective);
  put('metres',sea&&a.confirmed!==false&&Number.isFinite(gap)?String(Math.max(0,Math.round(gap))):'—');
  put('enemyCargo','携带 · '+target);
  put('tidal-figures',ui.figures||('信标 '+a.passes+' / 3　碰撞 '+a.strikes+' 次'));

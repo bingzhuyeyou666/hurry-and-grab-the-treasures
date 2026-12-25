@@ -1,6 +1,6 @@
 import {createRivalWreckVisual,frameWaterRecovery} from '../maps/rival-wreck-visual.mjs'
 import {AIR_EYE,AIR_LENS,airViewAim} from '../air-view.mjs'
-import {cabGlassOnly} from '../truck-view.mjs'
+import {cabGlassOnly,stockPickupRearPose} from '../truck-view.mjs'
 import {driverLensFov} from '../driver-lens.mjs'
 import {observeFlightChase} from '../game-flight-pointer.mjs'
 import {bindTidalPickupCab as bindVerifiedStockPickupCab} from '../tidal/tidal-pickup-cab.mjs'
@@ -21,9 +21,10 @@ import transferSrc from '../fleet/hero-transitions.glb'
 import {embeddedBytes} from '../../embedded-assets.mjs'
 import assets,{fingerprints} from '../treasure-assets/catalog.generated.js'
 const entries=Object.entries(assets),ids=entries.map(([id])=>id);
-// The approach has two widely separated shore markers; keep both above the
-// actual bow from the stock eye rather than turning toward either route.
-const ridgeSkiLens=Object.freeze({slope:-.425,fov:80,pitchCarry:.42});
+// Use the actual seated stock rider's eye, not the old standing-height anchor.
+// The two fixed reservoir route boards remain completely legible at this
+// locally measured slope, while both grips enter the normal frame.
+const ridgeSkiLens=Object.freeze({eye:Object.freeze([0,.7641,-.302]),slope:-.50,fov:80,pitchCarry:.42});
 import {meshHeight as ground} from './terrain-data.mjs'
 import {ridgeDeckMayContact} from './ridge-world-flight.mjs'
 import {ridgeForeshoreHeight62} from './foreshore-r62.mjs'
@@ -94,18 +95,22 @@ export async function assemble(scene,options={}){
  // Only the player's already-existing baked rider receives these leg vertices.
  // The rival was cloned before this operation and has the original geometry.
  const seatFeet=buildRidgeFootwellSeat(actor,mariner);
- function update(camera,r,view,clock,selected,reduce=false,driverEye='chase',driverLensChoice='normal',_rear,flightObservation=null){
+ function update(camera,r,view,clock,selected,reduce=false,driverEye='chase',driverLensChoice='normal',lookRear=false,flightObservation=null){
   fitDockStep.restore();seatFeet?.restore();
   const index=ids.indexOf(selected),treasure=allPrizes[index];
   if(!treasure)throw Error("水库实物不在共享目录");
-  const phase=r.done?r.events.filter(e=>['air','apron','land','dock','sea'].includes(e.id)).at(-2)?.id||'air':r.stage;
-  const mode=r.done?(r.ridgeSki||r.sea||r.branch==='lock'||r.branch==='ocean'?'sea':r.land||r.branch==='yard'||r.branch==='bank'?'land':'air'):phase;
-  const k=r.timeInStage,loc=r.location,s=r.s,d=r.d;
+  const terminal=view==='lost'?r.terminalView:null;
+  const mode=terminal?.stage??(r.done?(r.ridgeSki||r.sea||r.branch==='lock'||r.branch==='ocean'?'sea':r.land||r.branch==='yard'||r.branch==='bank'?'land':'air'):r.stage);
+  const k=terminal?.timeInStage??r.timeInStage,loc=r.location,s=r.s,d=r.d;
   player.set(loc.x,loc.y,loc.z);
   objects.forEach(o=>o.visible=false);
   canopy.rotation.x=door.rotation.y=0;
   if(r.actualPark)place(plane,r.actualPark.x,r.actualPark.y,-r.actualPark.z,r.actualPark.yaw);else place(plane,...firstRun);
   place(truck,...firstLand);place(jet,...firstWater);
+  // The original fixed-step wheel state at the legal stop belongs to the
+  // parked pickup, even if no land frame was drawn on the last step.
+  const wheelPose=mode==='land'?(r.ridgeTruck??{spin:-d/.211,steer:0}):mode==='dock'||mode==='sea'?r.parkedTruckView:null;
+  for(let i=0;i<wheels.length;i++)wheels[i].rotation.set(wheelPose?.spin??0,i<2?(wheelPose?.steer??0):0,0,'YXZ');
   plane.visible=mode==='air'||mode==='apron'||(mode==='land'&&r.d<35);
   truck.visible=mode==='land'||mode==='dock'||mode==='apron'||mode==='air'&&s>-80||mode==='sea'&&s<195;
   jet.visible=mode==='sea'||mode==='dock'||mode==='land'&&s>110;
@@ -133,7 +138,6 @@ export async function assemble(scene,options={}){
   }else if(mode==='land'){
    place(truck,loc.x,loc.y,s,loc.yaw);
    truck.rotation.x=loc.pitch;
-   for(let i=0;i<wheels.length;i++)wheels[i].rotation.set(r.ridgeTruck?r.ridgeTruck.spin:-d/.211,r.ridgeTruck&&i<2?r.ridgeTruck.steer:0,0,'YXZ');
    truck.updateMatrixWorld(true);
    sit(motorist,seat(truck))
   }else if(mode==='dock'){
@@ -155,7 +159,10 @@ export async function assemble(scene,options={}){
    if(k>3.788)seatFeet?.((k-3.23)/1.12);
    player.copy(actor.position)
   }else{
-   place(truck,...lastLand);
+   // The physical pickup was parked at the witnessed B2 position. The
+   // boat transition must not move that visible parked body to a nominal curb.
+   if(r.actualDock){const park=r.actualDock;place(truck,park.x,park.y,-park.z,park.yaw);truck.rotation.x=park.pitch;truck.updateMatrixWorld(true);}
+   else place(truck,...lastLand);
    place(jet,loc.x,loc.y+.015*Math.sin(clock*9),s,loc.yaw);
    jet.rotation.z=r.ridgeSki?r.ridgeSki.lean*(reduce?.42:1):-r.steer*.026;
    if(r.ridgeSki)jet.rotation.x=r.ridgeSki.pitch*(reduce?.4:1);
@@ -172,7 +179,9 @@ export async function assemble(scene,options={}){
    if(realContact)physicalRivalDraw={x:foe.position.x,y:foe.position.y,z:foe.position.z,yaw:foe.rotation.y};
    treasure.visible=true;treasure.scale.setScalar(.72);
    if(r.physicalFinish){
-    const owner=view==='won'?jet:foe,a=owner.getObjectByName('cargo_anchor');
+    // A verified stop awards the collectible, not a jump across seawater.
+    // Keep the load at this map's actual opponent cargo anchor through the result.
+    const owner=foe,a=owner.getObjectByName('cargo_anchor');
     treasure.scale.setScalar(.46);treasure.position.copy(a.getWorldPosition(vec()));treasure.quaternion.copy(owner.quaternion);treasure.updateMatrixWorld(true)
    }else place(treasure,f.x,1.95+.1*Math.sin(clock*3),f.s,clock*.95)
   }
@@ -185,7 +194,8 @@ export async function assemble(scene,options={}){
    eye.copy(player).addScaledVector(fwd,-dist);eye.y+=high;
    aim.set(ahead.x+r.offset*.73,ahead.y+lift,ahead.z)
   };
-  const cabActive=!!(cab&&r.ridgeTruck&&mode==='land'&&!r.done&&driverEye==='rider'&&(view==='run'||view==='paused'));
+  const rearActive=!!(lookRear&&r.ridgeTruck&&mode==='land'&&!r.done&&view==='run');
+  const cabActive=!!(cab&&r.ridgeTruck&&mode==='land'&&!r.done&&!rearActive&&driverEye==='rider'&&(view==='run'||view==='paused'));
   const bowActive=!!(r.ridgeSki&&mode==='sea'&&!r.done&&driverEye==='rider'&&(view==='run'||view==='paused'));
   cab?.update(cabActive,r.ridgeTruck?.v,r.ridgeTruck?.steer);
   camera.fov=55;
@@ -217,6 +227,8 @@ export async function assemble(scene,options={}){
    aim.copy(player).add(vec(0,.51,0));
    eye.copy(player).add(vec(-3.27,1.33,-2.01)).lerp(vec(-2.74,2.04,-147.9),u);
    const b=ease((k-3.94)/.41);eye.lerp(vec(0,2.14,-146.3),b);aim.lerp(vec(0,.44,-157),b)
+  }else if(rearActive){
+   stockPickupRearPose(truck,eye,aim,camera,(x,z)=>ground(x,-z));
   }else if(mode==='land'&&cabActive){
    cab.pose(eye,aim,camera,driverLensChoice);
    // Keep the actual eye bolted to the stock vehicle. Modestly offset the
@@ -249,12 +261,12 @@ export async function assemble(scene,options={}){
    foe.visible=guard.visible=false;
    treasure.scale.setScalar(.92);treasure.position.copy(player).add(vec(-.19,1.32,-.62));treasure.lookAt(eye);treasure.rotateY(.3*Math.sin(clock*1.5))
   }
-  if(camera.aspect<1.22)camera.fov+=Math.min(inFlightSeat||cabActive||bowActive?13:23,(1.22-camera.aspect)*35);
+  if(camera.aspect<1.22)camera.fov+=Math.min(inFlightSeat||cabActive||rearActive||bowActive?13:23,(1.22-camera.aspect)*35);
   camera.position.copy(eye);camera.lookAt(aim);camera.updateProjectionMatrix();camera.updateMatrixWorld();
   return {player,physicalRivalDraw,wreck,driverShot:r.ridgePlane&&mode==='air'?{view:inFlightSeat?'cockpit':'chase',eye:eye.toArray(),aim:aim.toArray(),
    near:camera.near,fov:camera.fov,visualBank:seatBank,glass:flightGlass.count,body:plane.visible,pilot:pilot.visible,model:plane.position.toArray()
   }:r.ridgeTruck&&mode==='land'?{
-   view:cabActive?'cab':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,
+   view:rearActive?'rear':cabActive?'cab':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,
    frontSteer:r.ridgeTruck.steer,grade:loc.pitch,cab:cab?.read()
   }:r.ridgeSki&&mode==='sea'?{view:bowActive?'bow':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,
    yaw:r.ridgeSki.yaw,rudder:r.ridgeSki.rudder,groundKmH:ridgeDisplayedGroundSpeed(r)*3.6

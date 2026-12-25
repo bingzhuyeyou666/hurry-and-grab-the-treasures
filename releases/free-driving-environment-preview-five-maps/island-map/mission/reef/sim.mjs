@@ -1,3 +1,4 @@
+import {captureReefLoss,captureReefTruck} from './terminal-view.mjs'
 import {createAirBoost,AIR_BOOST_PROFILE} from '../arcade-air-boost.mjs'
 import {createHeldFlightEnergy} from '../keyboard-led-flight.mjs'
 import {canBoostReefCraft} from './reef-world-flight.mjs'
@@ -42,7 +43,7 @@ export class Race{
  reset(){
   this.airBoost?.release();this.keyboardAir=false;this.airBoost=this.freeFlight?createAirBoost(AIR_BOOST_PROFILE.reef):null;
   clearReefRecovery(this);this.physicalFinish=false;this.reefRecoveryShell=null;
-  this.pursuit=null;this.recoveryPath=null;clearReefTruck(this);clearReefWater(this);this.actualDock=null;
+  this.pursuit=null;this.recoveryPath=null;this.terminalView=null;this.parkedTruckView=null;clearReefTruck(this);clearReefWater(this);this.actualDock=null;
   this.unload();this.stage='air';this.branch='airReef';this.preferAir='airReef';this.airline=null;
   this.t=this.ticks=this.d=0;this.s=route.airReef[0];this.v=21;this.offset=this.steer=this.vertical=this.height=0;this.timeInStage=0;
   this.hit=null;this.strikes=this.groundings=this.passes=this.skid=this.sandLoad=0;this.marks=[];this.events=[];this.preferLand='bridge';this.preferSea='outer';
@@ -92,6 +93,12 @@ export class Race{
   w.step()
  }
  enter(stage){
+  // Actual phase and articulated vehicle pose must be recorded before the
+  // normal result cleanup destroys the drive state and resets the phase clock.
+  if(stage==='lost')this.terminalView=captureReefLoss(this);
+  // A parked car's wheels belong to its actual completed park, not to the
+  // last frame drawn before a handoff or a previous attempt.
+  if(stage==='dock')this.parkedTruckView=captureReefTruck(this.reefTruck)??Object.freeze({spin:-this.d/.211,steer:0});
   if(stage!=='air')this.airBoost?.release();
   this.stage=stage;this.timeInStage=0;this.event(stage);this.unload();
   if(this.done||stage==='dock')clearReefTruck(this);

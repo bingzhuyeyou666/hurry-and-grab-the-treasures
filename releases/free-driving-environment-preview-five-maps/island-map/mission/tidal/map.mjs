@@ -2,6 +2,7 @@ import {airBoostText} from '../arcade-air-boost.mjs'
 import {boatBearingFromBow,boatTurnHint} from '../hub/handling-guide.mjs'
 import {atvDockAdvice} from './atv-dock-feedback.mjs'
 import {tidalLandNavigation,tidalLandText} from './land-navigation.mjs'
+import {recoveredTidalLocation} from './tidal-water-collision.mjs'
 import {tenderGuide,tenderText} from './tender-guidance.mjs'
 import {outerMouthCue,outerMouthText} from './outer-mouth-guidance.mjs'
 import {interceptState} from './intercept.mjs'
@@ -58,8 +59,10 @@ function practiceSkiObstruction(r){
  if(q.wetCells>0&&q.jetWater<.0001)return 'no-jet';
  return directions.size===1?directions.values().next().value:'unclear';
 }
+import {atvGateLessonCue} from './atv-gate-lesson.mjs';
+import {skiControlLessonCue} from './ski-control-lesson.mjs';
 export const tidal=Object.freeze({
- id:'tidal-port',physicalSkiPractice:()=>({...tidal,practiceMode:'physical-ski',describe:physicalSkiCopy}),physicalPickupPractice:()=>({...tidal,practiceMode:'physical-pickup',describe:physicalPickupCopy}),atvPractice:()=>({...tidal,practiceMode:'atv',describe:practiceCopy}),options:Object.freeze({atvTrial:true,freeAir:true,freeBoat:true,freeTruck:true}),prepare:(r,key,settings,physicalSkiResources)=>{r.setLandVehicle(settings.landVehicle===ATV?ATV:PICKUP);r.setIntercept(settings.intercept===true,key);r.setClockAssist(settings.tidalAssisted===true);r.setPhysicalFinish(settings.physicalFinish===true);if(settings.airControlMode==='keyboard')r.setKeyboardAir();r.setFormalRapierPickup(settings.formalRapierPickup===true);if(settings.formalRapierSki===true)r.setFormalRapierSki(true,physicalSkiResources);if(r.physicalFinish&&typeof physicalSkiResources==='function')r.setTidalContactGeometry(physicalSkiResources)},step:DT,limit:LIMIT,allowedLimit:r=>r.deadline,initPhysics,Race,assemble,buildWorld,pilot,
+ id:'tidal-port',physicalSkiPractice:()=>({...tidal,practiceMode:'physical-ski',describe:physicalSkiCopy}),skiControlPractice:()=>({...tidal,practiceMode:'physical-ski',skiControlLesson:true,describe:physicalSkiCopy}),physicalPickupPractice:()=>({...tidal,practiceMode:'physical-pickup',describe:physicalPickupCopy}),atvPractice:()=>({...tidal,practiceMode:'atv',describe:practiceCopy}),atvGatePractice:()=>({...tidal,practiceMode:'atv',atvGateLesson:true,describe:practiceCopy}),options:Object.freeze({atvTrial:true,freeAir:true,freeBoat:true,freeTruck:true}),prepare:(r,key,settings,physicalSkiResources)=>{r.setLandVehicle(settings.landVehicle===ATV?ATV:PICKUP);r.setManualDock(settings.tidalManualDock===true);r.setIntercept(settings.intercept===true,key);r.setClockAssist(settings.tidalAssisted===true);r.setPhysicalFinish(settings.physicalFinish===true);if(settings.airControlMode==='keyboard')r.setKeyboardAir();r.setFormalRapierPickup(settings.formalRapierPickup===true);if(settings.formalRapierSki===true)r.setFormalRapierSki(true,physicalSkiResources);if(r.physicalFinish&&typeof physicalSkiResources==='function')r.setTidalContactGeometry(physicalSkiResources)},step:DT,limit:LIMIT,allowedLimit:r=>r.deadline,initPhysics,Race,assemble,buildWorld,pilot,
  timeout:'tidal-timeout',missed:'tidal-missed',
  failure:r=>r.airFailure?'tidal-missed':null,
  failureText:(r,scene)=>scene?.airFailure==='wing-touch'?'机翼碰到潮港铺面。低空先松开滚转、回正并缓降，同一目标可以重试。':scene?.airFailure?'未能安全进入跑道。留在进场空域，沿跑道减速着陆后开进青框。同一目标可以重试。':null,
@@ -72,11 +75,12 @@ export const tidal=Object.freeze({
   (r.stage==='sea'&&r.options.freeBoat===true&&Boolean(r.boat)),
  pace:{air:30,truck:14.6,ski:19,atv:TRAITS[ATV].max},inputs:['gas','brake','left','right','up','down','interact','jam','action'],
  controls:({jam,action,gas,brake,left,right,up,down,climb,descend,interact}={})=>({jam,action,gas,brake,left,right,climb:up??climb,descend:down??descend,interact}),
- locate:r=>r.sea==='lock'?'sea:tidal-inner':'sea:tidal-outer',
+ locate:recoveredTidalLocation,
  project:r=>{
   if(r.practiceMode==='physical-ski'){
    const q=r.skiPose;
-   return {name:'真实物理摩托艇练习',freeBoat:true,reversing:q?.reverse??false,
+   return {name:r.skiLesson?'真艇操控入门训练':'真实物理摩托艇练习',freeBoat:true,reversing:q?.reverse??false,
+    ...(r.skiLesson?{skiLesson:r.skiLesson.read()}:{}),
     practiceSki:{wet:q?.wetCells??0,signed:q?.signed??0,thrust:q?.thrust??0,stopped:q?.reverseReady??false,heading:q?.yaw??0,lastContact:r.lastSkiHit??null,obstruction:practiceSkiObstruction(r)},
     open:true,pursuit:null,objective:null,physicalGroundSpeed:q?.speed,v:r.v,s:r.s,location:r.location};
   }
@@ -89,9 +93,10 @@ export const tidal=Object.freeze({
   const groundNav=phase==='land'&&vehicle?tidalLandNavigation(r.location,r.v,Boolean(r.atv),vehicle.edge,r.atv?.through===true):null;
   const roadNow=groundNav?groundNav.road:r.land,waterNow=r.activeWaterway??r.sea;
   return {craft:coastingGround===null?null:{ground:coastingGround,recoveryCoast:true},rearPickupAirframe:rearAirframeTouchedByPickup(r),formalRapierPickup:r.formalRapierPickup===true,formalRapierSki:r.formalRapierSki===true,
-   physicalSki:r.formalRigidSki?r.skiPose:null,physicalGroundSpeed:coastingGround??(r.formalRigidSki?r.skiPose?.speed:(phase==='land'&&(r.formalRigidTruck||r.practiceMode==='physical-pickup'))?r.pickupPose?.planar:undefined),assistedClock:r.assistedClock,contactFinish:r.physicalFinish,physicalRecovery:r.collisionRecoveryRead(),groundNav,activeWaterway:r.activeWaterway,waterNow,tenderGuide:phase==='sea'?tenderGuide(r):null,freeBoat:r.options.freeBoat===true,outerMouth:phase==='sea'&&r.boat&&!r.open?outerMouthCue({x:r.location.x,z:r.location.z,yaw:r.boat.yaw}):null,boatBearing,flight:r.flightRead(),cockpitPose:phase==='air'&&r.fly?{pitch:r.fly.pitch,bank:r.fly.bank}:null,airFailure:r.airFailure,intercept:h,interceptHelm:phase==='sea'&&r.boat?interceptHelm(h,r.boat):null,permit:r.permit,open:r.open,divert:r.divert,objective:r.boat?Math.hypot(f.s-r.s,f.x-r.location.x):r.sea?f.s-r.s:null,nextRing:r.marks.length,x:r.location.x,side:r.offset,steer:r.steer,timeInStage:r.timeInStage,foeX:f.x,pursuit,recoveryPath:r.recoveryPath,
+   physicalSki:r.formalRigidSki?r.skiPose:null,physicalGroundSpeed:coastingGround??(phase==='land'&&r.atv?r.atv.planarSpeed:r.formalRigidSki?r.skiPose?.speed:(phase==='land'&&(r.formalRigidTruck||r.practiceMode==='physical-pickup'))?r.pickupPose?.planar:undefined),assistedClock:r.assistedClock,contactFinish:r.physicalFinish,physicalRecovery:r.collisionRecoveryRead(),groundNav,activeWaterway:r.activeWaterway,waterNow,tenderGuide:phase==='sea'?tenderGuide(r):null,freeBoat:r.options.freeBoat===true,outerMouth:phase==='sea'&&r.boat&&!r.open?outerMouthCue({x:r.location.x,z:r.location.z,yaw:r.boat.yaw}):null,boatBearing,flight:r.flightRead(),cockpitPose:phase==='air'&&r.fly?{pitch:r.fly.pitch,bank:r.fly.bank}:null,airFailure:r.airFailure,intercept:h,interceptHelm:phase==='sea'&&r.boat?interceptHelm(h,r.boat):null,permit:r.permit,open:r.open,divert:r.divert,objective:r.boat?Math.hypot(f.s-r.s,f.x-r.location.x):r.sea?f.s-r.s:null,nextRing:r.marks.length,x:r.location.x,side:r.offset,steer:r.steer,timeInStage:r.timeInStage,foeX:f.x,pursuit,recoveryPath:r.recoveryPath,
+   ...(r.practiceMode==='atv'&&r.atvLesson?{atvLesson:r.atvLesson.read()}:{}),
    ...(r.practiceMode==='physical-pickup'?{practicePickup:{wheels:r.pickupPose?.groundCount??0,heading:r.location.yaw,speed:r.planar,parked:r.pickupParked,fell:r.pickupFell}}:{}),
-   landingHeld:r.landingHeld,landVehicle:r.landVehicle,freeTruck:r.landVehicle===PICKUP&&r.options.freeTruck===true,reversing:!!(r.atv||r.truck)&&r.v<-.04,atvEdge:r.atv?.edge===true||r.truck?.edge===true,airframeBlock:r.atv?.reversing===true&&r.atv?.clearance?.id==='parked-player-airframe',parkIntent:r.parkIntent,atvDock:(r.atv||r.truck)&&phase==='land'?atvDockAdvice({s:-r.location.z,x:r.location.x,heading:(r.atv||r.truck).yaw,v:r.v,edge:(r.atv||r.truck).edge,hit:r.hit,pickup:Boolean(r.truck),realPickup:r.formalRapierPickup===true}):null,passedSlot:r.atv?.through===true,
+   landingHeld:r.landingHeld,...(r.options.manualDock?{manualDock:{ready:r.manualDockReady()}}:{}),landVehicle:r.landVehicle,freeTruck:r.landVehicle===PICKUP&&r.options.freeTruck===true,reversing:!!(r.atv||r.truck)&&r.v<-.04,atvEdge:r.atv?.edge===true||r.truck?.edge===true,airframeBlock:r.atv?.reversing===true&&r.atv?.clearance?.id==='parked-player-airframe',parkIntent:r.parkIntent,atvDock:(r.atv||r.truck)&&phase==='land'?atvDockAdvice({s:-r.location.z,x:r.location.x,heading:(r.atv||r.truck).yaw,v:r.v,edge:(r.atv||r.truck).edge,hit:r.hit,pickup:Boolean(r.truck),realPickup:r.formalRapierPickup===true}):null,passedSlot:r.atv?.through===true,
    name:phase==='apron'&&r.landVehicle===ATV?'转乘 ATV':roadNow&&phase==='land'?label[roadNow]:waterNow&&phase==='sea'?label[waterNow]:stageName[phase],
    fraction:phase==='air'?clamp((r.s+277)/267):phase==='land'?clamp(r.s/239):phase==='sea'?clamp((r.s-250)/(f.s-250)):1}
  },
@@ -117,6 +122,7 @@ export const tidal=Object.freeze({
   if(air){
    if(f){
     status='高度 '+Math.round(f.height)+' u · 航向 '+f.degree+'° · '+(a.permit?'潮门放行':'信标 '+a.passes+'/3');
+    if(!a.permit&&f.missed)status+=' · 可补过 '+f.missed+' 座';
     const boostMenu=airBoostText(f.boost,key('boost'));if(boostMenu)status+=' · '+boostMenu;
     if(f.wingAdvisory&&!f.wingRisk)status+=' · 进场净空预警 · 避免大滚转';
     if(f.park)hint='已在青框停稳 · '+key('interact')+' 离机换乘';
@@ -136,7 +142,8 @@ export const tidal=Object.freeze({
      else if(f.onApproach&&f.vertical < -5.9&&f.height<4.1)hint='接近跑道面 · 松开 '+key('down')+'，放缓下沉';
      else hint='对准跑道中心 · '+key('down')+' 缓降；先留出青框前的制动距离';
     }
-    else hint=(f.index>=0?'信标 '+(f.index+1)+(Math.abs(f.look)>.10?(f.look>0?' 在左':' 在右'):' 在前')+' · ':'')+key('left')+'/'+key('right')+' 转向，'+key('up')+'/'+key('down')+' 升降';
+    else if(f.reentry)warning='补过信标 '+(f.reentry.index+1)+(Math.abs(f.reentry.look)>.10?(f.reentry.look>0?' 在左':' 在右'):' 在前')+' · 从原方向实际穿过才计一次';
+    else hint=(f.index>=0?'信标 '+(f.index+1)+(Math.abs(f.look)>.10?(f.look>0?' 在左':' 在右'):' 在前')+' · ':'')+key('left')+'/'+key('right')+' 转向，'+key('up')+'/'+key('down')+' 升降'+(!a.permit&&f.missed?' · 错过信标可自行调头补过':'');
    }else{
    const next=rings[a.nextRing];
    hint=a.s>-65?'自动着陆':a.permit?'已获取潮门通行权':next?Math.abs(next.lane-a.side)<2.4?'保持航向，穿越信标':next.lane<a.side?'向左穿信标 · '+key('left'):'向右穿信标 · '+key('right'):'准备着陆';
@@ -144,7 +151,9 @@ export const tidal=Object.freeze({
   }else if(apron)hint=atv?'换乘轻型 ATV · 实际驶入外堤或堆场':a.freeTruck?'换乘皮卡 · 接管后自行选路':'换乘皮卡 · 选定陆路';
   else if(land&&(atv||a.freeTruck)&&a.atvDock){
    const d=a.atvDock;
-   if(d.phase==='align')hint='B2 码头 · 对准浅青色停车框沿路进入';
+   if(a.manualDock?.ready)warning=hint='已在 B2 青框停稳 · '+key('interact')+' 确认换艇；不确认可继续驾驶';
+   else if(a.manualDock&&d.phase==='enter')warning=hint='B2 青框 · '+key('brake')+' 完全停稳，再按 '+key('interact')+' 确认换艇';
+   else if(d.phase==='align')hint='B2 码头 · 对准浅青色停车框沿路进入';
    else if(d.phase==='brake')hint='现在减速 · '+key('brake')+' 降到 '+d.safeKmh+' km/h，再驶入停车框';
    else if(d.phase==='enter'){
     hint=a.v<.32?'按 '+key('gas')+' 慢驶入 B2 框，自动换艇':'保持低速驶入 B2 框，自动换艇';
@@ -206,11 +215,12 @@ export const tidal=Object.freeze({
    else if(p?.reverse)warning='正在倒艇 · 松开 '+key('brake')+' 可退出倒艇';
    else if(a.hit)warning='艇身接触障碍 · 停稳后松开再长按 '+key('brake')+' 主动倒离';
   }
-  return {status:(realSki?'真实物理艇 · ':'')+(realPickup&&(apron||land||dock)?'真实物理皮卡 · ':'')+status,routes,notes,choice,hint,warning,critical:Boolean(a.flight?.park||taxiResume||runwayOverrun||brakeNow||brakePrepare||a.rearPickupAirframe||warning&&air||live||feedback||sea&&a.outerMouth||land&&a.atvDock&&['brake','enter','passed'].includes(a.atvDock.phase))||sea&&a.s>429||land&&(a.groundNav?a.groundNav.road:a.land)==='yard'&&a.s>=103&&a.s<140}
+  return {status:(a.manualDock&&(land||dock)?'手动换艇 · ':'')+(realSki?'真实物理艇 · ':'')+(realPickup&&(apron||land||dock)?'真实物理皮卡 · ':'')+status,routes,notes,choice,hint,warning,critical:Boolean(a.flight?.park||taxiResume||runwayOverrun||brakeNow||brakePrepare||a.rearPickupAirframe||warning&&air||live||feedback||sea&&a.outerMouth||land&&a.atvDock&&['brake','enter','passed'].includes(a.atvDock.phase))||sea&&a.s>429||land&&(a.groundNav?a.groundNav.road:a.land)==='yard'&&a.s>=103&&a.s<140}
  }
 })
 
 function practiceCopy(a,key){
+ if(a.atvLesson)return atvGateLessonCue(a,key,a.groundNav?tidalLandText(a.groundNav,key):'');
  const parking=a.atvDock;
  let warning='';
  if(a.atvEdge)warning='已到真实路面边缘 · 退开后换个方向';
@@ -224,10 +234,10 @@ function practiceCopy(a,key){
 }
 
 function physicalPickupCopy(a,key){
- const p=a.practicePickup,gas=key('gas'),brake=key('brake'),pause=key('pause');
+ const p=a.practicePickup,gas=key('gas'),brake=key('brake');
  const controls=gas+' 前进 · '+key('left')+'/'+key('right')+' 转向 · '+brake+' 刹车，松开再长按倒车';
  let warning='';
- if(p?.fell)warning='已驶离受支撑路面 · '+pause+' 暂停后退出，可重新进入练习';
+ if(p?.fell)warning='已驶离受支撑路面 · 可重新开始本次练习';
  else if(p?.parked)warning='已在 B2 青框停稳 · 本练习不会自动换艇';
  else if(a.hit&&!a.reversing)warning='车体接触障碍 · 刹停后松开，再长按 '+brake+' 主动倒离';
  else if(p?.wheels<4)warning='车轮离地 · 降低速度，保持在原路面内';
@@ -239,6 +249,7 @@ function physicalPickupCopy(a,key){
 }
 
 function physicalSkiCopy(a,key){
+ if(a.skiLesson)return skiControlLessonCue(a,key);
  const p=a.practiceSki,gas=key('gas'),brake=key('brake');
  const hint=gas+' 加速 · '+key('left')+'/'+key('right')+' 转艇艏 · '+brake+' 刹车，停稳后松开再长按倒艇';
  let warning='';

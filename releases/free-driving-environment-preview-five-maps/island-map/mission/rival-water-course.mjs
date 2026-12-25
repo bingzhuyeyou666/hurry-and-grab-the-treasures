@@ -9,7 +9,7 @@ export function navigableRivalArc(water,x,z,from,to,speed,rate,dt){
  // chords project the same bounded turn at the speed already commanded.
  const heading=from+clamp(angleGap(from,to),-rate*dt,rate*dt);
  x+=Math.sin(heading)*speed*dt;z+=Math.cos(heading)*speed*dt;
- if(!water(x,z))return 0;
+ if(!water(x,z,heading))return 0;
  // Nearest-angle delta is stable across +/- PI. Integrate the constant
  // turn up to the commanded heading, then continue along its tangent.
  const delta=angleGap(heading,to),finish=Math.abs(delta)/rate,omega=Math.sign(delta)*rate;
@@ -18,7 +18,7 @@ export function navigableRivalArc(water,x,z,from,to,speed,rate,dt){
   const time=i*step,u=Math.min(time,finish),left=time-u,end=heading+omega*u;
   const dx=(omega?(cos(heading)-cos(end))/omega:0)+sin(stop)*left;
   const dz=(omega?(sin(end)-sin(heading))/omega:0)+cos(stop)*left;
-  if(!water(x+dx*speed,z+dz*speed))return i;
+  if(!water(x+dx*speed,z+dz*speed,end))return i;
  }
  return STEPS+1;
 }

@@ -7,6 +7,7 @@ import {proximityDrive,SEA_SUPPLY,newSeaKit,kitLimit,applyFictionalBrake,readyTo
 import {Vector3 as V, CatmullRomCurve3} from 'three'
 import {exitDirection,insideBay} from './shore-guide.mjs'
 import {quaySkiClearance,sweepQuaySki} from './islands-quay-ski-contact.mjs'
+import {berthSkiClearance,sweepBerthSki} from './islands-berth-ski-contact.mjs'
 import {pulseGate,seaContact,SEA_PULSE_RANGE,SEA_PULSE_FACING,SEA_CONTACT_RANGE} from './sea-contact.mjs'
 import {approach,air,roads,nodes,graph} from '../routes.js'
 import {enemyMovingFit,playerMovingFit,predictableAILane} from './moving-pickup-clearance.mjs'
@@ -41,7 +42,7 @@ function roadToDock(start){
 // Aircraft loop order is the authored air survey: south entrance, west, north, east, south.
 const airSample=(s)=>s<AIR_START?approach.getPointAt(clamp(s/AIR_START,0,1)):air.getPointAt(((s-AIR_START)%LOOP)/LOOP)
 export class Mission {
- constructor({terrain=()=>-1,parking=null,movingAS=true}={}) {this.terrain=terrain;this.parking=parking;this.movingAS=movingAS;this.reset()}
+ constructor({terrain=()=>-1,parking=null,movingAS=true,outerShoalContact=null}={}) {this.terrain=terrain;this.outerShoalContact=outerShoalContact;this.parking=parking;this.movingAS=movingAS;this.reset()}
  reset(){
   this.originalSeaBridge?.clear();
   this.parking?.reset();
@@ -311,12 +312,12 @@ export class Mission {
   const b=this.enemy,base=arc(b),lastLat=b.lateral;
   const oldTarget=clearAILane(b),{lo,hi}=laneLimits(b,base)
   const target=this.movingAS&&this.parking?.clearance?predictableAILane(this.player,b,oldTarget):oldTarget
-  b.lateral=clamp(b.lateral+clamp(target-b.lateral,-1.09*DT,1.09*DT),lo,hi);
+  if(!b.rivalJoin)b.lateral=clamp(b.lateral+clamp(target-b.lateral,-1.09*DT,1.09*DT),lo,hi);
   // Track real remaining travel on the authored road graph as well as
   // adjoining paved branches. The pursuit moves the rival, never clips
   // a player's clear lane or pretends overlapping footprints are apart.
-  const p=this.player,ownLeft=leftToDock(p.road,arc(p)),theirLeft=leftToDock(b.road,base);
-  const gap=p.road===b.road&&p.reverse===b.reverse?b.cursor-p.cursor:
+  const p=this.player,ownLeft=leftToDock(p.road,arc(p)),joinedLeft=this.rivalJoinLeft?.(b),theirLeft=joinedLeft??leftToDock(b.road,base);
+  const gap=joinedLeft==null&&p.road===b.road&&p.reverse===b.reverse?b.cursor-p.cursor:
    Math.min(ownLeft-theirLeft,range(p.p,b.p));
   const pace=proximityDrive('land',gap,{healthy:b.hp>0,released:this.jam>0||this.phantomTicks>0});
   const park=b.road==='PD'&&roads.PD.len-b.cursor<7;
@@ -324,7 +325,7 @@ export class Mission {
   const desired=this.jam||this.phantomTicks?1.48:pace.desired;
   this.speed(b,park?Math.min(desired,Math.max(.58,Math.sqrt(Math.max(0,remaining)*3.4))):desired,pace.accel);
  
-  const travel=b.speed*DT,hit=closedLane(b,base,arc(b,b.cursor+travel),b.lateral);
+  const travel=b.speed*DT,hit=!b.rivalJoin&&closedLane(b,base,arc(b,b.cursor+travel),b.lateral);
   if(hit&&Math.abs(arc(b,b.cursor+travel)-hit.s)<=Math.abs(base-hit.s)){
    if(b.speed>.08&&!b.brakedObstacle)this.counts.aiStops++;
    b.brakedObstacle=true;b.speed=0;
@@ -400,17 +401,20 @@ export class Mission {
   this.speed(p,input.brake?0:input.gas?3.55:0,input.brake||input.gas?4.5:waterDrag)
   const attempted=p.speed*DT;
   const to={x:from.x+Math.sin(p.heading)*attempted,z:from.z+Math.cos(p.heading)*attempted,h:p.heading};
-  // Preserve the original sea/terrain rejection. Only the proven, real
-  // original quay body adds a whole-hull sweep; the rival and all open
-  // water progression keep the original water predicate and drivetrain.
+  // Preserve original sea/terrain rejection. Only the proven original
+  // quay body and actual wooden berth posts add whole-hull sweeps; the
+  // rival and open-water progression keep the original drivetrain.
   const valid=this.water(to.x,to.z);
   if(!valid){to.x=from.x;to.z=from.z;}
   if(this.quayLegacyInside&&quaySkiClearance(from.x,from.z,from.h)>=.003)this.quayLegacyInside=false;
-  const fraction=this.quayLegacyInside?1:sweepQuaySki(from,to);
+  const quayFraction=this.quayLegacyInside?1:sweepQuaySki(from,to);
+  const berthFraction=sweepBerthSki(from,to),shoalFraction=this.outerShoalContact?.sweep(from,to)??1,
+   fraction=Math.min(quayFraction,berthFraction,shoalFraction);
+  const obstruction=shoalFraction<=Math.min(berthFraction,quayFraction)?'dry-shore':berthFraction<quayFraction?'berth':'quay';
   if(fraction<1){
    p.p.x=from.x+(to.x-from.x)*fraction;p.p.z=from.z+(to.z-from.z)*fraction;
    p.heading=from.h+(to.h-from.h)*fraction;p.roll=lerp(roll0,p.roll,fraction);p.speed=0;
-   if(this.shore?.cause!=='quay')this.shore={x:p.p.x,z:p.p.z,cause:'quay',turn:'search',prefer:steer>0?'right':'left',due:0};
+   if(this.shore?.cause!==obstruction)this.shore={x:p.p.x,z:p.p.z,cause:obstruction,turn:'search',prefer:steer>0?'right':'left',due:0};
   }else if(!this.driveBoat(p)&&attempted>0&&!this.shore){
    const {x,z}=p.p,cause=insideBay(x+Math.sin(p.heading)*attempted,z+Math.cos(p.heading)*attempted)?'shoal':'edge';
    this.shore={x,z,cause,turn:'search',prefer:steer>0?'right':'left',due:0};
@@ -420,7 +424,11 @@ export class Mission {
    const dx=p.p.x-shore.x,dz=p.p.z-shore.z;
    if(dx*dx+dz*dz>=.44*.44)this.shore=null;
    else if(this.seaTicks>=shore.due){
-    shore.turn=exitDirection((x,z,h)=>this.water(x,z)&&(shore.cause!=='quay'||quaySkiClearance(x,z,h)>=.001),p.p.x,p.p.z,p.heading,shore.prefer);
+    shore.turn=shore.cause==='dry-shore'&&this.outerShoalContact?
+     this.outerShoalContact.recoveryTurn((x,z)=>this.water(x,z),p.p.x,p.p.z,p.heading,shore.prefer):
+     exitDirection((x,z,h)=>this.water(x,z)&&
+      ((shore.cause!=='quay'&&shore.cause!=='berth')||(quaySkiClearance(x,z,h)>=.001&&berthSkiClearance(x,z,h)>=.001)),
+      p.p.x,p.p.z,p.heading,shore.prefer);
     if(shore.turn==='left'||shore.turn==='right')shore.prefer=shore.turn;
     shore.due=this.seaTicks+8;
    }
@@ -475,10 +483,28 @@ export class Mission {
    }
    const rate=2.3+(retreat?.83:0);
    if(retreat)eligible.sort((a,b)=>b.rank-a.rank);
-   const course=chooseRivalCourse((x,z)=>this.water(x,z),b.p.x,b.p.z,b.heading,safe,
+   // The dry island is the same actual high/low mesh already used by
+   // the player. Preview the rival's own hull at each real turn pose, and
+   // constrain only a truly blocked next movement. No route reposition.
+   const shoal=this.outerShoalContact?.rivalSweep?this.outerShoalContact:null;
+   const navigable=(x,z,h)=>this.water(x,z)&&(!shoal||shoal.rivalClearance(x,z,h)>=.003);
+   const course=chooseRivalCourse(navigable,b.p.x,b.p.z,b.heading,safe,
     eligible.map(c=>c.h),b.speed,rate,DT);
-   b.heading=turn(b.heading,course,rate*DT)
-   if(!this.driveBoat(b)){b.heading+=.1}
+   const nextHeading=turn(b.heading,course,rate*DT),from={x:b.p.x,z:b.p.z,h:b.heading};
+   const to={x:from.x+Math.sin(nextHeading)*b.speed*DT,z:from.z+Math.cos(nextHeading)*b.speed*DT,h:nextHeading};
+   // Do not let a sweep permit a centre step rejected by the old chart.
+   if(shoal&&!this.water(to.x,to.z)){to.x=from.x;to.z=from.z;}
+   const clear=shoal?.rivalSweep(from,to)??1;
+   if(clear<1){
+    b.p.x=from.x+(to.x-from.x)*clear;b.p.z=from.z+(to.z-from.z)*clear;
+    b.heading=from.h+(to.h-from.h)*clear;b.speed=0;
+   }else{
+    b.heading=nextHeading;
+    if(!this.driveBoat(b)){
+     const stopped={x:b.p.x,z:b.p.z,h:b.heading},turnOnly={...stopped,h:b.heading+.1};
+     b.heading+=.1*(shoal?.rivalSweep(stopped,turnOnly)??1);
+    }
+   }
    if(!this.shoot(input,p,b,SEA_PULSE_RANGE,25,SEA_PULSE_FACING)&&pressed)refused=seaContact(p,b,this.cooldown).state
   }else if(pressed)refused='recovery'
   if(b.hp===0)b.speed=0;

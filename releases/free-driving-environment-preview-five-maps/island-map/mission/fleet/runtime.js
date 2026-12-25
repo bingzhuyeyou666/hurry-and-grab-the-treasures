@@ -80,6 +80,25 @@ export async function getFleet({riderFallback,waterCoat}={}){
   if(!['seat_driver','cargo_anchor'].every(k=>{const x=get(original,k),y=get(shipB03,k);return x&&y&&x.distanceTo(y)<.00001})||
     !shipB03.getObjectByName('SkiSpeedDisplay'))shipB03=null;
  }
+ // Original player's two legal pickup-body variants share the validated
+ // pivots, but have their own actual tread radius. Read each wheel's
+ // existing geometry once at load; rendering never scans vertices.
+ function rememberPickupWheelRadii(root){
+  root.updateMatrixWorld(true);
+  const inv=new T.Matrix4(),local=new T.Matrix4(),v=new T.Vector3();
+  for(const wheel of root.wheels){
+   inv.copy(wheel.matrixWorld).invert();let radius=0;
+   wheel.traverse(m=>{if(!m.isMesh)return;
+    local.multiplyMatrices(inv,m.matrixWorld);
+    const a=m.geometry.getAttribute('position');if(!a)return;
+    for(let j=0;j<a.count;j++){
+     v.fromBufferAttribute(a,j).applyMatrix4(local);
+     radius=Math.max(radius,Math.hypot(v.y,v.z));
+    }
+   });
+   if(radius>0&&Number.isFinite(radius))wheel.userData.rollingRadius=radius*root.scale.x;
+  }
+ }
  const assemble=(enemy=false)=>Object.fromEntries(Object.entries(fleet).filter(([k])=>!enemy||k!=='6').map(([kind,src])=>{
   const originalPlayerPickup=!enemy&&kind==='2'&&breakwaterBody;
   const originalPlayerWatercraft=!enemy&&kind==='5'&&shipB03;
@@ -87,6 +106,7 @@ export async function getFleet({riderFallback,waterCoat}={}){
   const o=adjust(visual.clone(true),enemy);o.name='fleet:'+names[kind];o.scale.setScalar(vehicleScale[kind]);o.visible=false;o.userData.breakwaterB01=!!originalPlayerPickup;o.userData.tidemarkB03=!!originalPlayerWatercraft
   const wheelNames=['FrontWheel','RearWheel','frontL','frontR','rearL','rearR'];
   o.wheels=wheelNames.map(n=>o.getObjectByName(n)).filter(Boolean);o.gear=o.getObjectByName('LandingGear');o.canopy=o.getObjectByName('canopy_hinge');o.door=o.getObjectByName('door_driver_hinge')
+  if(!enemy&&kind==='2')rememberPickupWheelRadii(o);
   return [kind,o]
  }))
  const heroes=(enemy=false)=>Object.fromEntries(slots.map(id=>{

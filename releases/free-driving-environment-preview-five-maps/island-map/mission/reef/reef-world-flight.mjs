@@ -142,5 +142,7 @@ export function moveReefCraft(p,input,award,boost=null){
   for(const q of sample(p.x,p.z,p.yaw,shell))if(p.y<Math.max(0,bedAt(q.x,-q.z))+.18)return 'shore-contact';
  }
  p.parked=p.onDeck&&Math.abs(p.x)<=REEF_STRIP.parkHalf&&p.z>=REEF_STRIP.parkA&&p.z<=REEF_STRIP.parkB&&Math.cos(p.yaw)>.982&&p.v<=.12;
- return p.parked&&interact?'parked':null;
+ // A fresh dismount request is not permission to interrupt an intentional
+ // new take-away command inside the nearly stationary parking tolerance.
+ return p.parked&&interact&&!gas?'parked':null;
 }

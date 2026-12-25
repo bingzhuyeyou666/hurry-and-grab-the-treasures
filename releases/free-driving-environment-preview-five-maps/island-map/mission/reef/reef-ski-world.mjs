@@ -6,6 +6,15 @@ import {reef352Band} from './reef-352-waterline.generated.mjs'
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),toward=(a,b,c)=>a+clamp(b-a,-c,c);
 const orient=h=>({x:0,y:Math.sin(h*.5),z:0,w:Math.cos(h*.5)});
 const caps={reef:17.4,outer:18.3,lagoon:17.85};
+// In open water the route classifier sets the propulsion target, not an
+// impulse. If a freely driven hull already exceeds the new target, retain
+// its actual momentum and use this map's existing water resistance. Ordinary
+// brake/release, shallow-water effects and actual contact remain separate.
+export function reefWaterPower(speed,cap,{coil,brake,shallow}){
+ const drag=.59+shallow*5.65+.121*speed;
+ if(coil&&!brake&&speed>cap)return Math.max(cap,speed-drag*DT);
+ return clamp(speed+DT*(brake?-19.2-drag:coil?12.05-shallow*3.08-.12*speed:-drag),0,Math.max(cap,speed));
+}
 
 export function actualReefFixtures(r){
  const parts=reefVisualMarkers63().map((p,i)=>({id:'channel-marker-'+i,x:p.x,z:-p.s,y:p.kind===3?.24:.19,rad:p.base,height:p.kind===3?.24:.225}));
@@ -89,9 +98,9 @@ export function clearReefWater(r){
 export function moveReefWater(r,{gas,brake,direction}){
  const p=r.reefSki,raw=r.body.translation(),at=-raw.z;
  const priorDepth=keel(raw.x,at,p.yaw),shallow=ease((.78-priorDepth)/(.78-minDraft));
- const coil=gas&&!brake,drag=.59+shallow*5.65+.121*p.u;
+ const coil=gas&&!brake;
  const cap=caps[routeSense(raw.x,at)??'lagoon'];
- const possible=clamp(p.u+DT*(brake?-19.2-drag:coil?12.05-shallow*3.08-.12*p.u:-drag),0,cap);
+ const possible=reefWaterPower(p.u,cap,{coil,brake,shallow});
  const power=clamp((possible-.13)/3.4),loss=1-.30*shallow;
  let steer=toward(p.steer,direction,DT*(direction?4.74:6.56));
  const authority=power*(coil?1:brake?.49:.69)*loss*1.63/(1+.029*possible);

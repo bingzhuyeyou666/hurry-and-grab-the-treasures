@@ -1,4 +1,5 @@
 import {createTidalSkiPreference} from './tidal-ski-preference.mjs'
+import {createTidalDockPreference} from './tidal-dock-preference.mjs'
 import {TIDE,LIMIT,ASSISTED_LIMIT} from '../tidal/time-budget.mjs';
 import {handlingGuide} from './handling-guide.mjs'
 import {note,putAway} from './field-notes.js'
@@ -61,11 +62,11 @@ export function saveMessage(q){
  if(q.disk==='empty')return '此浏览器还没有存档，首次成功写入后才会保留成绩。';
  return '成绩、涂装与藏品保存在本浏览器；换设备前可导出。';
 }
-export function makeLobby({onLaunch,prepareOriginalContact,onPractice,onFreePractice,onBikePractice,onPhysicalBikePractice,onAirPractice,onManualAirPractice,onMarkedAirPractice,onSkiPractice,onSeaContactPractice,onATVPractice,onPhysicalPickupPractice,onPhysicalSkiPractice,onLook,showGuide,hideGuide,guideEnabled,keyLabel,showBindings,onMap,mapSpec,keyboardFlight}){
+export function makeLobby({onLaunch,prepareOriginalContact,onPractice,onFreePractice,onBikePractice,onPhysicalBikePractice,onAirPractice,onAirControlPractice,onManualAirPractice,onMarkedAirPractice,onSkiPractice,onSeaContactPractice,onATVPractice,onATVGatePractice,onPhysicalPickupPractice,onPhysicalSkiPractice,onSkiControlPractice,onLook,showGuide,hideGuide,guideEnabled,keyLabel,showBindings,onMap,mapSpec,keyboardFlight}){
  stamp();
  const mapFleet=createMapFleet();
  let skiDisk=null;try{skiDisk=globalThis.localStorage}catch{}
- const rapierSkiTrial=createTidalSkiPreference(skiDisk);
+ const rapierSkiTrial=createTidalSkiPreference(skiDisk),manualDockPreference=createTidalDockPreference(skiDisk);
  const progress=Progress.createProgress({requireHunt:true}),catalog=progress.getCatalog(), entries=new Map(catalog.map(x=>[x.id,x]))
  let tab='brief',selected='air-A',previewId=null,focus='vehicle',orbit=0,open=false,
      pending=null,state=progress.getState(),tempLand=state.preferredLand===2?2:1,importToken=0,
@@ -76,13 +77,14 @@ export function makeLobby({onLaunch,prepareOriginalContact,onPractice,onFreePrac
  const exhibitControls=[$('orbit-left'),$('orbit-right'),document.querySelector('.preview-orbit [data-mark="spin"]')]
  const preferred=()=>state.preferredLand===1||state.preferredLand===2?state.preferredLand:tempLand
  const selectedRapierSki=()=>selectedMap==='tidal-port'&&!interceptTrial&&rapierSkiTrial.read();
+ const selectedManualDock=()=>selectedMap==='tidal-port'&&manualDockPreference.read();
  const selectedPhysicalFinish=()=>selectedMap==='tidal-port'?!interceptTrial&&(contactTrial||selectedRapierSki()):
   selectedMap==='islands'?originalContact==='on':physicalTrialLabels.has(selectedMap)&&otherPhysicalTrials.has(selectedMap);
- const launchRules=()=>({physicalFinish:selectedPhysicalFinish(),...(keyboardFlight?.()?{keyboardFlight:true}:{})});
+ const launchRules=()=>({physicalFinish:selectedPhysicalFinish(),...(selectedManualDock()?{tidalManualDock:true}:{}),...(keyboardFlight?.()?{keyboardFlight:true}:{})});
  const dispatch=(event,assisted=false)=>{
   if(selectedMap==="islands"&&originalContact==="loading")return;
   const land=mapFleet.selected(selectedMap);
-  onLaunch(preferred(),planned?.targetId,selectedMap,land,selectedMap==='tidal-port'&&interceptTrial,event,selectedMap==='tidal-port'&&!interceptTrial&&assisted===true,selectedPhysicalFinish(),selectedMap==='tidal-port'&&land!==ATV&&rapierPickupTrial,selectedRapierSki());
+  onLaunch(preferred(),planned?.targetId,selectedMap,land,selectedMap==='tidal-port'&&interceptTrial,event,selectedMap==='tidal-port'&&!interceptTrial&&assisted===true,selectedPhysicalFinish(),selectedMap==='tidal-port'&&land!==ATV&&rapierPickupTrial,selectedRapierSki(),selectedManualDock());
  };
  const outcome=()=>{
   const m=state.stats.lastRun;
@@ -268,6 +270,17 @@ export function makeLobby({onLaunch,prepareOriginalContact,onPractice,onFreePrac
   }
   s.append(pref);
   if(selectedMap==='tidal-port'){
+   {
+    const box=el('div',null,'intercept-brief'),id='tidal-manual-dock-trial',manual=selectedManualDock();
+    const toggle=button(manual?'B2 换艇：手动确认':'B2 换艇：自动（原规则）',()=>{
+     const saved=manualDockPreference.select(!manual);render();
+     if(!saved)feedback('只在本次打开时记住 B2 换艇选择，浏览器未确认写入。',true);
+     $(id)?.focus({preventScroll:true});
+    },{id,pressed:manual});
+    const scope=mapFleet.selected(selectedMap)===ATV?'atv':'pickup',confirm=keyLabel?.('interact',scope)||'交互键',stop=keyLabel?.('brake',scope)||'刹车键';
+    const help=el('small',manual?'驶入 B2 青框，'+stop+' 完全停稳，再按 '+confirm+' 确认换艇；不确认可继续驾驶或倒回。追缉时间照常。':'默认低速入框自动换艇。可选择手动停稳、自己确认，时间与奖励规则不变。');
+    help.id=id+'-note';toggle.setAttribute('aria-describedby',help.id);box.append(toggle,help);s.append(box);
+   }
    if(mapFleet.selected(selectedMap)!==ATV){
     const box=el('div',null,'intercept-brief'),id='tidal-rapier-pickup-trial';
     const toggle=button(rapierPickupTrial?'真实物理皮卡：已开':'真实物理皮卡：试用',()=>{
@@ -463,6 +476,10 @@ export function makeLobby({onLaunch,prepareOriginalContact,onPractice,onFreePrac
      const bike=button('摩托自由驾驶',onBikePractice,{id:'bike-practice-launch',cls:'free-practice-button'});
      bike.setAttribute('aria-describedby','practice-invite-policy');invite.append(bike);
     }
+    if(onAirControlPractice){
+     const intro=button('飞行操控入门 · 三步',onAirControlPractice,{id:'air-control-practice-launch',cls:'free-practice-button'});
+     intro.setAttribute('aria-describedby','practice-invite-policy');intro.title='实际左右转向、双视角切换、观察原加力结束。不含降落，不计分。';invite.append(intro);
+    }
     if(onAirPractice){
      const air=button('自由飞行 · 辅助降落',onAirPractice,{id:'air-practice-launch',cls:'free-practice-button'});
      air.setAttribute('aria-describedby','practice-invite-policy');air.title='原三岛·自主飞行，确认后由系统辅助落地';invite.append(air);
@@ -497,6 +514,11 @@ export function makeLobby({onLaunch,prepareOriginalContact,onPractice,onFreePrac
     const drill=button('ATV 自由练习',onATVPractice,{id:'atv-practice-launch',cls:'free-practice-button'});
     const note=el('small','仅潮汐货港 · 不计正式成绩或奖励');note.id='atv-practice-policy';
     drill.setAttribute('aria-describedby',note.id);invite.append(drill);
+    if(onATVGatePractice){
+     const lesson=button('ATV 窄门与停车训练',onATVGatePractice,{id:'atv-gate-practice-launch',cls:'free-practice-button'});
+     const about=el('small','现有左窄门前停车、低速通过、B2 全车停稳；无积分。正式追缉不要求选择这条路线。');about.id='atv-gate-practice-policy';
+     lesson.setAttribute('aria-describedby',about.id);invite.append(lesson,about);
+    }
     if(onPhysicalPickupPractice){
      const pickup=button('真实物理皮卡练习',onPhysicalPickupPractice,{id:'physical-pickup-practice-launch',cls:'free-practice-button'});
      pickup.setAttribute('aria-describedby',note.id);invite.append(pickup);
@@ -506,10 +528,15 @@ export function makeLobby({onLaunch,prepareOriginalContact,onPractice,onFreePrac
      const about=el('small','从原码头直接上艇；静水浮力，浪只影响画面；不计分。');about.id='physical-ski-practice-policy';
      ski.setAttribute('aria-describedby',about.id);invite.append(ski,about);
     }
+    if(onSkiControlPractice){
+     const lesson=button('真艇操控入门 · 五步训练',onSkiControlPractice,{id:'ski-control-practice-launch',cls:'free-practice-button'});
+     const about=el('small','自主起步、刹停、倒艇、转向、停稳；按真实物理反馈逐项达标，无积分。');about.id='ski-control-practice-policy';
+     lesson.setAttribute('aria-describedby',about.id);invite.append(lesson,about);
+    }
     note.textContent='潮港自由练习 · 不计成绩、不发奖励';invite.append(note);footer.append(invite);
    }
    const launch=button('',dispatch,{id:'go',cls:'launch',disabled:!planned||(selectedMap==='islands'&&originalContact==='loading')});
-   launch.append(el('span',selectedMap==='tidal-port'?'开始追缉 · '+LIMIT+' 秒'+(rapierPickupTrial&&mapFleet.selected(selectedMap)!==ATV?' · 真实物理皮卡':''):'开始追缉'),el('small','ENTER','deck-action'),glyph('enter'));footer.append(launch)
+   launch.append(el('span',selectedMap==='tidal-port'?'开始追缉 · '+LIMIT+' 秒'+(rapierPickupTrial&&mapFleet.selected(selectedMap)!==ATV?' · 真实物理皮卡':'')+(selectedManualDock()?' · 手动换艇':''):'开始追缉'),el('small','ENTER','deck-action'),glyph('enter'));footer.append(launch)
   }
  }
  for(const b of $('deck-tabs').children)b.onclick=()=>selectTab(b.dataset.tab)

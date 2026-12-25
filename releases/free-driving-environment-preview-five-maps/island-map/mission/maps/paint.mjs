@@ -1,3 +1,11 @@
+// Object3D.clone shares materials by default. Keep stock non-player vehicles
+// independent of the player's cosmetic while preserving their material groups.
+export function isolateVehicleMaterials(root){
+ const copies=new Map();
+ const own=m=>{if(!copies.has(m))copies.set(m,m.clone());return copies.get(m)};
+ root.traverse(o=>{if(o.isMesh)o.material=Array.isArray(o.material)?o.material.map(own):own(o.material)});
+ return root
+}
 export function bindPaint(update,shapes){
  const paintIds={};
  const family=(name)=>({

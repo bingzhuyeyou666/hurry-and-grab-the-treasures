@@ -2,6 +2,7 @@ import * as T from 'three';
 import {SHOAL,smooth,shoalCell,bermShape,duneNoise} from './outer-shoal-shape.mjs';
 import shade from './outer-shoal-dry.glsl';
 import {makeCoherentShoal} from './signed-shoal-dressing.mjs';
+import {createOuterShoalContact} from './mission/islands-shoal-ski-contact.mjs';
 import rockGrain from './mission/reef/assets/rocky_terrain_02.jpg';
 export {shoalCell};
 const position='attribute float bedY,sed;varying vec3 wp;varying float baseY,type;void main(){wp=position;baseY=bedY;type=sed;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
@@ -69,7 +70,7 @@ export function makeOuterShoal(scene,existing,shared,surface){
   study.update(details,selected);
   o.geometry=details?hi:low;uniform.sandFine.value=+details;grade=details?'standard':'low';
  }
- return {update,study,stats:()=>({active:was,selected:grade,grain:!!uniform.shoreGrainReady.value,triangles:o.geometry.index.count/3,high:hi.index.count/3,low:low.index.count/3})};
+ return {update,study,contact:createOuterShoalContact(hi,low),stats:()=>({active:was,selected:grade,grain:!!uniform.shoreGrainReady.value,triangles:o.geometry.index.count/3,high:hi.index.count/3,low:low.index.count/3})};
 }
 export function shoreContactField(surface){
  const {x0,x1,z0,z1}=SHOAL,stride=4,x=(x1-x0)*stride+1,z=(z1-z0)*stride+1,lo=-1.4,span=2.7;

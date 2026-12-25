@@ -1,7 +1,7 @@
 import {mapFor} from './map-catalog.mjs'
 import {LIMIT,ASSISTED_LIMIT,TIDE} from '../tidal/time-budget.mjs';
 
-export function handlingGuide(mapId,label,{physicalFinish=false,tidalAssisted=false,activeRun=false,keyboardFlight=false}={}){
+export function handlingGuide(mapId,label,{physicalFinish=false,tidalAssisted=false,tidalManualDock=false,activeRun=false,keyboardFlight=false}={}){
  const id=mapFor(mapId).id;
  const k=(id,scope='common')=>String(label?.(id,scope)||'未绑定'),pair=(a,b,scope)=>k(a,scope)+' / '+k(b,scope),
   pedals=pair('gas','brake'), turn=pair('left','right'),height=pair('up','down','flight'),
@@ -18,6 +18,7 @@ export function handlingGuide(mapId,label,{physicalFinish=false,tidalAssisted=fa
   '符合条件后靠近可自动回收。');
  const runway='自己对正跑道，'+k('down','flight')+' 缓降、'+k('brake','flight')+' 减速；进入青框并停稳，再按 '+airConfirm+' 下机。';
  const dock='驶进 B2 青框，用 '+k('brake','pickup')+' 停稳，再按 '+confirm+' 换艇。';
+ const tideDock=tidalManualDock?'在 B2 青框完全停稳，再按 '+confirm+' 确认换艇；不确认可继续驾驶，时间照常。':'在 B2 青框低速入位会自动换艇，不需要按 '+confirm+'。';
  const lorry=landTurn+' 转动车头，松开 '+k('gas','pickup')+' 后，可在停车时按住 '+k('brake','pickup')+' 倒车。';
  const handoffLorry=landTurn+' 转动车头。用 '+k('brake','pickup')+' 刹停；要倒车，停稳后先松开、再按住 '+k('brake','pickup')+'。';
  const prep='1 / 2 可查看路线提示；不会替你打方向。';
@@ -25,12 +26,12 @@ export function handlingGuide(mapId,label,{physicalFinish=false,tidalAssisted=fa
  switch(id){
  case 'tidal-port':
   air=airControls+'。实际穿过 2 座信标可保留潮门通行权。'+runway+' 看到预告可用 '+k('brake','flight')+' 先降到 20 km/h，再滑到停车提示。若在青框前提早停稳，'+k('gas','flight')+' 慢行入框，'+k('brake','flight')+' 停车。驶过青框后飞机不能倒车；'+k('pause')+' 暂停可返回备战。';
-  land=handoffLorry+' ATV 能走左窄门，皮卡从右侧绕；也可自行走外堤。在 B2 青框低速入位会自动换艇，不需要按 '+confirm+'。';
+  land=handoffLorry+' ATV 能走左窄门，皮卡从右侧绕；也可自行走外堤。'+tideDock;
   const duration=activeRun?(tidalAssisted?'本局新手 '+ASSISTED_LIMIT+' 秒。':'本局标准 '+LIMIT+' 秒。'):
    '标准 '+LIMIT+' 秒；选新手为 '+ASSISTED_LIMIT+' 秒。';
   sea=craft+' 潮门关闭且无通行权时自行转向外海。'+duration+' 潮窗仍为 '+TIDE+' 秒。'+reward;
   landRow='皮卡：'+handoffLorry+' ATV '+pair('left','right','atv')+' 转向，'+pair('gas','brake','atv')+' 控速；倒车不要同时踩油门。';
-  interRow='仅在跑道青框停稳时下机。B2 是低速入框自动换艇。';
+  interRow=tidalManualDock?'仅在跑道青框停稳时下机。B2 也需停稳后主动确认。':'仅在跑道青框停稳时下机。B2 是低速入框自动换艇。';
   routeRow='航标与文字指路，不接管驾驶。潮窗条件决定内港是否可驶入。';
   break;
  case 'ridge-reservoir':
@@ -73,7 +74,7 @@ export function handlingGuide(mapId,label,{physicalFinish=false,tidalAssisted=fa
   [waterPedals+' · '+waterTurn,'摩托艇：油门／减速和艇艏转向，不能倒车。'],
   [height,'飞机抬升／下降；按实际高度和跑道位置降落。'],
   [k('brake','pickup'),landRow],
-  ...(keyboardFlight?[[airConfirm,id==='tidal-port'?'飞机在青框停稳后下机；B2低速入框自动换艇。':'飞机确认降落／停稳后离机。'],[confirm+' / 空格',id==='tidal-port'?'地面通用交互；B2低速入框自动换艇。':'地面通用交互／青框停车换艇。']]:[[confirm+' / 空格',interRow]]),
+  ...(keyboardFlight?[[airConfirm,id==='tidal-port'?(tidalManualDock?'飞机在青框停稳后下机；B2停稳后用地面交互键确认。':'飞机在青框停稳后下机；B2低速入框自动换艇。'):'飞机确认降落／停稳后离机。'],[confirm+' / 空格',id==='tidal-port'?(tidalManualDock?'地面通用交互；B2停稳后主动确认换艇。':'地面通用交互；B2低速入框自动换艇。'):'地面通用交互／青框停车换艇。']]:[[confirm+' / 空格',interRow]]),
   ['1 / 2',routeRow],
   [k('jam'),physicalFinish?'连续缓速两次才可实碰回收；也可先让目标艇失力。':'海上使用缓速道具，连续生效两次才可正常靠近回收。'],
   [k('action'),'游戏内原有脉冲可让目标载具失效。']

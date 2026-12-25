@@ -280,7 +280,7 @@ export async function buildWorld(scene){
  let flowLast=null;
  function draw(camera,player,race,time,mist,quality,reduce){
   updateSky(camera,player,time,mist,quality,race.stage);updateCliffs(camera,quality);
-  for(const [i,o] of ringsMesh.entries()){o.g.visible=race.stage==='air'&&race.d<o.s+15;
+  for(const [i,o] of ringsMesh.entries()){o.g.visible=race.stage==='air'&&(race.d<o.s+15||!!race.ridgePlane&&!race.ridgePlane.ground&&race.ridgePlane.beacons[i]===false);
    o.mat.color.setHex(race.marks[i]?teal:race.marks[i]===false?red:gold)}
   wake.draw(race,mist,quality,reduce);
   ripple.visible=race.stage==='sea'||race.stage==='dock'||race.stage==='air';

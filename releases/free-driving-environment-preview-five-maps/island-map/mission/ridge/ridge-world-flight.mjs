@@ -30,9 +30,9 @@ const strip=(x,z)=>x>=STRIP.left&&x<=STRIP.right&&z>=STRIP.near&&z<=STRIP.far;
 export function initialRidgeCraft(){
  const p=point('air',0);return {x:p.x,y:p.y,z:p.z,yaw:p.yaw,v:21,dy:0,turn:0,bank:0,pitch:0,ground:false,park:false,touchZ:null,beacons:[null,null,null]};
 }
+const markerSide=(p,g)=>-(p.x-g.x)*Math.sin(g.yaw)-(p.z-g.z)*Math.cos(g.yaw);
 function planeMark(before,f,g){
- const line=p=>-(p.x-g.x)*Math.sin(g.yaw)-(p.z-g.z)*Math.cos(g.yaw);
- const a=line(before),b=line(f);
+ const a=markerSide(before,g),b=markerSide(f,g);
  if(a>=0||b<0)return null;
  const t=-a/(b-a);
  const x=before.x+(f.x-before.x)*t-g.x,z=before.z+(f.z-before.z)*t-g.z;
@@ -58,7 +58,15 @@ export function flightAdvice(f){
  const i=f.beacons.findIndex(x=>x===null), b=markers[i];
  const destination=b??{x:0,y:STRIP.floor+.006,z:STRIP.parkB};
  const look=angle(Math.atan2(-(destination.x-f.x),f.z-destination.z)-f.yaw);
- return {i,height:f.y,heading:(Math.round(-f.yaw*180/Math.PI)+360)%360,look,ground:f.ground,park:f.park,
+ const missed=f.beacons.filter(v=>v===false).length;
+ // A missed physical marker is still an optional objective. Only advise
+ // a re-entry when the craft is already approaching its original side.
+ const reentry=f.ground?null:markers.map((g,index)=>{
+  if(f.beacons[index]!==false||markerSide(f,g)>=0||Math.cos(f.yaw-g.yaw)<.45)return null;
+  const distance=Math.hypot(g.x-f.x,g.z-f.z),bearing=angle(Math.atan2(-(g.x-f.x),f.z-g.z)-f.yaw);
+  return distance<=80&&Math.abs(bearing)<.85?{index,look:bearing,distance}:null;
+ }).filter(Boolean).sort((a,b)=>a.distance-b.distance)[0]??null;
+ return {i,missed,reentry,height:f.y,heading:(Math.round(-f.yaw*180/Math.PI)+360)%360,look,ground:f.ground,park:f.park,
   goalHeight:b?b.y-1.09:STRIP.floor,near:f.z<101,runway:f.z<101&&!f.ground?runwayBearingClass(f):null,ready:f.z<80&&Math.abs(f.x)<4.2,remaining:f.z-STRIP.parkB,
   brakeSpace:Math.max(0,(f.v*f.v-.10*.10)/45.5),vertical:f.dy};
 }
@@ -167,10 +175,14 @@ export function stepRidgeCraft(f,i,mark=()=>{},boost=null){
  }
  f.x=x;f.z=z;f.y=y;
  if(!walk)for(const [k,b]of markers.entries()){
-  if(f.beacons[k]!==null)continue;
+  // Keep the true forward aperture and the first miss event. A player's
+  // own second approach can earn a missed marker, but never earn it twice.
+  if(f.beacons[k]===true)continue;
   const accept=planeMark(old,f,b);
-  if(accept!==null){f.beacons[k]=accept;mark(k,accept);}
+  if(accept===true||(accept===false&&f.beacons[k]===null)){f.beacons[k]=accept;mark(k,accept);}
  }
  f.park=f.ground&&Math.abs(x)<=STRIP.parkHalf&&z>=STRIP.parkA&&z<=STRIP.parkB&&Math.cos(f.yaw)>.992&&f.v<=.10&&(ridgeWheelSupports(f)?.wheels.every(w=>Math.abs(w.gap)<=.006)===true);
- return f.park&&i.interact?'parked':null;
+ // Keep the actual wheel-supported parking condition, but do not
+ // transfer an aircraft that the player is actively starting to roll.
+ return f.park&&i.interact&&!i.gas?'parked':null;
 }

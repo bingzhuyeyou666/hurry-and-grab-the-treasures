@@ -9,7 +9,7 @@
 <div id="practice-strip"><b>练习</b><span>不计正式成绩或奖励</span><i class="practice-steps" aria-hidden="true"><i></i><i></i><i></i></i></div>
 <div id="practice-berth-cue" hidden></div>
 <button id="scenario-rear-control" type="button" aria-label="查看车尾近景" aria-pressed="false" hidden><kbd id="scenario-rear-key" aria-hidden="true" hidden></kbd><span id="scenario-rear-label">车尾近景</span></button>
-<section id="flight-pointer-panel" hidden aria-label="飞机鼠标操控"><span id="flight-pointer-label" role="status"></span><button id="flight-pointer-button" type="button">获取鼠标</button></section><div class="panel" id="player"><div id="vehicle"></div><div id="speed"><b id="velocity"></b><span id="unit"> km/h</span></div><div class="tach" aria-hidden="true"><i id="tach-fill"></i></div><span class="entry" id="driver-row">载具耐久　<span id="driverHealth"></span></span><div class="bar" id="driver-bar-row"><i id="driverBar"></i></div><div id="engineState" hidden><b id="engineIcon" aria-hidden="true"></b><span id="engineText"></span></div></div><div class="panel" id="enemy"><span class="entry">目标距离</span><div id="gap"><b id="metres"></b> m</div><span id="enemyCargo"></span><span class="entry" id="enemy-hp">目标耐久　<span id="hp"></span></span><div class="bar" id="enemy-bar-row"><i id="hpbar"></i></div><span id="rival-stop-state" hidden></span><div id="bike-bearing-row" hidden><i id="bike-bearing-icon" aria-hidden="true"></i><span id="bike-bearing"></span><span id="bike-fork" hidden></span></div><div id="tidal-figures"></div></div>
+<section id="flight-pointer-panel" hidden aria-label="飞机鼠标操控"><span id="flight-pointer-label" role="status"></span><button id="flight-pointer-button" type="button">获取鼠标</button></section><div class="panel" id="player"><div id="vehicle"></div><div id="speed"><b id="velocity"></b><span id="unit"> km/h</span></div><div class="tach" aria-hidden="true"><i id="tach-fill"></i></div><span class="entry" id="driver-row"><span id="driver-condition-label">载具耐久</span>　<span id="driverHealth"></span></span><div class="bar" id="driver-bar-row"><i id="driverBar"></i></div><div id="engineState" hidden><b id="engineIcon" aria-hidden="true"></b><span id="engineText"></span></div></div><div class="panel" id="enemy"><span class="entry">目标距离</span><div id="gap"><b id="metres"></b> m</div><span id="enemyCargo"></span><span class="entry" id="enemy-hp">目标耐久　<span id="hp"></span></span><div class="bar" id="enemy-bar-row"><i id="hpbar"></i></div><span id="rival-stop-state" hidden></span><div id="bike-bearing-row" hidden><i id="bike-bearing-icon" aria-hidden="true"></i><span id="bike-bearing"></span><span id="bike-fork" hidden></span></div><div id="tidal-figures"></div></div>
 <section id="truck-instruments" aria-label="皮卡驾驶仪表" hidden>
 <div id="truck-view-actions">
 <button id="truck-rear-control" type="button" aria-label="查看车尾近景" aria-pressed="false" hidden><kbd id="truck-rear-key" hidden></kbd><span id="truck-rear-label">车尾近景</span></button>
@@ -41,7 +41,7 @@
 <button id="bike-view-control" type="button" aria-label="切到骑手视角"><kbd id="bike-view-key"></kbd><span id="bike-view-label">骑手视角</span></button>
 <div id="bike-speed-panel" hidden>
  <div class="bike-plate-speed"><b id="bike-speed-value"></b><span>km/h</span><span id="bike-motion" hidden></span></div>
- <div class="bike-plate-condition"><span>车况</span><b id="bike-integrity"></b><span class="bike-plate-track" aria-hidden="true"><i id="bike-integrity-fill"></i></span></div>
+ <div class="bike-plate-condition"><span id="bike-condition-label">车况</span><b id="bike-integrity"></b><span class="bike-plate-track" aria-hidden="true"><i id="bike-integrity-fill"></i></span></div>
 </div>
 </section>
 <section id="atv-instruments" aria-label="ATV 地面仪表" hidden>
@@ -49,6 +49,7 @@
 <div id="atv-speed-panel" hidden>
  <div class="atv-unit-name"><b id="atv-unit-vehicle">ATV</b> <span>地速</span></div>
  <div class="atv-speed-readout"><b id="atv-speed-value">—</b><span>km/h</span><span id="atv-motion" hidden></span></div>
+ <small id="atv-inspect-hint" hidden></small>
 </div>
 </section>
 <aside id="rival-inset" hidden aria-hidden="true"><span>对手动作</span></aside>

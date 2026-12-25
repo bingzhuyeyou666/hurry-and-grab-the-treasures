@@ -36,7 +36,7 @@ export async function makeScenario(renderer,definition){
  }
  slip.visible=false;scene.add(slip);
 
- let race=null,models=null,world=null,version=null,view='idle',elapsed=0,bank=0,mist=false,targetId=null,lastImage=null,eventRead=0,dropped=0,disposed=false,driverEye='chase',driverLensChoice='normal',rearCheck=false,attemptToken=null;
+ let race=null,models=null,world=null,version=null,view='idle',elapsed=0,bank=0,mist=false,targetId=null,lastImage=null,eventRead=0,dropped=0,disposed=false,driverEye='chase',driverLensChoice='normal',rearCheck=false,atvInspection=false,attemptToken=null;
  // Wait for all builders even on failure; no late asset insertion after release.
  const builds=await Promise.allSettled([initPhysics(),assemble(scene,options),buildWorld(scene)]);
  const failedBuild=builds.find(a=>a.status==='rejected');
@@ -45,24 +45,31 @@ export async function makeScenario(renderer,definition){
  const practice=id==='tidal-port'?definition.practiceMode:null;
  const Run=practice==='atv'?Race.atvPracticeClass():practice==='physical-pickup'?Race.physicalPickupPracticeClass():practice==='physical-ski'?Race.physicalSkiPracticeClass():Race;
  try{race=new Run(options)}catch(e){release(scene);throw e}
- function start(id,equipped={},find=()=>null,settings={}){if(disposed)throw Error('Map runtime has been released');race.reset();steering.release();attemptToken=practice?null:{air:{},land:{},sea:{}};world.resetVisual?.();if(practice==='physical-ski')race.startPractice({geometry:models.practiceSkiHull(),...world.physicalPracticeShore()});else if(practice)race.startPractice();else prepare?.(race,id,settings,definition.id==='tidal-port'?()=>({geometry:models.practiceSkiHull(),...world.physicalPracticeShore()}):definition.id==='white-reef-lagoon'?models.reefContactHull:definition.id==='polar-lantern-bay'?models.polarContactHull:definition.id==='ridge-reservoir'?models.ridgeContactHull:null);if(!practice&&settings.airControlMode==='keyboard')race.setKeyboardAir?.();models.paint(equipped,find);targetId=id;view='run';elapsed=bank=0;eventRead=0;dropped=0;driverEye='chase';driverLensChoice='normal';rearCheck=false;}
+ function start(id,equipped={},find=()=>null,settings={}){if(disposed)throw Error('Map runtime has been released');race.reset();steering.release();attemptToken=practice?null:{air:{},land:{},sea:{}};world.resetVisual?.();if(practice==='physical-ski')race.startPractice({geometry:models.practiceSkiHull(),...world.physicalPracticeShore(),lesson:definition.skiControlLesson===true});else if(practice==='atv')race.startPractice({lesson:definition.atvGateLesson===true});else if(practice)race.startPractice();else prepare?.(race,id,settings,definition.id==='tidal-port'?()=>({geometry:models.practiceSkiHull(),...world.physicalPracticeShore()}):definition.id==='white-reef-lagoon'?models.reefContactHull:definition.id==='polar-lantern-bay'?models.polarContactHull:definition.id==='ridge-reservoir'?models.ridgeContactHull:null);if(!practice&&settings.airControlMode==='keyboard')race.setKeyboardAir?.();models.paint(equipped,find);targetId=id;view='run';elapsed=bank=0;eventRead=0;dropped=0;driverEye='chase';driverLensChoice='normal';rearCheck=false;atvInspection=false;}
  function canDriverView(){return !disposed&&view==='run'&&Boolean(definition.driverView?.(race))}
  function switchDriverView(lensChoice='normal'){
   if(!canDriverView())return false;
   // Explicitly selecting a new forward view supersedes temporary rear
   // observation. Merely using the rear key still resumes the selected view.
-  closeRearCheck();
+  closeRearCheck();atvInspection=false;
   driverEye=driverEye==='chase'?'rider':'chase';
   if(driverEye==='rider')driverLensChoice=lensChoice;
   return true;
  }
+ function canInspectATV(){return id==='tidal-port'&&canDriverView()&&inputVehicle()==='atv'&&driverEye==='rider';}
+ function inspectATV(on){if(on!==true){atvInspection=false;return true;}if(!canInspectATV())return false;atvInspection=true;return true;}
  function canRearCheck(){return !disposed&&view==='run'&&Boolean(definition.rearCheck?.(race))&&rearCheckAvailable(race.v)}
- function toggleRearCheck(){if(!canRearCheck())return false;rearCheck=!rearCheck;return true}
+ function toggleRearCheck(){if(definition.rearHold===true||!canRearCheck())return false;rearCheck=!rearCheck;return true}
+ function holdRearCheck(on){
+  if(definition.rearHold!==true)return false;
+  if(on!==true)return closeRearCheck();
+  if(!canRearCheck())return false;rearCheck=true;return true;
+ }
  function closeRearCheck(){const old=rearCheck;rearCheck=false;return old}
  function choose(i){
   if(!practice&&view==='run'&&(!definition.availableRouteChoice||definition.availableRouteChoice(race)))race.choose(i);
  }
- function releaseControl(action){if(!disposed){if(action===undefined)closeRearCheck();steering.release(action);race?.releaseControl?.(action)}}
+ function releaseControl(action){if(!disposed){if(action===undefined){closeRearCheck();atvInspection=false;}steering.release(action);race?.releaseControl?.(action)}}
  function releaseHandoffSteering(action){
   // A distinct steering key, or its genuine release between fixed steps,
   // must also disarm Tide Port's own landing-direction latch. Only that
@@ -72,8 +79,24 @@ export async function makeScenario(renderer,definition){
    if(id==='tidal-port'&&race?.stage==='land')race.releaseControl?.(action);
   }
  }
- function pause(){if(view==='run'){closeRearCheck();steering.release();race.clearAirBoostRequest?.();view='paused';world.rivalLens?.hide();bank=0;return true}return false}
- function resume(){if(view==='paused'){view='run';bank=0;return true}return false}
+ function pause(){if(view==='run'){closeRearCheck();atvInspection=false;steering.release();race.clearAirBoostRequest?.();view='paused';world.rivalLens?.hide();bank=0;return true}return false}
+ // A true unsupported practice fall already freezes the pickup. Expose
+ // that unrecoverable state as a practice-only retry, not an official loss.
+ function lessonTerminal(){return practice==='physical-ski'&&definition.skiControlLesson===true&&!!race?.skiLesson?.read().outcome||practice==='atv'&&definition.atvGateLesson===true&&!!race?.atvLesson?.read().outcome;}
+ function practiceRetryReady(){return !disposed&&view==='paused'&&(practice==='physical-pickup'&&race.pickupFell===true||lessonTerminal())}
+ function restartSkiControlPractice(equipped={},find=()=>null){
+  if(disposed||view!=='paused'||practice!=='physical-ski'||definition.skiControlLesson!==true)return false;
+  start(null,equipped,find);return true;
+ }
+ function restartATVGatePractice(equipped={},find=()=>null){
+  if(disposed||view!=='paused'||practice!=='atv'||definition.atvGateLesson!==true)return false;
+  start(null,equipped,find);return true;
+ }
+ function retryFailedPractice(equipped={},find=()=>null){
+  if(!practiceRetryReady())return false;
+  start(null,equipped,find);return true;
+ }
+ function resume(){if(view==='paused'&&!practiceRetryReady()){view='run';bank=0;return true}return false}
  function parkedTransferAttempt(){
   if(disposed||view!=='run'||!attemptToken)return null;
   const phase=race.stage;
@@ -81,7 +104,7 @@ export async function makeScenario(renderer,definition){
   const state=project(race);
   // Use precisely the real parked condition displayed by the map. Tide
   // Port's automatic land handoff does not expose a manual truck park.
-  const ready=phase==='air'?state?.flight?.park:state?.truck?.park||state?.driving?.park;
+  const ready=phase==='air'?state?.flight?.park:state?.truck?.park||state?.driving?.park||id==='tidal-port'&&state?.manualDock?.ready;
   return ready?attemptToken[phase]:null;
  }
  function marineItemAttempt(){
@@ -130,7 +153,9 @@ export async function makeScenario(renderer,definition){
    observe?.(race);
   }
   if(race.done)view=race.stage==='won'&&race.tagged===true?'won':'lost';
+  else if(practice==='physical-pickup'&&race.pickupFell===true||lessonTerminal())pause();
   if(!canDriverView())driverEye='chase';
+  if(!canInspectATV())atvInspection=false;
   if(rearCheck&&!canRearCheck())closeRearCheck();
  }
  function requestAirBoost(brake){
@@ -140,7 +165,11 @@ export async function makeScenario(renderer,definition){
  function draw(aspect,reduce=false,quality='standard',flightObservation=null,followRoll=false){
   if(disposed||view==='idle')return;
   cam.aspect=aspect;cam.near=defaultNear;const tick=reduce?0:elapsed;
-  lastImage=models(cam,race,view,tick,targetId,reduce,driverEye,driverLensChoice,rearCheck,flightPointerSeat()?flightObservation:null);
+  const viewArgs=[cam,race,view,tick,targetId,reduce,driverEye,driverLensChoice,rearCheck,flightPointerSeat()?flightObservation:null];
+  // Only an active ATV glance adds a presentation argument. Other
+  // scenario/flight renderer calls retain their existing signature.
+  if(atvInspection&&canInspectATV())viewArgs.push(true);
+  lastImage=models(...viewArgs);
   // Add presentation roll only to the existing external camera; the cockpit
   // and the independent Shift view retain their own orientation.
   const airBody=race.fly??race.ridgePlane??race.reefPlane??race.polarPlane;
@@ -168,6 +197,7 @@ export async function makeScenario(renderer,definition){
   return {id,...(practice?{practice}:{}),view,t:race.t,left:Math.max(0,limit-race.t),limit,v:race.v,phase:race.stage,s:race.s,passes:race.passes,strikes:race.strikes,
    land:race.land,sea:race.sea,preferLand:race.preferLand,preferSea:race.preferSea,hit:race.hit?.id||null,location:race.location,dropped,
    ...project(race),handoffSteerHeld:view==='run'&&(race.stage==='land'||race.stage==='sea')?steering.read():0,...(definition.driverView?{driverEye,driverViewAvailable:canDriverView()}:null),
+   ...(id==='tidal-port'&&inputVehicle()==='atv'?{atvInspection:{available:canInspectATV(),active:atvInspection&&canInspectATV()}}:null),
    ...(definition.rearCheck?{rearCheck:{active:rearCheck,available:canRearCheck()}}:null)}
  }
  function result(){
@@ -177,7 +207,7 @@ export async function makeScenario(renderer,definition){
   return {outcome:won?'won':'lost',reason,timeMs:Math.round(race.t*1000),
    ...(won?{locationId:locate(race)}:{})}
  }
- return {id,start,choose,releaseControl,releaseHandoffSteering,flightPointerSeat,requestAirBoost,inputVehicle,pause,resume,update,draw,drain,dispose,modelState,result,version,definition,parkedTransferAttempt,marineItemAttempt,canDriverView,switchDriverView,canRearCheck,toggleRearCheck,closeRearCheck,toggleFog:()=>mist=!mist,fog:()=>mist,
+ return {id,start,choose,releaseControl,releaseHandoffSteering,flightPointerSeat,requestAirBoost,inputVehicle,pause,resume,practiceRetryReady,retryFailedPractice,restartSkiControlPractice,restartATVGatePractice,update,draw,drain,dispose,modelState,result,version,definition,parkedTransferAttempt,marineItemAttempt,canDriverView,switchDriverView,canInspectATV,inspectATV,canRearCheck,toggleRearCheck,holdRearCheck,closeRearCheck,toggleFog:()=>mist=!mist,setFog:on=>mist=on===true,fog:()=>mist,
   suggested:mode=>pilot(race,mode),
   debug:()=>({...race.snapshot(),...modelState(),dimensions:[renderer.domElement.width,renderer.domElement.height],engine:version,paint:models.paintState(),cargo:lastImage?.cargo??null,physicalRivalDraw:lastImage?.physicalRivalDraw??null,tidalWreckVisual:lastImage?.wreck??null,motion:lastImage?.motion??null,atvMount:lastImage?.atvMount??null,quad:lastImage?.quad??false,mounted:lastImage?.seat??false,...(definition.driverView?{driverShot:lastImage?.driverShot??null}:null),relief:world.relief?.(),interceptView:world.interceptView?.()??null,...(world.ridgeWake?{ridgeWake:world.ridgeWake()}:null),...(definition.rearCheck&&lastImage?{rearCamera:{eye:cam.position.toArray(),forward:cam.getWorldDirection(new T.Vector3()).toArray(),near:cam.near,fov:cam.fov}}:null),rivalTurn:lastImage?.rivalTurn??0,rivalAct:lastImage?.rivalAct??null,rivalInset:lastImage?.rivalInset??null,draws:lastImage?.mainDraws??renderer.info.render.calls})}
 }

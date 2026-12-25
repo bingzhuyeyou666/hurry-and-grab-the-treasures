@@ -1,3 +1,4 @@
+import {physicalGap,pursuitCandidate} from '../maps/sea-pursuit.mjs'
 import {airBoostText} from '../arcade-air-boost.mjs'
 import {buildWorld} from './art.mjs'
 import {assemble} from './fleet.mjs'
@@ -42,12 +43,19 @@ export const polar=Object.freeze({
  project:r=>{
   const f=r.rival(),ph=r.stage,activeRoad=r.polarTruck?r.activeRoad:r.land;
   const k=r.polarSki;
+  const identified=ph==='sea'&&r.confirmed===true&&r.pursuit;
+  const nearby=identified?pursuitCandidate(r.pursuit,r.location.x):null;
+  const pursuitIdentity=nearby?{different:nearby!==f,nearby:nearby.symbol+' '+nearby.code,verified:f.symbol+' '+f.code}:null;
+  // Keep the longitudinal objective for the existing scan/route logic.
+  // The HUD's target distance is the known real carrier's world gap,
+  // even if the player steered through open water without choosing a lane.
+  const objectiveDistance=identified?physicalGap(f,{x:r.location.x,s:r.s}):null;
   const bearing=k&&r.confirmed?Math.atan2(-(f.x-r.location.x),f.s-r.s)-r.location.yaw:null;
   const craft=k?{heading:(Math.round(-k.yaw*180/Math.PI)+360)%360,ground:k.groundSpeed,depth:null,pierBack:k.pierBack?.mode??null,
    bearing:bearing===null?null:Math.atan2(Math.sin(bearing),Math.cos(bearing))}:null;
   const plane=ph==='air'?r.polarPlane:null;
   return {craft,activeRoad,contactFinish:r.physicalFinish,physicalRecovery:r.collisionRecoveryRead(),fixtureAhead:k?polarFixtureLookahead(r):null,truck:r.polarTruck?{park:polarCanDock(r),contact:r.polarTruck.contact,backing:r.v<-.04,rearAirframe:r.hit?.id==='parked-player-airframe'&&r.hit.sign<0}:null,flight:plane?{...polarFlightAdvice(plane),speed:plane.v,vertical:plane.dy,boost:r.boostRead()}:null,
-   cockpitPose:plane?{pitch:plane.pitch,bank:plane.bank,routeText:'真信标 '+r.passes+'/3'}:null,flightFailure:r.flightFailure,d:r.d,branch:r.branch,nextRing:r.marks.length,side:r.offset,height:r.height,timeInStage:r.timeInStage,foeX:f.x,pursuit:r.pursuitRead(),recoveryPath:r.recoveryPath,x:r.location.x,objective:r.sea?f.s-r.s:null,
+   cockpitPose:plane?{pitch:plane.pitch,bank:plane.bank,routeText:'真信标 '+r.passes+'/3'}:null,flightFailure:r.flightFailure,d:r.d,branch:r.branch,nextRing:r.marks.length,side:r.offset,height:r.height,timeInStage:r.timeInStage,foeX:f.x,pursuit:r.pursuitRead(),pursuitIdentity,objectiveDistance,recoveryPath:r.recoveryPath,x:r.location.x,objective:r.sea?f.s-r.s:null,
    name:ph==='land'&&activeRoad?label[activeRoad]:ph==='sea'&&r.sea?label[r.sea]:ph==='sea'&&r.polarSki?'开阔水面':stageName[ph],
    token:r.token,confirmed:r.confirmed,decodeProgress:r.decodeProgress,decoySeen:r.decoySeen,mark:f.mark,symbol:f.symbol,code:f.code,
    caution:r.caution,bonus:r.bonus,anchorLit:r.anchorLit,anchorPassed:r.anchorPassed,wind:r.wind,altitude:r.location.y,
@@ -61,7 +69,7 @@ export const polar=Object.freeze({
   const boostMenu=airBoostText(a.flight?.boost,key('boost'));if(boostMenu)status+=' · '+boostMenu;
   let routes=null,notes=null,choice=1,hint='',warning='';
   if(sea&&a.physicalRecovery?.contact)return {status:'目标艇已停机 · 等两艇停稳',warning:'已确认实碰 · 目标艇失效，待两艇停稳后回收',routes,notes,choice,critical:true};
-  if(sea&&a.contactFinish&&a.pursuit?.ready&&!a.hit&&a.confirmed)return {status,warning:(a.pursuit.hp===0?'目标已失力':'已两次减速')+' · 对准目标艇，在可通航水面缓速贴到艇身',routes,notes,choice,critical:true};
+  if(sea&&a.contactFinish&&a.pursuit?.ready&&!a.hit&&a.confirmed&&!a.pursuitIdentity?.different)return {status,warning:(a.pursuit.hp===0?'目标已失力':'已两次减速')+' · 对准目标艇，在可通航水面缓速贴到艇身',routes,notes,choice,critical:true};
   if(air&&a.flight){
    const f=a.flight;
    hint=f.park?'已停稳 · '+key('interact')+' 离机换乘':f.ground?'青框内 '+key('brake')+' 刹停':f.near?polarRunwayCue(f,key):

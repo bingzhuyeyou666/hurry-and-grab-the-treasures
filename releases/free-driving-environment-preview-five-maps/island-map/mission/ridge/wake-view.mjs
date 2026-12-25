@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {RidgeWakeHistory,WAKE46} from './wake-history.mjs';
+import {RidgeWakeHistory,WAKE46,ridgeWakeTick} from './wake-history.mjs';
 const vertexShader=`
 attribute vec4 wash;
 varying vec2 vPatch,vWorld;
@@ -54,13 +54,13 @@ export function ridgeWake(scene){
  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.visible=false;mesh.frustumCulled=false;mesh.count=0;mesh.renderOrder=2;
  scene.add(mesh);
  const mat=new T.Matrix4(),sc=new T.Vector3();
- let lastTick=-2,lastCount=-1,lastLow=false,lastReduce=false;
+ let lastTick=-2,lastCount=-1,lastLow=false,lastReduce=false,lastEngaged=false;
  function draw(r,mist,quality,reduce){
-  const low=quality==='low', tick=r.ticks, afloat=r.stage==='sea';
+  const low=quality==='low',tick=ridgeWakeTick(r),afloat=r.stage==='sea';
   m.uniforms.mist.value=+mist;m.uniforms.steady.value=+reduce;
   if(!afloat){mesh.visible=false;mesh.count=0;lastTick=-2;return;}
-  if(lastTick===tick&&lastCount===trail.emitted&&lastLow===low&&lastReduce===reduce)return;
-  lastTick=tick;lastCount=trail.emitted;lastLow=low;lastReduce=reduce;
+  if(lastTick===tick&&lastCount===trail.emitted&&lastLow===low&&lastReduce===reduce&&lastEngaged===trail.engaged)return;
+  lastTick=tick;lastCount=trail.emitted;lastLow=low;lastReduce=reduce;lastEngaged=trail.engaged;
   let count=0;
   for(let i=0;i<WAKE46.cap;i++){
    const s=trail.at(tick,i);if(!s)continue;

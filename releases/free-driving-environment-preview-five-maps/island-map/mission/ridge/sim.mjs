@@ -5,7 +5,7 @@ import {createHeldFlightEnergy} from '../keyboard-led-flight.mjs'
 import {canBoostRidgeCraft} from './ridge-world-flight.mjs'
 import {beginRidgeTruck,clearRidgeTruck,moveRidgeTruck,ridgeRoadColliders,ridgeTruckCanPark} from './ridge-free-pickup.mjs'
 import {releaseBrakeIntent} from '../maps/free-pickup-brake-intent.mjs';
-import {fitRidgeDockAndBuoys,startRidgeSki,clearRidgeSki,moveRidgeSki,ridgeLakeFlow,ridgeSkiTouchesBank} from './ridge-world-ski.mjs'
+import {fitRidgeDockAndBuoys,startRidgeSki,clearRidgeSki,moveRidgeSki,ridgeLakeFlow,ridgeSkiTouchesBank,releaseRidgeSkiEscape} from './ridge-world-ski.mjs'
 import {initialRidgeCraft,flightStation,flightAdvice,stepRidgeCraft} from './ridge-world-flight.mjs'
 import {beginPursuit,fleetPose,advancePursuit,catchWindow,pursuedExit,pursuitHint} from '../maps/sea-pursuit.mjs'
 import R from '@dimforge/rapier3d-compat'
@@ -52,7 +52,7 @@ export class Race{
  reset(){
   this.airBoost?.release();this.keyboardAir=false;this.airBoost=this.freeFlight?createAirBoost(AIR_BOOST_PROFILE.ridge):null;
   recovery.clear(this);this.physicalFinish=false;this.ridgeRecoveryShell=null;
-  this.pursuit=null;this.recoveryPath=null;clearRidgeSki(this);this.lastSkiImpact=null;clearRidgeTruck(this);this.actualDock=null;
+  this.pursuit=null;this.recoveryPath=null;this.terminalView=null;this.parkedTruckView=null;clearRidgeSki(this);this.lastSkiImpact=null;clearRidgeTruck(this);this.actualDock=null;
   this.unload();this.stage='air';this.branch='air';this.t=this.ticks=this.s=this.d=0;this.v=21;this.offset=this.height=this.steer=this.vertical=0;this.timeInStage=0;
   this.hit=null;this.strikes=0;this.passes=0;this.marks=[];this.events=[];this.preferLand='scenic';this.preferSea='quiet';
   this.land=this.sea=null;this.tagged=false;this.wind={along:0,across:0,phase:0};this.skid=0;this.location=point('air',0);this.s=-this.location.z;
@@ -67,6 +67,7 @@ export class Race{
  releaseControl(action){
   if(action===undefined)this.airBoost?.clearPending();
   if(this.ridgeTruck&&(action===undefined||action==='brake')){this.ridgeTruck.arm=0;releaseBrakeIntent(this.ridgeTruck.brakeIntent);}
+  releaseRidgeSkiEscape(this,action);
  }
  get done(){return ['won','lost'].includes(this.stage)}
  unload(){
@@ -87,6 +88,14 @@ export class Race{
   this.world.step()
  }
  enter(stage){
+  // Loss unloads the Rapier body but keeps Ridge's actual presentation
+  // states. Preserve the phase and animation time rather than guess a seat
+  // from the road selected before the timeout.
+  if(stage==='lost')this.terminalView=Object.freeze({stage:this.stage,timeInStage:this.timeInStage});
+  if(stage==='dock'){
+   const p=this.ridgeTruck;
+   this.parkedTruckView=Object.freeze(p?{spin:p.spin,steer:p.steer,v:p.v,pitch:p.pitch}:{spin:-this.d/.211,steer:0});
+  }
   if(stage!=='air')this.airBoost?.release();
   this.stage=stage;this.timeInStage=0;this.event(stage);this.unload();
   if(stage==='dock')clearRidgeTruck(this);

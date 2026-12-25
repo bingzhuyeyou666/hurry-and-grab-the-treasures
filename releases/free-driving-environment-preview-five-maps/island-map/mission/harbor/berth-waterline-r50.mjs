@@ -1,6 +1,8 @@
 import {wood50} from './quay-timber-r50.generated.mjs';
 
-// Art-only shared footprint: no use in collision, spawn, clocks or raster.
+// Original berth geometry. The deck remains visual; the individually
+// authored load-bearing pile coordinates also serve actual ski contact.
+// None of these coordinates change spawn, clocks or raster.
 export const BERTHS50=Object.freeze([
  Object.freeze({x:749,start:435.72,baseEnd:441.70,end:443.01}),
  Object.freeze({x:754,start:435.72,baseEnd:441.70,end:445.01})

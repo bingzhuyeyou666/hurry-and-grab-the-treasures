@@ -2,6 +2,13 @@
    a fabricated transmission or round-trip from the DOM; the main loop owns it. */
 import {pickupBearing} from './truck-instruments.mjs';
 const finite=Number.isFinite;
+// Mechanical-only practice has a real dynamic body and measured support
+// rays, but deliberately no damage/HP simulation. Report only that data.
+export function mechanicalBikeReadout(pose,scale){
+ const speedKmH=finite(pose?.groundSpeed)&&finite(scale)&&scale>0?Math.round(Math.max(0,pose.groundSpeed)*scale):null;
+ const support=pose?.steps>0&&Array.isArray(pose.tire)&&pose.tire.length<=2?pose.tire.filter(t=>finite(t.load)&&t.load>0).length:null;
+ return {speedKmH,support,label:support===null?'—':support+'/2',fill:support===null?0:support*50};
+}
 export function bikeDisplay({speedKmH,hp,bearing,stalled,reversing,braking,nextRoad}={}){
   const val=finite(speedKmH)&&speedKmH>=0?Math.round(speedKmH):null;
   const health=finite(hp)?Math.round(Math.max(0,Math.min(100,hp))):null;
@@ -13,7 +20,7 @@ export function bikeDisplay({speedKmH,hp,bearing,stalled,reversing,braking,nextR
 export function createBikeInstruments(doc,onSwitch){
   const id=k=>doc.getElementById(k);
   const root=id('bike-instruments'),button=id('bike-view-control'),keycap=id('bike-view-key'),label=id('bike-view-label');
-  const panel=id('bike-speed-panel'),speed=id('bike-speed-value'),motion=id('bike-motion'),integrity=id('bike-integrity'),fill=id('bike-integrity-fill');
+  const panel=id('bike-speed-panel'),speed=id('bike-speed-value'),motion=id('bike-motion'),integrity=id('bike-integrity'),fill=id('bike-integrity-fill'),conditionLabel=id('bike-condition-label');
   const nav=id('bike-bearing-row'),bearing=id('bike-bearing'),arrow=id('bike-bearing-icon'),fork=id('bike-fork');
   const text=(e,v)=>{if(e.textContent!==v)e.textContent=v};
   const hidden=(e,v)=>{if(e.hidden!==v)e.hidden=v};
@@ -33,9 +40,12 @@ export function createBikeInstruments(doc,onSwitch){
     hidden(panel,!rider);
     if(!rider)return;
     const d=bikeDisplay(next), targetDirection=d.direction.id==='unknown'?'方位不明':d.direction.text;
-    text(speed,d.speed);text(integrity,d.health===null?'—':d.health+'%');
-    if(fill.style.width!==(d.health??0)+'%')fill.style.width=(d.health??0)+'%';
-    data(panel,'low',String(d.health!==null&&d.health<=32));data(panel,'action',d.motion);
+    const mechanical=next.mechanical??null;
+    text(speed,d.speed);text(integrity,mechanical?mechanical.label:d.health===null?'—':d.health+'%');
+    if(conditionLabel)text(conditionLabel,mechanical?'接地轮数':'车况');
+    const width=(mechanical?mechanical.fill:(d.health??0))+'%';
+    if(fill.style.width!==width)fill.style.width=width;
+    data(panel,'low',String(mechanical?mechanical.support!==null&&mechanical.support<2:d.health!==null&&d.health<=32));data(panel,'action',d.motion);
     text(motion,d.motionName);hidden(motion,!d.motionName);
     text(bearing,targetDirection);data(arrow,'sector',d.direction.id);
     const degrees=d.direction.degrees+'deg';

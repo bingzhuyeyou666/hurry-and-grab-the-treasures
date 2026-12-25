@@ -56,6 +56,11 @@ export function observeWaterway(r,raw,yaw){
  if(proposed!==q.side){q.side=proposed;q.ticks=0;}
  if(++q.ticks>=CHANNEL_CONFIRM){r.activeWaterway=proposed;q.side=null;q.ticks=0;}
 }
+// The first fork choice is historical. A free boat can lawfully commit to
+// the other inlet before entering the real channel. Store the verified
+// waterway actually traversed (retained through the merge and recovery).
+// Legacy runs with no physical channel confirmation keep the old fallback.
+export const recoveredTidalLocation=r=>(r.activeWaterway??r.sea)==='lock'?'sea:tidal-inner':'sea:tidal-outer';
 const smooth=t=>{const a=Math.max(0,Math.min(1,t));return a*a*(3-2*a)};
 function eastQuayRetreat(raw,dx,dz){
  // This solid runs either side of the launch station. Bound its existing

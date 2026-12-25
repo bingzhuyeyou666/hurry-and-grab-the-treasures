@@ -33,6 +33,7 @@ export const reef=Object.freeze({
  failureText:(r,scene)=>scene?.airFailure==='wing-touch'?'机翼碰到白礁跑道。进场先回正、缓降并刹停青框内；可用同一藏品重试。':scene?.airFailure?'未在白礁长跑道安全停稳。对正跑道、缓降并刹停在青框内后下机，可用同一藏品重试。':null,
  label:'白礁泻湖',number:'04',
  ride:{speed:{0:32,2:[16,14.4],5:[17.4,18.3]},purpose:{0:'自己转向和升降，实际穿标，进入跑道停稳后换乘。',2:'按自己的方向行驶，湿沙减速，蓝标坡道可驶上高架。',5:'从泻湖栈桥自行转艇艏；低水深会托底，标柱有实体底座，外圈更深。'}},
+ rearHold:true,rearCheck:r=>r.stage==='land'&&!!r.reefTruck&&r.freeLand,
  driverView:r=>(r.stage==='air'&&r.freeFlight===true&&Boolean(r.reefPlane))||(r.stage==='land'&&!!r.reefTruck&&r.freeLand)||(r.stage==='sea'&&!!r.reefSki),
  pace:{air:32,truck:16,ski:18.3},inputs:['gas','brake','left','right','up','down','interact','jam','action'],
  controls:({jam,action,gas,brake,left,right,up,down,interact,climb=up,descend=down}={})=>({jam,action,gas,brake,left,right,climb,descend,interact}),
@@ -61,7 +62,7 @@ export const reef=Object.freeze({
    routes=['○ 内礁进场','◇ 外沙洲进场'];notes=['左侧圆形；选择只改提示，不转向。','右侧菱形；选择只改提示，不转向。'];choice=a.preferAir==='airReef'?1:2;
    hint=a.flight?key('left')+'/'+key('right')+' 转向 · '+key('up')+'/'+key('down')+' 升降 · 飞进真正航标':'低空进场 · 前段选航线';
   }else if(a.truck&&a.s>201){
-   if(a.truck.park)hint='B2 已停稳 · '+key('interact')+' 下车登艇';
+   if(a.truck.park)hint='B2 青框就位 · 松开 '+key('gas')+'，按 '+key('interact')+' 下车登艇';
    else{
     // This is actionable recovery, not the optional driving tutorial:
     // avoid falling through to generic throttle on a stopped truck.
@@ -77,7 +78,7 @@ export const reef=Object.freeze({
    routes=['◇ 窄礁口','○ 外圈深渠'];notes=['绕红菱形标和三道浅脊，出礁更近。','路更长，水更深；沿圆环指示走。'];choice=a.preferSea==='reef'?1:2;hint=a.craft?'选水道仅导航 · '+key('left')+'/'+key('right')+' 转艇艏':'按航标选择水道';
   }else if(ph==='air'&&a.flight){
    const f=a.flight;
-   hint=f.park?'已停稳 · '+key('interact')+' 离机换乘':f.ground?'青框在前 · '+key('brake')+' 刹停':f.near?'跑道在前 · '+key('down')+' 缓降 · '+key('brake')+' 减速':
+   hint=f.park?'青框就位 · 松开 '+key('gas')+'，按 '+key('interact')+' 离机换乘':f.ground?'青框在前 · '+key('brake')+' 刹停':f.near?'跑道在前 · '+key('down')+' 缓降 · '+key('brake')+' 减速':
     f.index>=0?'按 '+key('left')+'/'+key('right')+' 对准第 '+(f.index+1)+' 标 · 参考高度 '+Math.round(f.desiredY)+' u':'转向寻找跑道';
   }else if(ph==='air'){
    const mark=rings[a.nextRing],dx=(mark?.lane??0)-a.side;

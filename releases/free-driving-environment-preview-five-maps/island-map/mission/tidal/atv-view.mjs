@@ -4,7 +4,8 @@ import high from './assets/trail-atv.glb'
 import hero from './assets/hero-atv.glb'
 import {SCALE,WHEEL_NAMES} from './atv-physics.mjs'
 import {V} from './routes.mjs'
-import {trialSolids,GATE_S,SLOT_X,TRIAL_DETOUR_X} from './atv-course.mjs'
+import {bindATVCluster} from './atv-physical-cluster.mjs'
+import {trialSolids,GATE_S,SLOT_X,TRIAL_DETOUR_X,ATV_GATE_GUIDE} from './atv-course.mjs'
 const v=(...a)=>new T.Vector3(...a);
 const paint=(color,roughness=.66)=>new T.MeshStandardMaterial({color,roughness});
 export async function bindATV(scene,unpack=x=>x.buffer){
@@ -16,13 +17,14 @@ export async function bindATV(scene,unpack=x=>x.buffer){
  }
  const get=n=>machine.getObjectByName(n);
  const wheels=WHEEL_NAMES.map(get), origins=wheels.map(w=>w.position.clone()),saddle=get('seat_driver');
+ const instrument=bindATVCluster(machine);
  const q=new T.Quaternion;
  function seat(){
   saddle.getWorldQuaternion(q);
   return {p:saddle.getWorldPosition(v()).add(v(0,.013,0).applyQuaternion(q)),q:q.clone(),scale:SCALE}
  }
  return {
-  machine,rider,seat,
+  machine,rider,seat,instrument,
   hide(){machine.visible=rider.visible=false},
   place(p,atv=null,mounted=false){
    machine.visible=true;machine.position.set(p.x,p.y,p.z);
@@ -67,7 +69,7 @@ export function buildTrialGate(scene){
    const r=block(.18,.006,.10,x+.055,V+.006,z-.054,mat,false);r.rotation.y=-.67
   }
   const y=V+.018;
-  for(const d of [-.34,.34])block(.022,.008,4.8,x+d,y,-GATE_S+4.0,charcoal,false)
+  for(const d of [-ATV_GATE_GUIDE.half,ATV_GATE_GUIDE.half])block(.022,.008,ATV_GATE_GUIDE.length,x+d,y,-ATV_GATE_GUIDE.s,charcoal,false)
  }
  return group
 }

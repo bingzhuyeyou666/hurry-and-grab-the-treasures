@@ -1,4 +1,7 @@
 import {Mission} from './rules.mjs';
+import {roads} from '../routes.js';
+import {possibleRivalJoin,rivalJoinSpec,startRivalJoin,advanceRivalJoin,rivalJoinRemaining,rivalLanePose} from './rival-road-join.mjs';
+import {pickupRepairWheelContact,repairContactStillNear} from './repair-pickup-contact.mjs';
 import {pulseGate} from './sea-contact.mjs';
 import {OBSTACLES} from './course.mjs';
 import {SOLIDS,overlap} from './free-dock-drive.mjs';
@@ -45,10 +48,10 @@ export class WorldPickupMission extends Mission{
   this.worldPickup=true;this.applyPose();
  }
  landScanTargets(){
-  const eligible=super.landScanTargets(),p=this.worldPickup?this.chassis?.read():null;
+  const eligible=super.landScanTargets(),p=this.worldPickup?this.chassis?.read():this.worldBike?this.bike?.read():null;
   if(!p||!eligible.length)return eligible;
   // Keep the old road range and bypass guidance, then reject an entire
-  // obstacle footprint behind the actual freely steered pickup. Use this
+  // obstacle footprint behind the current freely steered land vehicle. Use this
   // same list during an already running scan; its timer is untouched.
   const fx=Math.sin(p.h),fz=Math.cos(p.h);
   return eligible.filter(s=>{
@@ -72,13 +75,68 @@ export class WorldPickupMission extends Mission{
   const p=this.player,w=this.chassis.read(),n=this.roadGuide.find(w,p.road);
   // This is the only write to the live player body in the new land phase.
   // The curve is queried afterwards for HUD and foe guidance, never posed on.
-  p.p.set(w.x,w.y+.032,w.z);p.heading=w.h;p.speed=w.speed;p.roll=w.roll;p.frontSteer=w.wheel;
+  p.p.set(w.x,w.y+.032,w.z);p.heading=w.h;p.speed=w.speed;p.roll=w.roll;p.frontSteer=w.wheel;p.pickupWheelTravel=w.wheelTravel;
   if(n){
    p.road=n.road;p.reverse=n.reverse;p.cursor=p.reverse?n.len-n.s:n.s;
    p.lateral=p.reverse?-n.lateral:n.lateral;this.worldNav=n;
   }else this.worldNav=null;
   this.stalled=w.stalled;this.worldState=w;
   return w;
+ }
+ // NPC only: the original player chassis, captured health, proximity
+ // coefficients, road selection and timer are untouched.
+ rivalJoinLeft(a){return a.rivalJoin?rivalJoinRemaining(a.rivalJoin):null;}
+ rivalJoinGround(p,y){
+  const g=this.physicalGround.support(p,y);
+  if(g.id)return g;
+  const obstruct=streetCargo.find(o=>local(p,o)<3.6&&overlap(p,o));
+  return obstruct?{id:obstruct.id,y}:g;
+ }
+ roadPose(a){
+  // A stopped actor on a real connector cannot be repositioned onto the
+  // old incoming road by the legacy pose helper.
+  if(a===this.enemy&&a.rivalJoin)return;
+  return super.roadPose(a);
+ }
+ roadTick(a,dist,select=0){
+  if(a!==this.enemy||a.kind!==2||!this.physicalGround)return super.roadTick(a,dist,select);
+  if(!(dist>0))return a.rivalJoin?false:super.roadTick(a,dist,select);
+  const check=(p,y)=>this.rivalJoinGround(p,y);
+  let d=dist,j=a.rivalJoin,seconds=DT;
+  if(!j){
+   const possible=possibleRivalJoin(a.road,a.reverse);
+   if(!possible||a.cursor+dist<possible.entry||a.cursor>possible.entry+.08||a.joinRejected===possible.from)return super.roadTick(a,dist,select);
+   const choices=this.roadOptions(a),next=choices[select%choices.length],node=this.roadEnd(a);
+   const spec=next?rivalJoinSpec(a.road,a.reverse,next,next[1]===node):null;
+   if(!spec)return super.roadTick(a,dist,select);
+   const prefix=Math.max(0,spec.entry-a.cursor);
+   if(prefix>0)super.roadTick(a,prefix,select);
+   // Estimate the real existing incoming road curvature for the initial
+   // mechanical wheel, instead of an arbitrary instantaneous angle.
+   const prev=rivalLanePose(a.road,a.reverse,a.cursor-.035,a.lateral),
+    future=rivalLanePose(a.road,a.reverse,a.cursor+.035,a.lateral);
+   const arc=Math.atan2(Math.sin(future.h-prev.h),Math.cos(future.h-prev.h));
+   a.rivalWheel=Math.atan((1.72+1.76)*.394*arc/Math.max(.001,Math.hypot(future.x-prev.x,future.z-prev.z)));
+   j=startRivalJoin(spec,a,check);
+   d=Math.max(0,dist-prefix);seconds=DT*d/dist;
+   if(!j){
+    a.joinRejected=spec.from;
+    // Preserve the existing route in any still unqualified geometry.
+    return d>0?super.roadTick(a,d,select):false;
+   }
+   a.rivalJoin=j;
+   if(!d)return false;
+  }
+  const out=advanceRivalJoin(j,a,d,seconds,check);a.rivalJoin=out.join;
+  if(out.p){a.p.set(out.p.x,out.p.y,out.p.z);a.heading=out.p.h;}
+  a.rivalWheel=out.join.wheel;
+  if(out.blocked){a.speed=0;return false;}
+  if(out.done){
+   // Metadata describes the already real body; do not assign a new pose.
+   a.road=out.done.road;a.reverse=out.done.reverse;a.cursor=out.done.cursor;
+   a.lateral=out.done.lateral;a.rivalJoin=null;
+  }
+  return false;
  }
  advanceRival(player){
   if(this.enemyAtDock)return true;
@@ -101,11 +159,19 @@ export class WorldPickupMission extends Mission{
   }else if(e?.type==='restarted'){
    this.counts.restarted++;this.emit(e.type,{contact:e.contact});
   }
-  if(Math.abs(w.y-3)<.42&&!this.carried){
-   const item=streetKits.find(o=>!this.taken.has(o.id)&&touchingItem(prior,w,o));
-   if(item){
-    this.carried=item.type;this.taken.add(item.id);this.counts.picked++;
+  if(this.fullNotice){
+   const previous=streetKits.find(o=>o.id===this.fullNotice);
+   if(!previous||this.taken.has(previous.id)||!repairContactStillNear(w,previous))this.fullNotice='';
+  }
+  if(Math.abs(w.y-3)<.42){
+   const item=streetKits.find(o=>!this.taken.has(o.id)&&(touchingItem(prior,w,o)||pickupRepairWheelContact(prior,w,o)));
+   if(item&&!this.carried){
+    this.carried=item.type;this.taken.add(item.id);this.counts.picked++;this.fullNotice='';
     this.emit('item-pick',{item:item.type,id:item.id});
+   }else if(item?.type==='repair'&&this.fullNotice!==item.id){
+    // The physical case remains exactly where it was; one notice per real
+    // continuous approach, even if both actual tires pass through it.
+    this.fullNotice=item.id;this.emit('item-refused',{cause:'occupied'});
    }
   }
   this.dockReady=secureDockPose(w);
@@ -124,7 +190,9 @@ export class WorldPickupMission extends Mission{
    return;
   }
   if(arrived&&this.jam===0){this.enemyAtDock=true;this.emitOnce('enemy-at-dock');}
-  if(this.enemyAtDock&&this.dockReady&&!wasStalled&&edge('interact')){
+  // Match the existing free pickup drill: an active, unopposed throttle
+  // is not a parking confirmation, even during a real reversal through zero.
+  if(this.enemyAtDock&&this.dockReady&&!wasStalled&&edge('interact')&&(!input.gas||input.brake)){
    this.releaseWorldInput();this.setStage('dock');
   }
  }

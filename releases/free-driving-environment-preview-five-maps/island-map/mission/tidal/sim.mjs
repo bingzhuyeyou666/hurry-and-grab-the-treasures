@@ -25,7 +25,7 @@ export class Race{
  static physicalSkiPracticeClass(){return physicalSkiPracticeClass(Race,R);}
  static physicalPickupPracticeClass(){return physicalPickupPracticeClass(Race,R);}
  constructor(options={}){
-  this.options={atvTrial:options.atvTrial===true,freeAir:options.freeAir===true,freeBoat:options.freeBoat===true,freeTruck:options.freeTruck===true};this.landVehicle=PICKUP;
+  this.options={atvTrial:options.atvTrial===true,freeAir:options.freeAir===true,freeBoat:options.freeBoat===true,freeTruck:options.freeTruck===true,manualDock:options.manualDock===true};this.initialManualDock=this.options.manualDock;this.landVehicle=PICKUP;
   const world=this.world=new R.World({x:0,y:-9.81,z:0});
   world.timestep=DT;world.maxCcdSubsteps=4;
   const ground=deck();this.floor=world.createCollider(R.ColliderDesc.trimesh(ground.position,ground.index,R.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(0).setContactSkin(.001));
@@ -64,6 +64,10 @@ export class Race{
   if(!this.options.atvTrial||(id!==ATV&&id!==PICKUP)||this.stage!=='air'||this.ticks!==0)return false;
   this.landVehicle=id;return true
  }
+ setManualDock(on){
+  if(this.stage!=='air'||this.ticks!==0||!this.options.atvTrial||!this.options.freeTruck)return false;
+  this.options.manualDock=on===true;return true;
+ }
  setFormalRapierPickup(on){
   if(this.stage!=='air'||this.ticks!==0||this.landVehicle!==PICKUP||!this.options.freeTruck||!this.options.atvTrial)return false;
   this.formalRapierPickup=on===true;return true;
@@ -76,14 +80,14 @@ export class Race{
  }
  rival(){return fleetPose(this.pursuit,target(this.t,this.token))}
  reset(){
-  this.airBoost?.release();this.keyboardAir=false;this.airBoost=this.options.freeAir?createAirBoost():null;
+  this.options.manualDock=this.initialManualDock;this.airBoost?.release();this.keyboardAir=false;this.airBoost=this.options.freeAir?createAirBoost():null;
   clearPhysicalRecovery(this);this.physicalFinish=false;this.tidalExactContactSource=null;
-  this.pursuit=null;this.recoveryPath=null;this.landingHeld=0;this.formalRapierPickup=false;this.formalRapierSki=false;this.formalSkiResources=null;this.dockEntryPhysical=null;
+  this.pursuit=null;this.recoveryPath=null;this.terminalView=null;this.landingHeld=0;this.formalRapierPickup=false;this.formalRapierSki=false;this.formalSkiResources=null;this.dockEntryPhysical=null;
   this.parkedBodies=clearParkedAirframe(this,this.parkedBodies);
   stopBoat(this);this.unload();this.stage='air';this.branch='air';this.t=0;this.ticks=0;this.s=-277;this.v=19;this.offset=0;this.steer=0;this.timeInStage=0;
   this.dockTruck=null;this.dockATV=null;this.parkIntent=false;this.hit=null;this.strikes=0;this.passes=0;this.marks=[];this.events=[];this.preferLand='bank';this.preferSea='lock';this.land=null;this.sea=null;this.clamped=false;this.divert=false;this.tagged=false;
   this.intercept=freshIntercept();this.assistedClock=false;
-  this.gate.setEnabled(false);this.location=point('air',this.s);this.initial='air';this.fly=this.options.freeAir?initialFlight(this.location,this.v):null;this.parkedAir=null;this.airFailure=null;this.airInteract=false;
+  this.gate.setEnabled(false);this.location=point('air',this.s);this.initial='air';this.fly=this.options.freeAir?initialFlight(this.location,this.v):null;this.parkedAir=null;this.airFailure=null;this.airInteract=false;this.landInteract=false;
  }
  event(id,args={}){this.events.push({id,t:+this.t.toFixed(3),s:+this.s.toFixed(2),...args})}
  choose(which){
@@ -127,11 +131,16 @@ export class Race{
    else if(this.truck){releaseBrakeIntent(this.truck.brakeIntent);this.truck.reverseArm=0;}
   }
   if(this.atv&&(action===undefined||action==='gas'))this.atv.gasHeld=false;
+  if(this.options.manualDock&&(action===undefined||action==='interact'))this.landInteract=false;
   if(action===undefined){this.landingHeld=0;this.airBoost?.clearPending();}
   else if(action==='left')this.landingHeld&=~1;
   else if(action==='right')this.landingHeld&=~2;
  }
  enter(stage){
+  // Unlike the islands that unload on a result, Tide Port keeps its real
+  // bodies and actor inputs frozen. Only the actual phase and its animation
+  // time would otherwise be lost in the ordinary terminal transition.
+  if(stage==='lost')this.terminalView=Object.freeze({stage:this.stage,timeInStage:this.timeInStage});
   this.landingHeld=0;if(stage!=='air')this.airBoost?.release();
   this.stage=stage;this.timeInStage=0;this.event(stage);
   if(this.done){this.v=0;return}
@@ -145,6 +154,17 @@ export class Race{
    const sea=stage==='sea';this.s=sea?250:0;this.branch=sea?this.preferSea:this.preferLand;
    this.location=point(this.branch,this.s);this.deploy(sea);if(sea){this.pursuit=beginPursuit('tidal',target(this.t,this.token));if(this.options.freeBoat)beginBoat(this)}
   }
+ }
+ // Separate opt-in engineering sample. The real visible B2 aperture and
+ // original heading/level constraints are retained; this reads actual
+ // planar speed/support, not the route progress alone.
+ manualDockReady(){
+  const vehicle=this.atv||this.truck,p=this.location;
+  if(!this.options.manualDock||this.stage!=='land'||!vehicle||this.hit||vehicle.edge||!atvDockWindow(this.s,p.x,p.y,V,vehicle.yaw,this.v))return false;
+  const vel=this.body?.linvel(),planar=this.formalRigidTruck?this.pickupPose?.planar:(vel?Math.hypot(vel.x,vel.z):Infinity);
+  const support=this.formalRigidTruck?this.pickupPose?.groundCount:this.atv?this.atv.support?.filter(q=>Number.isFinite(q.ground)).length:3;
+  return Number.isFinite(planar)&&planar<=.055&&Math.abs(this.v)<=.055&&support>=3&&
+   !(this.atv?.reversing||this.truck?.reverse||this.pickupPose?.reversing);
  }
  step(input={}){
   if(this.done)return;
@@ -163,6 +183,7 @@ export class Race{
   if(this.stage==='apron'){
    if(this.timeInStage>=SWITCH_A){
     this.enter('land');
+    if(this.options.manualDock)this.landInteract=!!input.interact;
     this.landingHeld=(input.left?1:0)|(input.right?2:0);
     // Carrying the aircraft brake through the handoff is not a new reverse press.
     if(brake&&this.formalRigidTruck)this.formalRigidTruck.inheritBrake();
@@ -208,6 +229,8 @@ export class Race{
    return
   }
   const water=this.stage==='sea';
+  const manualPressed=this.options.manualDock&&!water&&!!input.interact&&!this.landInteract;
+  if(this.options.manualDock&&!water)this.landInteract=!!input.interact;
   // Steering the aircraft or holding a direction during exit does not preload
   // the wheels. After takeover, either direction can be used afresh.
   if(this.stage==='land'&&this.landingHeld){
@@ -258,7 +281,7 @@ export class Race{
    this.offset=this.location.x-axis(this.branch,this.s);
    const approaching=atvDockWindow(this.s,this.location.x,this.location.y,V,this.truck.yaw,this.v);
    this.parkIntent=approaching;
-   if(approaching&&this.v<=PICKUP_DOCK_MAX){
+   if(this.options.manualDock?manualPressed&&!gas&&this.manualDockReady():approaching&&this.v<=PICKUP_DOCK_MAX){
     if(this.formalRigidTruck)this.formalRigidTruck.dockStart();
     else this.dockTruck={...this.location,s:this.s,wheels:{steer:this.truck.steer,spin:this.truck.spin}};
     this.enter('dock');
@@ -276,9 +299,10 @@ export class Race{
    }
    const approaching=atvDockWindow(this.s,this.location.x,this.location.y,V,this.atv.yaw,this.v);
    this.parkIntent=approaching;
-   if(approaching&&this.v<=ATV_DOCK.max){
+   if(this.options.manualDock?manualPressed&&!gas&&this.manualDockReady():approaching&&this.v<=ATV_DOCK.max){
     this.dockATV={...this.location,s:this.s,view:atvState(this)};
-    this.location=point(id,239);this.enter('dock');
+    if(!this.options.manualDock)this.location=point(id,239);
+    this.enter('dock');
    }
    return
   }
@@ -339,14 +363,16 @@ export class Race{
 
 /* Separate unscored land session. Uses the same physical deck, solids,
    axle contact, CCD and driver model. No aircraft handoff/rival/sea clock. */
+import {createATVGateLesson,sampleATVGateLesson} from './atv-gate-lesson.mjs';
 export class TidalATVPractice extends Race{
  get practiceMode(){return 'atv';}
- startPractice(){
+ startPractice({lesson=false}={}){
   if(!this.setLandVehicle(ATV))throw Error('ATV practice requires a fresh Tide Port physics world');
   this.enter('land'); // Exact surveyed driven handoff pose; no extra movement.
+  this.atvLesson=lesson===true?createATVGateLesson(sampleATVGateLesson(this)):null;
  }
  step({gas,brake,left,right}={}){
-  if(this.stage!=='land'||!this.atv)return;
+  if(this.stage!=='land'||!this.atv||this.atvLesson?.read().outcome)return;
   this.t=++this.ticks*DT;this.timeInStage+=DT;
   stepATV(this,+!!gas,+!!brake,(+!!right)-(+!!left));
   if(!this.land&&this.s>=66){
@@ -356,5 +382,6 @@ export class TidalATVPractice extends Race{
   // The published real B2 box remains a place to practice stopping.
   // Unlike a hunt, touching it cannot initiate a second vehicle session.
   this.parkIntent=atvDockWindow(this.s,this.location.x,this.location.y,V,this.atv.yaw,this.v);
+  if(this.atvLesson)this.atvLesson.observe(sampleATVGateLesson(this),{gas,brake,left,right});
  }
 }
