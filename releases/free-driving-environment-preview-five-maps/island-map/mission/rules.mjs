@@ -3,6 +3,7 @@ import {chooseRivalCourse} from './rival-water-course.mjs'
 import {newSkiHelm,resetSkiHelm,skiHelm} from './ski-helm-rc3.mjs'
 import {newPickupControl,resetPickupControl,commandPickup,pickupTurnGate} from './pickup-control-rc1.mjs'
 import {runnerBayPath,RUNNER_BAY_LENGTH} from './harbor/runner-bay-path.mjs'
+import {QUAY_BODY} from './harbor/quay-wall-r24.mjs'
 import {proximityDrive,SEA_SUPPLY,newSeaKit,kitLimit,applyFictionalBrake,readyToRecoverByItems} from './pursuit-presence.mjs'
 import {Vector3 as V, CatmullRomCurve3} from 'three'
 import {exitDirection,insideBay} from './shore-guide.mjs'
@@ -21,6 +22,15 @@ const range=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const heading=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z)
 const turn=(a,b,step)=>a+clamp(Math.atan2(Math.sin(b-a),Math.cos(b-a)),-step,step)
 const actor=(kind)=>({kind,p:new V(),heading:0,speed:0,lateral:0,alt:0,hp:100,road:null,cursor:0,reverse:false,roll:0})
+// Only a genuinely completed land-to-dock handoff can retain its real closed-deck vehicles.
+const dockLandActors=(player,enemy)=>[player,enemy].flatMap((a,index)=>{
+ const p=a?.p,q=QUAY_BODY;
+ if(![1,2].includes(a?.kind)||!p?.isVector3||![p.x,p.y,p.z,a.heading].every(Number.isFinite)||
+  p.x<q.x0||p.x>q.x1||p.z<q.z0||p.z>q.z1||Math.abs(p.y-q.y1)>.35)return [];
+ return [{index,kind:a.kind,p:p.clone(),heading:a.heading,roll:a.roll??0,pitch:a.pitch??0,speed:0,
+  frontSteer:a.frontSteer??0,pickupWheelTravel:a.pickupWheelTravel?.slice(),
+  bikeVisual:a.bikeVisual?{...a.bikeVisual}:null}];
+});
 const AIR_START=approach.getLength(), LOOP=air.getLength()
 export const ISLANDS={A:'白塔岛',B:'云脊岛',C:'风轮岛'}
 const position=(k,y=3.02)=>new V(nodes[k][0],y,nodes[k][1])
@@ -45,7 +55,7 @@ export class Mission {
  constructor({terrain=()=>-1,parking=null,movingAS=true,outerShoalContact=null}={}) {this.terrain=terrain;this.outerShoalContact=outerShoalContact;this.parking=parking;this.movingAS=movingAS;this.reset()}
  reset(){
   this.originalSeaBridge?.clear();
-  this.parking?.reset();
+  this.parkedLandVehicles=null;this.parking?.reset();
   this.player=actor(0);this.enemy=actor(0);this.player.arc=0;this.enemy.arc=23
   this.shore=null;this.quayLegacyInside=false;this.skiHelm=newSkiHelm();this.airSideSpeed=0;this.stage='ready';this.resumeAs='';this.bank=0;this.tickNo=0;this.stageTick=0;this.seaTicks=0;this.island='';this.reason='';this.mode='';this.landPick=1;this.circle=0
   this.previous={};this.cooldown=0;this.jam=0;this.signal=0;this.lastShot=null;this.checkpoint=null;this.landStops=false;this.enemyAtDock=false;this.lastOnce='';this.junction=0;this.dockReady=false;this.events=[]
@@ -55,7 +65,7 @@ export class Mission {
   this.airPose(this.player);this.airPose(this.enemy)
  }
  go(){if(this.stage==='ready')this.setStage('air')}
- setStage(stage){if(this.stage==='air'||stage==='air')this.airSideSpeed=0;if(stage==='land')resetPickupControl(this.pickupControl);this.stage=stage;this.stageTick=0;this.junction=0;this.emit(stage)}
+ setStage(stage){if(this.stage==='land'&&stage==='dock')this.parkedLandVehicles=dockLandActors(this.player,this.enemy);if(this.stage==='air'||stage==='air')this.airSideSpeed=0;if(stage==='land')resetPickupControl(this.pickupControl);this.stage=stage;this.stageTick=0;this.junction=0;this.emit(stage)}
  pause(){if(this.stage==='paused'){this.stage=this.resumeAs;this.previous={}}
   else if(!['ready','won','lost'].includes(this.stage)){if(this.stage==='air')this.airSideSpeed=0;if(this.stage==='land'&&this.player.kind===2)resetPickupControl(this.pickupControl);if(this.stage==='sea')resetSkiHelm(this.skiHelm);this.resumeAs=this.stage;this.stage='paused';this.bank=0;this.previous={}}}
  restart(){this.reset();this.go()}

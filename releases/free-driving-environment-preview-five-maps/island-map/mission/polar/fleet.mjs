@@ -1,4 +1,8 @@
+import {polarDisplayedGroundSpeed} from './actual-water-readout.mjs';
+import {bindMeasuredStockSternCarrier} from '../tidal/stock-stern-cargo-carrier.mjs'
+import {polarShowsKnownDecoyLoss} from './visual-water-glyphs.mjs'
 import {polarWingMayContact} from './polar-world-flight.mjs'
+import {polarTruckServiceBraking} from './polar-free-pickup.mjs'
 import {createRivalWreckVisual,frameWaterRecovery} from '../maps/rival-wreck-visual.mjs'
 import {AIR_EYE,AIR_LENS,airViewAim} from '../air-view.mjs'
 import {cabGlassOnly} from '../truck-view.mjs'
@@ -62,6 +66,7 @@ export async function assemble(scene,options={}){
  // palette: a player's bought skin must never recolor this separate vessel.
  isolateVehicleMaterials(falseBoat);
  plane.scale.setScalar(.78);truck.scale.setScalar(.394);jet.scale.setScalar(.64);foe.scale.setScalar(.64);falseBoat.scale.setScalar(.64);
+ const cargoCarrier=bindMeasuredStockSternCarrier(foe);
  const flightGlass=cabGlassOnly(plane);
  const canopy=plane.getObjectByName('canopy_hinge'),door=truck.getObjectByName('door_driver_hinge');
  const wheels=['frontL','frontR','rearL','rearR'].map(s=>truck.getObjectByName(s));
@@ -94,6 +99,14 @@ export async function assemble(scene,options={}){
  dockWalk.lens=dockWalk.pts.slice(1).map((p,i)=>p.distanceTo(dockWalk.pts[i]));dockWalk.length=dockWalk.lens.reduce((a,b)=>a+b,0);
  let realApron=null,parkToken=null,realDock=null,dockToken=null;
  const player=vec(),pickupLamps=makePickupFrame58();
+ // The two existing rear lens meshes use one stock red-emitting material.
+ // Reuse its authored emission at full service brake; the same lens is
+ // visibly less emissive while driving/coasting or applying reverse thrust.
+ // No geometry, point lights, extra draw pass, or forward lamps are added.
+ const rearLens=new Map();
+ truck.traverse(o=>{if(o.isMesh)for(const m of Array.isArray(o.material)?o.material:[o.material])
+  if(m?.name==='vermillion tail'&&m.emissive&&!rearLens.has(m))rearLens.set(m,m.emissiveIntensity);});
+
  function update(camera,r,view,clock,selected,reduce=false,driverEye='chase',driverLensChoice='normal',lookRear=false,flightObservation=null){
   const rivalTurn=gazeMixer?polarLookback(r,reduce):0;
   ;
@@ -103,17 +116,21 @@ export async function assemble(scene,options={}){
   const mode=r.done?(r.sea||r.branch==='lock'||r.branch==='ocean'||r.freeWater&&(r.branch==='quiet'||r.branch==='rapid')?'sea':r.land||r.branch==='yard'||r.branch==='bank'?'land':'air'):phase;
   const k=r.timeInStage,loc=r.location,s=r.s,d=r.d;
   player.set(loc.x,loc.y,loc.z);
-  objects.forEach(o=>o.visible=false);
+  objects.forEach(o=>o.visible=false);cargoCarrier?.hide();
   canopy.rotation.x=door.rotation.y=0;
   if(r.actualPark){const p=r.actualPark;place(plane,p.x,p.y,-p.z,p.yaw);}else place(plane,...firstRun);
   place(truck,...firstLand);place(jet,...firstWater);
+  // Every presentation starts from the actual phase and its own wheels.
+  // A later attempt may reuse the same GLB but must not inherit old steering.
+  const wheelPose=mode==='land'?(r.polarTruck??{spin:-d/.211,steer:0}):mode==='dock'||mode==='sea'?r.parkedTruckView:null;
+  for(let i=0;i<wheels.length;i++)wheels[i].rotation.set(wheelPose?.spin??0,i<2?(wheelPose?.steer??0):0,0,'YXZ');
   plane.visible=mode==='air'||mode==='apron'||(mode==='land'&&r.d<35);
   truck.visible=mode==='land'||mode==='dock'||mode==='apron'||mode==='air'&&s>-80||mode==='sea'&&s<195;
   jet.visible=mode==='sea'||mode==='dock'||mode==='land'&&s>110;
   gear.visible=mode!=='air'||s>-76;
   if(mode==='air'){
    place(plane,loc.x,loc.y,s,loc.yaw);
-   const {bank,pitch}=r.polarPlane?{bank:r.polarPlane.bank*(reduce&&!polarWingMayContact(r.polarPlane) ? .46 : 1),pitch:r.polarPlane.pitch}:flightAttitude(d,r.steer,loc.pitch,r.vertical);
+   const {bank,pitch}=r.polarPlane?{bank:r.polarPlane.bank*(reduce&&!polarWingMayContact(r.polarPlane)&&!r.polarTerrainShell?.near(r.polarPlane,.12) ? .46 : 1),pitch:r.polarPlane.pitch}:flightAttitude(d,r.steer,loc.pitch,r.vertical);
    plane.rotation.z=bank;plane.rotation.x=pitch;
    sit(pilot,seat(plane));
   }else if(mode==='apron'){
@@ -133,7 +150,6 @@ export async function assemble(scene,options={}){
   }else if(mode==='land'){
    place(truck,loc.x,loc.y,s,loc.yaw);
    truck.rotation.x=loc.pitch;
-   for(let i=0;i<wheels.length;i++)wheels[i].rotation.set(r.polarTruck?r.polarTruck.spin:-d/.211,r.polarTruck&&i<2?r.polarTruck.steer:0,0,'YXZ');
    sit(motorist,seat(truck))
   }else if(mode==='dock'){
    if(r.actualDock){
@@ -152,7 +168,7 @@ export async function assemble(scene,options={}){
    }else sit(actor,waterSeat,'SkiDockMount',(k-3.23)/1.12);
    player.copy(actor.position)
   }else{
-   if(r.actualDock){const p=r.actualDock;place(truck,p.x,p.y,-p.z,p.yaw);}else place(truck,...lastLand);
+   if(r.actualDock){const p=r.actualDock;place(truck,p.x,p.y,-p.z,p.yaw);truck.rotation.x=p.pitch;}else place(truck,...lastLand);
    place(jet,loc.x,loc.y+.015*Math.sin(clock*9),s,loc.yaw);
    jet.rotation.z=r.polarSki?r.polarSki.lean*(reduce?.44:1):-r.steer*.026;
    if(r.polarSki)jet.rotation.x=r.polarSki.pitch*(reduce?.56:1);
@@ -164,7 +180,7 @@ export async function assemble(scene,options={}){
   const wreck=rivalWreckVisual?.(mode==='sea'?realContact:null,reduce);
   if(mode==='sea'){
    const f=r.rival(),illusion=r.illusion(),g=realContact??{x:f.x,y:.04,s:f.s,yaw:0};
-   falseBoat.visible=!r.done;place(falseBoat,illusion.x,.04,illusion.s);
+   falseBoat.visible=!r.done||(view==='lost'&&polarShowsKnownDecoyLoss(r));place(falseBoat,illusion.x,.04,illusion.s);
    foe.visible=true;
    place(foe,g.x,g.y,g.s,g.yaw);
    if(realContact)physicalRivalDraw={x:foe.position.x,y:foe.position.y,z:foe.position.z,yaw:foe.rotation.y};
@@ -183,8 +199,9 @@ export async function assemble(scene,options={}){
    if(r.physicalFinish&&r.confirmed){
     // A verified stop awards the collectible, not a jump across seawater.
     // Keep the load at this map's actual opponent cargo anchor through the result.
-    const owner=foe,a=owner.getObjectByName('cargo_anchor');
-    treasure.scale.setScalar(.46);treasure.position.copy(a.getWorldPosition(vec()));treasure.quaternion.copy(owner.quaternion);treasure.updateMatrixWorld(true)
+    if(!cargoCarrier?.place(treasure,selected)){
+     const owner=foe,a=owner.getObjectByName('cargo_anchor');treasure.scale.setScalar(.46);treasure.position.copy(a.getWorldPosition(vec()));treasure.quaternion.copy(owner.quaternion);treasure.updateMatrixWorld(true);
+    }
    }else place(treasure,f.x,1.95+.1*Math.sin(clock*3),f.s,clock*.95)
   }
   const inFlightSeat=Boolean(mode==='air'&&r.polarPlane&&!r.done&&driverEye==='rider'&&(view==='run'||view==='paused'));
@@ -242,12 +259,15 @@ export async function assemble(scene,options={}){
    if(r.polarTruck){
     const f=vec(-Math.sin(loc.yaw),0,-Math.cos(loc.yaw));
     if(lookRear){
-     // This is above the existing bed and in front of the rear balance
-     // point, not the normal follow eye through an obstacle behind us.
-     eye.copy(player).addScaledVector(f,-.89);eye.y+=1.12;
+     // Deliberate single-camera rear close view, not a mirror. Stay above
+     // the actual occupied pickup and keep its body/grade as the anchor.
+     // A downward wide framing shows low guardrails before reversing
+     // contact; real sideward blind spots and occlusion remain.
+     truck.localToWorld(eye.set(0,4.15,.30));
      eye.y=Math.max(eye.y,ground(eye.x,-eye.z)+.34);
-     aim.copy(eye).addScaledVector(f,-6.2);aim.y-=.58;
-     camera.fov=64;camera.near=.035;
+     const back=vec(0,0,1).applyQuaternion(truck.quaternion).setY(0).normalize();
+     aim.copy(eye).addScaledVector(back,2.4);aim.y-=2.0;
+     camera.fov=82;camera.near=.035;
     }else{
      eye.copy(player).addScaledVector(f,-4.31);eye.y+=2.34;aim.copy(player).addScaledVector(f,6.2);aim.y+=.5+loc.pitch*1.3;
     }
@@ -271,8 +291,14 @@ export async function assemble(scene,options={}){
    foe.visible=guard.visible=glance.visible=false;
    treasure.scale.setScalar(.92);treasure.position.copy(player).add(vec(-.19,1.32,-.62));treasure.lookAt(eye);treasure.rotateY(.3*Math.sin(clock*1.5))
   }
-  if(camera.aspect<1.22)camera.fov+=Math.min(inFlightSeat||cabActive||skiEye?13:23,(1.22-camera.aspect)*35);
+  if(camera.aspect<1.22)camera.fov+=Math.min(inFlightSeat||cabActive||skiEye||lookRear?13:23,(1.22-camera.aspect)*35);
   camera.position.copy(eye);camera.lookAt(aim);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+  // An occupied pickup in paused/neutral/ordinary drive shows the running
+  // lens, never a stale brake from the previous seat. Non-driving scenes
+  // retain their authored material. Directional R58 headlights are unchanged.
+  const roadTail=r.stage==='land'&&r.polarTruck&&(view==='run'||view==='paused');
+  const tailLevel=roadTail&&!(view==='run'&&polarTruckServiceBraking(r))?.35:1;
+  for(const [m,authored] of rearLens)m.emissiveIntensity=authored*tailLevel;
   posePickupLamps58(pickupLamps,truck,r.stage,view);
   return {player,pickupLamps,rivalTurn,physicalRivalDraw,wreck,driverShot:r.polarPlane&&mode==='air'?{view:inFlightSeat?'cockpit':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,
    visualBank:seatBank,glass:flightGlass.count,body:plane.visible,pilot:pilot.visible,model:plane.position.toArray()}
@@ -280,10 +306,11 @@ export async function assemble(scene,options={}){
    view:lookRear?'rear':cabActive?'cab':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,
    frontSteer:r.polarTruck.steer,grade:loc.pitch,cab:cab?.read()
   }:r.polarSki&&mode==='sea'?{view:skiEye?'bow':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,
-   yaw:r.polarSki.yaw,rudder:r.polarSki.rud,groundKmH:r.polarSki.groundSpeed*3.6
+   yaw:r.polarSki.yaw,rudder:r.polarSki.rud,groundKmH:polarDisplayedGroundSpeed(r)*3.6
   }:null,opticalExclusions:[foe,falseBoat,guard,glance,treasure],motion:actor.visible?actor.motion:mode,clear:apron.clearance,cargo:{id:selected,sha256:fingerprints[selected],visible:treasure.visible,where:view==='won'?'recovered':mode==='sea'?'enemy-boat':'in-transit'}}
  }
  // Obtain the exact stock hull the Polar fleet actually drew at .64.
+ update.polarAirTerrainModel=plane;
  update.polarContactHull=()=>originalSkiHull(embeddedBytes(jetSrc))
  return bindPaint(update,{'air-A':plane,'pickup-v04':truck,'water-ski':jet})
 }

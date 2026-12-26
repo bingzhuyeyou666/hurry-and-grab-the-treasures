@@ -2,6 +2,7 @@ import {physicalSkiPracticeClass} from './physical-ski-practice.mjs'
 import {deployFormalSki} from './formal-rapier-ski.mjs'
 import {deployFormalPickup} from './formal-rapier-pickup.mjs'
 import {registerPickupPracticeLand,releasePickupLand} from './physical-land-registry.mjs'
+import {installATVApronShoulder,removeATVApronShoulder} from './atv-apron-shoulder.mjs'
 import {physicalPickupPracticeClass} from './physical-pickup-practice.mjs'
 import {createAirBoost,AIR_BOOST_PROFILE} from '../arcade-air-boost.mjs'
 import {createHeldFlightEnergy} from '../keyboard-led-flight.mjs'
@@ -41,7 +42,7 @@ export class Race{
   this.waterBoundaries=this.options.freeBoat?addWaterBoundaries(this):[];
   this.reset()
  }
- free(){this.formalRigidTruck?.free();this.formalRigidTruck=null;this.formalRigidSki?.free();this.formalRigidSki=null;this.clearFormalPickupLand();this.formalPickupLandSource=null;this.world.free()}
+ free(){this.formalRigidTruck?.free();this.formalRigidTruck=null;this.formalRigidSki?.free();this.formalRigidSki=null;this.clearFormalPickupLand();this.formalPickupLandSource=null;this.clearFormalATVLand();this.formalATVLandSource=null;this.world.free()}
  setIntercept(enabled,key=''){
   if(this.stage!=='air'||this.ticks!==0||(enabled&&this.formalRapierSki))return false;
   this.intercept=freshIntercept(enabled===true,key);if(enabled===true){this.assistedClock=false;this.physicalFinish=false;}return true
@@ -74,6 +75,11 @@ export class Race{
   this.formalRapierPickup=on===true;
   this.formalPickupLandSource=this.formalRapierPickup&&typeof landSource==='function'?landSource:null;return true;
  }
+ setFormalATVConnected(on,landSource=null){
+  if(this.stage!=='air'||this.ticks!==0||this.landVehicle!==ATV||!this.options.atvTrial||(on===true&&typeof landSource!=='function'))return false;
+  this.formalATVConnected=on===true;
+  this.formalATVLandSource=this.formalATVConnected?landSource:null;return true;
+ }
  setFormalRapierSki(on,resources){
   if(this.stage!=='air'||this.ticks!==0||!this.options.freeBoat||this.intercept.enabled||(on&&typeof resources!=='function'))return false;
   this.formalRapierSki=on===true;this.formalSkiResources=this.formalRapierSki?resources:null;
@@ -84,7 +90,7 @@ export class Race{
  reset(){
   this.options.manualDock=this.initialManualDock;this.airBoost?.release();this.keyboardAir=false;this.airBoost=this.options.freeAir?createAirBoost():null;
   clearPhysicalRecovery(this);this.physicalFinish=false;this.tidalExactContactSource=null;
-  this.pursuit=null;this.recoveryPath=null;this.terminalView=null;this.landingHeld=0;this.formalRapierPickup=false;this.formalPickupLandSource=null;this.formalRapierSki=false;this.formalSkiResources=null;this.dockEntryPhysical=null;
+  this.pursuit=null;this.recoveryPath=null;this.terminalView=null;this.landingHeld=0;this.formalRapierPickup=false;this.formalPickupLandSource=null;this.formalATVConnected=false;this.formalATVLandSource=null;this.formalRapierSki=false;this.formalSkiResources=null;this.dockEntryPhysical=null;
   this.parkedBodies=clearParkedAirframe(this,this.parkedBodies);
   stopBoat(this);this.unload();this.stage='air';this.branch='air';this.t=0;this.ticks=0;this.s=-277;this.v=19;this.offset=0;this.steer=0;this.timeInStage=0;
   this.dockTruck=null;this.dockATV=null;this.parkIntent=false;this.hit=null;this.strikes=0;this.passes=0;this.marks=[];this.events=[];this.preferLand='bank';this.preferSea='lock';this.land=null;this.sea=null;this.clamped=false;this.divert=false;this.tagged=false;
@@ -100,7 +106,11 @@ export class Race{
  get open(){if(this.boat)return this.waterAccess??(this.t<=TIDE||this.permit);return this.sea?this.sea==='lock':this.t<=TIDE||this.permit}
  get done(){return ['won','lost'].includes(this.stage)}
  clearFormalPickupLand(){if(this.formalPickupLand){releasePickupLand(R,this,this.formalPickupLand);this.formalPickupLand=null;}}
- unload(){this.formalRigidTruck?.free();this.formalRigidTruck=null;this.pickupPose=null;this.clearFormalPickupLand();this.formalRigidSki?.free();this.formalRigidSki=null;if(this.body)this.world.removeRigidBody(this.body);this.body=this.collider=null;this.atv=null;this.truck=null;this.world.timestep=DT;this.world.numSolverIterations=4}
+ clearFormalATVLand(){
+  if(this.formalATVShoulder){removeATVApronShoulder(this.formalATVShoulder);this.formalATVShoulder=null;}
+  if(this.formalATVLand){releasePickupLand(R,this,this.formalATVLand);this.formalATVLand=null;}
+ }
+ unload(){this.formalRigidTruck?.free();this.formalRigidTruck=null;this.pickupPose=null;this.clearFormalPickupLand();this.formalRigidSki?.free();this.formalRigidSki=null;if(this.body)this.world.removeRigidBody(this.body);this.body=this.collider=null;this.atv=null;this.truck=null;this.clearFormalATVLand();this.world.timestep=DT;this.world.numSolverIterations=4}
  deploy(water){
   this.unload();
   if(water&&this.formalRapierSki){this.formalRigidSki=deployFormalSki(this,R,this.formalSkiResources);return}
@@ -111,7 +121,19 @@ export class Race{
    if(this.formalPickupLandSource)this.formalPickupLand=registerPickupPracticeLand(R,this,this.formalPickupLandSource());
    this.formalRigidTruck=deployFormalPickup(this,R);return
   }
-  if(!water&&this.landVehicle===ATV){spawnATV(this,0,this.s);return}
+  if(!water&&this.landVehicle===ATV){
+   spawnATV(this,0,this.s);
+   // Optional only: use the actual connected port support and its owned
+   // static shapes. Preserve the original ATV chassis, input and trial gates.
+   if(this.formalATVConnected&&this.formalATVLandSource){
+    const art=this.formalATVLandSource();
+    try{
+     this.formalATVLand=registerPickupPracticeLand(R,this,art);
+     this.formalATVShoulder=installATVApronShoulder(R,this,art);
+    }catch(e){this.clearFormalATVLand();throw e;}
+   }
+   return;
+  }
   const [x,y,z]=water?[.46,.49,1.13]:[.536,.46,1.17];
   this.lift=water?.315:y;this.height=water?.036:V+.004;
   this.body=this.world.createRigidBody(R.RigidBodyDesc.dynamic()
@@ -365,7 +387,7 @@ export class Race{
  flightRead(){return this.fly&&this.stage==='air'?{...flightAdvice(this.fly),boost:this.fly.ground?null:this.airBoost?.read(this.fly.y>6)}:null;}
  pursuitRead(){return pursuitHint(this.pursuit,{s:this.s,x:this.location.x})}
  snapshot(){
-  return {stage:this.stage,...(this.formalRapierSki?{formalRapierSki:true,physicalSki:this.skiPose??null,waterAccess:this.waterAccess,realGateClosed:this.gate.isEnabled()}:{}),...(this.formalRapierPickup?{formalRapierPickup:true,dockEntryPhysical:this.dockEntryPhysical,dockTruck:this.dockTruck,rapierPose:this.pickupPose}:{}),intercept:interceptState(this),landVehicle:this.landVehicle,atv:atvState(this),dockATV:this.dockATV,parkIntent:this.parkIntent,t:+this.t.toFixed(3),s:+this.s.toFixed(3),elapsed:+this.timeInStage.toFixed(3),offset:+this.offset.toFixed(3),v:+this.v.toFixed(3),strikes:this.strikes,passes:this.passes,permit:this.permit,land:this.land,sea:this.sea,divert:this.divert,tagged:this.tagged,open:this.open,location:this.location,events:this.events}
+  return {stage:this.stage,...(this.formalATVConnected?{formalATVConnected:true,formalATVLandCoverage:!!this.formalATVLand,formalATVShoulderTriangles:this.formalATVShoulder?.triangles??0}:{}),...(this.formalRapierSki?{formalRapierSki:true,physicalSki:this.skiPose??null,waterAccess:this.waterAccess,realGateClosed:this.gate.isEnabled()}:{}),...(this.formalRapierPickup?{formalRapierPickup:true,dockEntryPhysical:this.dockEntryPhysical,dockTruck:this.dockTruck,rapierPose:this.pickupPose}:{}),intercept:interceptState(this),landVehicle:this.landVehicle,atv:atvState(this),dockATV:this.dockATV,parkIntent:this.parkIntent,t:+this.t.toFixed(3),s:+this.s.toFixed(3),elapsed:+this.timeInStage.toFixed(3),offset:+this.offset.toFixed(3),v:+this.v.toFixed(3),strikes:this.strikes,passes:this.passes,permit:this.permit,land:this.land,sea:this.sea,divert:this.divert,tagged:this.tagged,open:this.open,location:this.location,events:this.events}
  }
 }
 
@@ -375,9 +397,18 @@ export class Race{
 import {createATVGateLesson,sampleATVGateLesson} from './atv-gate-lesson.mjs';
 export class TidalATVPractice extends Race{
  get practiceMode(){return 'atv';}
- startPractice({lesson=false}={}){
+ clearATVPracticeLand(){
+  if(this.atvPracticeLand){releasePickupLand(R,this,this.atvPracticeLand);this.atvPracticeLand=null;}
+ }
+ unload(){super.unload();this.clearATVPracticeLand();}
+ free(){this.clearATVPracticeLand();super.free();}
+ startPractice({lesson=false,land=null}={}){
   if(!this.setLandVehicle(ATV))throw Error('ATV practice requires a fresh Tide Port physics world');
   this.enter('land'); // Exact surveyed driven handoff pose; no extra movement.
+  // Free ATV shares the actual authored port ground and static shapes with
+  // the verified pickup land source, not its controls or body. The directed
+  // gate lesson and all official runs keep their original exact course.
+  if(lesson!==true&&land)this.atvPracticeLand=registerPickupPracticeLand(R,this,land);
   this.atvLesson=lesson===true?createATVGateLesson(sampleATVGateLesson(this)):null;
  }
  step({gas,brake,left,right}={}){

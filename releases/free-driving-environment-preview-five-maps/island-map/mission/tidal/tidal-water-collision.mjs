@@ -21,7 +21,7 @@ export function addWaterBoundaries(r){
  });
 }
 export function beginBoat(r){
- r.boat=planarBoat(r.location);r.activeWaterway=null;r.waterwayProof={side:null,ticks:0};for(const q of r.waterBoundaries)q.setEnabled(true);
+ r.boat=planarBoat(r.location);r.freeBoatGroundSpeed=0;r.activeWaterway=null;r.waterwayProof={side:null,ticks:0};for(const q of r.waterBoundaries)q.setEnabled(true);
  // The optional rigid hull already installs the original terminal. Only
  // the older free hull missed this visible contact at the east quay.
  if(!r.formalRigidSki&&!r.legacyEastQuay){
@@ -34,7 +34,7 @@ export function stopBoat(r){
  if(r.legacyEastQuay){
   const col=r.legacyEastQuay;r.refs.delete(col.handle);r.world.removeCollider(col,false);r.legacyEastQuay=null;
  }
- r.boat=null;r.waterAccess=null;r.activeWaterway=null;r.waterwayProof=null;for(const q of r.waterBoundaries)q.setEnabled(false);
+ r.boat=null;r.freeBoatGroundSpeed=null;r.waterAccess=null;r.activeWaterway=null;r.waterwayProof=null;for(const q of r.waterBoundaries)q.setEnabled(false);
 }
 // Resolve the actual hull between the original solid walls. At the open
 // fork and merge there is no new classification; keep the last unambiguous
@@ -106,6 +106,10 @@ export function freeBoatStep(r,gas,brake,dir){
  }
  r.body.setRotation(turn(yaw),true);r.body.setLinvel({x:hx,y:0,z:hz},true);r.world.step();
  const body=r.body.translation();
+ // Actual elapsed planar travel for both speed displays. During impact
+ // recoil the driving vx/vz below intentionally stay zero; do not feed
+ // this observed displacement back into propulsion or collision recovery.
+ r.freeBoatGroundSpeed=Math.hypot(body.x-raw.x,body.z-raw.z)/DT;
  r.s=-body.z;r.boat={...want,x:body.x,z:body.z,yaw,vx:r.hit?0:(body.x-raw.x)/DT,vz:r.hit?0:(body.z-raw.z)/DT};
  r.v=Math.hypot(r.boat.vx,r.boat.vz);r.steer=r.boat.rudder;
  r.location={x:body.x,y:body.y-r.lift,z:body.z,yaw,ratio:1};

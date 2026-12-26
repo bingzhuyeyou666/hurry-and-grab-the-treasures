@@ -1,7 +1,11 @@
 import {mapFor} from './map-catalog.mjs'
 import {LIMIT,ASSISTED_LIMIT,TIDE} from '../tidal/time-budget.mjs';
 
-export function handlingGuide(mapId,label,{physicalFinish=false,tidalAssisted=false,tidalManualDock=false,activeRun=false,keyboardFlight=false}={}){
+// A real propulsion choice, not the independent contact-recovery toggle.
+export function trueTidalSkiControls(mapId,rules={}){
+ return mapId==='tidal-port'&&(rules.formalRapierSki===true||rules.physicalSkiPractice===true);
+}
+export function handlingGuide(mapId,label,{physicalFinish=false,tidalAssisted=false,tidalManualDock=false,activeRun=false,keyboardFlight=false,formalRapierSki=false,physicalSkiPractice=false,skiControlLesson=false}={}){
  const id=mapFor(mapId).id;
  const k=(id,scope='common')=>String(label?.(id,scope)||'未绑定'),pair=(a,b,scope)=>k(a,scope)+' / '+k(b,scope),
   pedals=pair('gas','brake'), turn=pair('left','right'),height=pair('up','down','flight'),
@@ -11,7 +15,19 @@ export function handlingGuide(mapId,label,{physicalFinish=false,tidalAssisted=fa
   roll=pair('rollLeft','rollRight','flight'),boost=k('boost','flight'),
   airControls=pair('gas','brake','flight')+' 控速 · '+airTurn+' 转向 · '+height+' 升降'+
    (keyboardFlight?' · '+roll+' 滚转；鼠标前推下降、后拉上仰，横向小幅压翼；按住左 Shift 单独观察。按住 '+boost+' 加力'+(id==='islands'?'（仅返航段）':''):'');
- const craft=waterPedals+' 加速／减速，'+waterTurn+' 转动艇艏。艇不倒车，静止打舵不会横移。';
+ const trueSki=trueTidalSkiControls(id,{formalRapierSki,physicalSkiPractice}),boatBrake=k('brake','boat');
+ const reverse=boatBrake+' 刹停；停稳后先完全松开，再长按 '+boatBrake+' 倒艇，松开取消反向推力。';
+ const craft=trueSki?waterPedals+' 加速／减速，'+waterTurn+' 转动艇艏。真实物理艇：'+reverse+' 有水才能推进。':
+  waterPedals+' 加速／减速，'+waterTurn+' 转动艇艏。艇不倒车，静止打舵不会横移。';
+ // These are distinct no-score sessions, with no hunt or race timer. The
+ // whole operating guide follows the actually mounted practice vehicle.
+ if(id==='tidal-port'&&physicalSkiPractice===true)return {
+  headings:['练习内容：','真实艇操控：','练习目标：'],
+  air:'从原码头直接驾驶真艇；没有飞行、陆车或换乘。静水浮力，海浪只影响画面。',
+  land:craft,sea:(skiControlLesson?'自主完成起步、刹停、倒艇、转向和最后停稳五步。':'自由驶行、绕开实体岸边障碍，自主刹停或倒离。')+' 不计正式成绩、不入藏、不发奖励；可随时暂停退出。',
+  keys:[[waterPedals+' · '+waterTurn,'真艇：油门／刹车及艇艏转向。'],[boatBrake,reverse],
+   [k('pause'),'暂停／继续；可退出返回备战。Esc 也可暂停。'],[k('help'),'打开或关闭操作指南。']],
+  quick:waterPedals+' 真艇控速 · '+waterTurn+' 转向'};
  const qualified=k('jam')+' 两次有效缓速，或让目标艇失去动力。';
  const reward=qualified+(physicalFinish?
   '本局为实碰回收：实际碰到目标艇身，等两艇停稳后才会回收；只靠近不算。':
@@ -71,7 +87,7 @@ export function handlingGuide(mapId,label,{physicalFinish=false,tidalAssisted=fa
   [pair('gas','brake','pickup')+' · '+landTurn,'皮卡：踏板和前轮转向。'],
   ...(id==='islands'?[[pair('gas','brake','bike')+' · '+pair('left','right','bike'),'摩托：油门、刹停和转向。']]:[]),
   ...(id==='tidal-port'?[[pair('gas','brake','atv')+' · '+pair('left','right','atv'),'ATV：踏板和转向。']]:[]),
-  [waterPedals+' · '+waterTurn,'摩托艇：油门／减速和艇艏转向，不能倒车。'],
+  [waterPedals+' · '+waterTurn,trueSki?'真实物理摩托艇：'+reverse:'摩托艇：油门／减速和艇艏转向，不能倒车。'],
   [height,'飞机抬升／下降；按实际高度和跑道位置降落。'],
   [k('brake','pickup'),landRow],
   ...(keyboardFlight?[[airConfirm,id==='tidal-port'?(tidalManualDock?'飞机在青框停稳后下机；B2停稳后用地面交互键确认。':'飞机在青框停稳后下机；B2低速入框自动换艇。'):'飞机确认降落／停稳后离机。'],[confirm+' / 空格',id==='tidal-port'?(tidalManualDock?'地面通用交互；B2停稳后主动确认换艇。':'地面通用交互；B2低速入框自动换艇。'):'地面通用交互／青框停车换艇。']]:[[confirm+' / 空格',interRow]]),

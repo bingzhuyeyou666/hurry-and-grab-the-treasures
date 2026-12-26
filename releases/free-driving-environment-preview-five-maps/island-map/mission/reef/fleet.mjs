@@ -1,4 +1,5 @@
 import {reefWingMayContact} from './reef-world-flight.mjs'
+import {reefAirGearVisible,reefAirWaterNear} from './air-water-shell.mjs';
 import {tidalSkiEyes as stockSkiEyes} from '../tidal/tidal-ski-eyes.mjs'
 import {bindStockPickupCab} from '../tidal/tidal-pickup-cab.mjs'
 import cabCluster from '../fleet/pickup-cab-cluster.glb'
@@ -15,6 +16,7 @@ import planeSrc from '../fleet/air-A.glb'
 import truckSrc from '../fleet/pickup-v04.glb'
 import jetSrc from '../fleet/water-ski.glb'
 import {originalSkiHull} from '../tidal/physical-ski-body.mjs'
+import {bindMeasuredStockSternCarrier} from '../tidal/stock-stern-cargo-carrier.mjs'
 import flyer from '../fleet/hero-fly.glb'
 import driver from '../fleet/hero-car.glb'
 import rider from '../fleet/hero-ski.glb'
@@ -56,6 +58,7 @@ export async function assemble(scene){
   })
  }
  plane.scale.setScalar(.78);truck.scale.setScalar(.394);jet.scale.setScalar(.64);foe.scale.setScalar(.64);
+ const cargoCarrier=bindMeasuredStockSternCarrier(foe);
  const pickupCab=bindStockPickupCab(truck,(await loader.parseAsync(embeddedBytes(cabCluster),'')).scene,
   {slope:-.165,stabilize:.23,fov:67,maxSteer:.58});
  const flightGlass=cabGlassOnly(plane);
@@ -98,7 +101,7 @@ export async function assemble(scene){
   const {timeInStage:k,location:loc,s,d}=terminal??r;
   const truckPose=terminal?.truck??r.reefTruck,skiPose=terminal?.ski??r.reefSki;
   player.set(loc.x,loc.y,loc.z);
-  objects.forEach(o=>o.visible=false);
+  objects.forEach(o=>o.visible=false);cargoCarrier?.hide();
   canopy.rotation.x=door.rotation.y=0;
   if(r.actualPark){const z=r.actualPark;place(plane,z.x,z.y,-z.z,z.yaw);}else place(plane,...firstRun);
   place(truck,...firstLand);place(jet,...firstWater);
@@ -107,10 +110,10 @@ export async function assemble(scene){
   plane.visible=mode==='air'||mode==='apron'||(mode==='land'&&s<30);
   truck.visible=mode==='land'||mode==='dock'||mode==='apron'||mode==='air'&&s>-80||mode==='sea'&&s<248;
   jet.visible=mode==='sea'||mode==='dock'||mode==='land'&&s>166;
-  gear.visible=mode!=='air'||s>-76;
+  gear.visible=mode!=='air'||reefAirGearVisible(s);
   if(mode==='air'){
    place(plane,loc.x,loc.y,s,loc.yaw);
-   const {bank,pitch}=r.reefPlane?{bank:r.reefPlane.bank*((reduce&&!reefWingMayContact(r.reefPlane))?.48:1),pitch:r.reefPlane.pitch}:flightAttitude(s,r.steer,loc.pitch);
+   const {bank,pitch}=r.reefPlane?{bank:r.reefPlane.bank*((reduce&&!reefWingMayContact(r.reefPlane)&&!reefAirWaterNear(r.reefPlane))?.48:1),pitch:r.reefPlane.pitch}:flightAttitude(s,r.steer,loc.pitch);
    plane.rotation.z=bank;plane.rotation.x=pitch;
    sit(pilot,seat(plane));
   }else if(mode==='apron'){
@@ -156,7 +159,7 @@ export async function assemble(scene){
   const rearActive=!!(lookRear&&r.reefTruck&&mode==='land'&&!r.done&&view==='run');
   const cabActive=!rearActive&&view!=='ready'&&view!=='won'&&view!=='lost'&&mode==='land'&&!!r.reefTruck&&driverEye==='rider';
   pickupCab.update(cabActive,r.reefTruck?.v,r.reefTruck?.steer);
-  let physicalRivalDraw=null;
+  let physicalRivalDraw=null,retainedLegacyCargo=false;
   const realContact=r.collisionRecoveryRead?.();
   const bowActive=!!(r.reefSki&&mode==='sea'&&!r.done&&driverEye==='rider'&&(view==='run'||view==='paused'));
   if(realContact?.contact&&!rivalWreckVisual)rivalWreckVisual=createRivalWreckVisual(scene,foe);
@@ -167,11 +170,19 @@ export async function assemble(scene){
    place(foe,g.x,g.y,g.s,g.yaw);sit(guard,seat(foe));
    if(realContact)physicalRivalDraw={x:foe.position.x,y:foe.position.y,z:foe.position.z,yaw:foe.rotation.y};
    treasure.visible=true;treasure.scale.setScalar(.72);
+   const legacySea=!r.physicalFinish;
    if(r.physicalFinish){
     // A verified stop awards the collectible, not a jump across seawater.
-    // Keep the load at this map's actual opponent cargo anchor through the result.
-    const owner=foe,a=owner.getObjectByName('cargo_anchor');
-    treasure.scale.setScalar(.46);treasure.position.copy(a.getWorldPosition(vec()));treasure.quaternion.copy(owner.quaternion);treasure.updateMatrixWorld(true)
+    // This map uses the measured stock hull. Keep the load on its actual
+    // stern support, or retain the original anchor for other hull geometry.
+    if(!cargoCarrier?.place(treasure,selected)){
+     const owner=foe,a=owner.getObjectByName('cargo_anchor');treasure.scale.setScalar(.46);treasure.position.copy(a.getWorldPosition(vec()));treasure.quaternion.copy(owner.quaternion);treasure.updateMatrixWorld(true)
+    }
+   }else if(legacySea&&cargoCarrier?.place(treasure,selected)){
+    // The original automatic result registers ownership only. Keep the
+    // same visible load supported by the same target hull during pursuit
+    // and after that result: no staged transfer or change of size.
+    retainedLegacyCargo=true;
    }else place(treasure,f.x,1.95+.1*Math.sin(clock*3),f.s,clock*.95)
   }
   const inFlightSeat=Boolean(mode==='air'&&r.reefPlane&&!r.done&&driverEye==='rider'&&(view==='run'||view==='paused'));
@@ -232,7 +243,12 @@ export async function assemble(scene){
   // The established two-boat frame stays on chase and results. Do
   // not apply that external framing to the actual player's eye.
   if(realContact?.contact&&!bowActive&&(view==='run'||view==='paused'||view==='won')&&!reduce)frameWaterRecovery(eye,aim,player,foe.position,loc.yaw,realContact.ticks);
-  if(view==='won'&&!realContact?.contact){
+  if(view==='won'&&retainedLegacyCargo){
+   // A result camera can frame both existing boats without suggesting a
+   // physical transfer or moving either actor.
+   frameWaterRecovery(eye,aim,player,foe.position,loc.yaw,45);camera.fov=59;
+  }
+  if(view==='won'&&!realContact?.contact&&!retainedLegacyCargo){
    const a=.55+.14*Math.sin(clock*.6);
    eye.copy(player).add(vec(-3.6*Math.cos(a),1.53,-3.3*Math.sin(a)));
    aim.copy(player).add(vec(0,.82,0));camera.fov=47;
@@ -245,7 +261,7 @@ export async function assemble(scene){
    visualBank:seatBank,glass:flightGlass.count,body:plane.visible,pilot:pilot.visible,model:plane.position.toArray()}
    :r.reefTruck&&mode==='land'?{view:rearActive?'rear':cabActive?'cab':'chase',eye:eye.toArray(),aim:aim.toArray(),
    near:camera.near,fov:camera.fov,frontSteer:r.reefTruck.steer,bodyPitch:loc.pitch,cab:pickupCab.read()}:r.reefSki&&mode==='sea'?{view:bowActive?'bow':'chase',eye:eye.toArray(),aim:aim.toArray(),
-   near:camera.near,fov:camera.fov,yaw:r.reefSki.yaw,rudder:r.reefSki.steer,groundKmH:reefDisplayedGroundSpeed(r)*3.6}:null,motion:actor.visible?actor.motion:mode,clear:apron.clearance,cargo:{id:selected,sha256:fingerprints[selected],visible:treasure.visible,where:view==='won'?'recovered':mode==='sea'?'enemy-boat':'in-transit'}}
+   near:camera.near,fov:camera.fov,yaw:r.reefSki.yaw,rudder:r.reefSki.steer,groundKmH:reefDisplayedGroundSpeed(r)*3.6}:null,motion:actor.visible?actor.motion:mode,clear:apron.clearance,cargo:{id:selected,sha256:fingerprints[selected],visible:treasure.visible,where:view==='won'?'recovered':mode==='sea'?'enemy-boat':'in-transit',...(retainedLegacyCargo?{visualCustody:'target-stern'}:{})}}
  }
  // Use this map's actual rendered jet source. It is the same asset whose
  // lower-hull convex fit is already derived in the Tide Port build.

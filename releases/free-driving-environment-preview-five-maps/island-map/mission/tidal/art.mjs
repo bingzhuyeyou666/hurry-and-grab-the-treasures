@@ -6,7 +6,7 @@ import {addFreightCourt} from './freight-court.mjs'
 import {interceptView} from './intercept-view.mjs'
 import {rivalInset} from './rival-inset.mjs'
 import * as T from 'three'
-import {approachLights,approachShips,runwaySlab,portSlabVertical,runwayStores,runwayTower} from './approach-art.mjs'
+import {approachLights,approachShips,runwaySlab,portSlabVertical,runwayStores,runwayTower,APPROACH_VESSEL_LENGTH} from './approach-art.mjs'
 import {RUNWAY,airBeacons} from './flight-world.mjs'
 import {WATER_BOUNDARIES} from './tidal-water-collision.mjs'
 import {V,clamp,ease,deck,axis,width,point,altitude,rings,solids,rampY,margin,course,target} from './routes.mjs'
@@ -285,7 +285,7 @@ export async function buildWorld(scene){
  function vessel(x,s,hull){
   box(hull,x,.72,s,10.2,3,50);
   box(0xb74737,x,.2,s,10.27,.82,50.13);
-  box(cream,x,2.35,s,10.4,.19,50.3);
+  box(cream,x,2.35,s,10.4,.19,APPROACH_VESSEL_LENGTH);
   for(const side of [-1,1]){
    box(cream,x+side*4.92,2.68,s,.1,.55,50);
    for(let j=-22;j<23;j+=3.8)box(graphite,x+side*5.11,1.65,s+j,.12,.48,.48)
@@ -400,7 +400,7 @@ export async function buildWorld(scene){
  // The optional real pickup practice and the optional formal pickup land
  // stage consume these exact static draw sources lazily. Default/ATV/air/sea
  // never register them.
- update.physicalPracticeLand=()=>({scene,slabs,proceduralMeshes,paving:freight.paving,
+ update.physicalPracticeLand=()=>({scene,roadMesh:road,slabs,proceduralMeshes,paving:freight.paving,
   freightMeshes:freight.staticMeshes,warehouseRoots,streetRoot:dockLots?streetStudy:null,gantryBed:bed57});
  update.physicalPracticeShore=()=>({
   banks:shoreline.map(({id,geometry})=>({id,vertices:geometry.attributes.position.array,indices:new Uint32Array(geometry.index.array)})),

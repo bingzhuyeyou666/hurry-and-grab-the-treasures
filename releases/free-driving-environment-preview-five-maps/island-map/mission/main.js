@@ -1,3 +1,7 @@
+import {makeIslandsAirTerrainShell} from './islands-air-terrain-contact.mjs';
+import {planLossRescue,lossRescuePose,lossRescueCamera} from './islands-loss-rescue.mjs';
+import {makeParkedAirframeContactFactory} from './islands-parked-airframes-contact.mjs';
+import {parkedBikeChase} from './islands-parked-bike-chase.mjs';
 import {makeMotoValleyCargoContact} from './moto-valley-cargo-contact.mjs';
 import {makeMotoRepairContact} from './moto-repair-contact.mjs';
 import {ASSISTED_LIMIT as TIDAL_ASSISTED_LIMIT} from './tidal/time-budget.mjs';
@@ -9,7 +13,8 @@ import {skiStartPrompt} from './ski-helm-rc3.mjs'
 import {tidemarkDisplay} from './tidemark-display.mjs'
 import {PICKUP_REST_EPS} from './pickup-control-rc1.mjs'
 import {createDockTap} from './dock-tap-rc4.mjs'
-import {supportedCargoRoute,recoveryOnRail,RAIL} from './cargo-rail.mjs'
+import {actualSeaCargoFrame,actualSeaCargoStage,actualSeaCargoCopy} from './islands-sea-cargo-custody.mjs';
+import {supportedCargoRoute,RAIL} from './cargo-rail.mjs'
 import {makeCargoRail,makeSternCradle} from './cargo-rail-view.mjs'
 import {readyToRecoverByItems} from './pursuit-presence.mjs'
 import {kitDirection,kitGuideCopy} from './sea-kit-guide.mjs'
@@ -63,11 +68,11 @@ import {loadSpecimens,makeCargo,makeVault} from './vault-scene.js'
 import {collectorDeskAvailable} from './collector-desk-profiles.mjs'
 import {createDriveAudio} from './sfx.mjs'
 import {scenarioFor,openScenario} from './maps/registry.mjs'
-import {renderScenarioHud,dismissScenarioTip} from './maps/overlay.mjs'
+import {renderScenarioHud,dismissScenarioTip,placeScenarioFigures} from './maps/overlay.mjs'
 import {bind as bindNote,putAway} from './hub/field-notes.js'
 import {glyph} from "./hub/dock-ink.js"
 import {NOMINAL,pickupRoadRoll,driveSignal,scenarioDriveSignal,engineBadge,createVehicleFeedback,feedbackEvent} from './feedback.mjs'
-import {retainGasOnHandoff} from './handoff-input.mjs'
+import {retainGasOnHandoff,offerWorldLandConfirm,offerManualParkConfirm} from './handoff-input.mjs'
 import {driverLensFov} from './driver-lens.mjs'
 import {pickupRecoveryCopy} from './pickup-contact-advice.mjs'
 import {CAB_EYE,CAB_LENS,createTruckView,vehicleCameraKeys,cabGlassOnly,bearingFromRight,trackClearance,truckForkName,rearCheckAvailable,placeRearCheck,REAR_CHECK_LENS,createScenarioRearHold} from './truck-view.mjs'
@@ -78,7 +83,7 @@ import {truckTravelAim} from './truck-travel-look-rc8.mjs'
 import {createTruckInstruments} from './hub/truck-instruments.mjs'
 import {createSkiInstruments} from './hub/ski-instruments.mjs'
 import {SKI_LENS,SKI_EYE,SKI_IDLE_WATERLINE,createSkiView,skiingEyes,seatedTidemarkEyes} from './ski-view.mjs'
-import {BIKE_LENS,createBikeView,bikeEyes,reducedBikeFollowYaw} from './bike-view.mjs'
+import {BIKE_LENS,createBikeView,bikeEyes,seatedBikeEyes,reducedBikeFollowYaw} from './bike-view.mjs'
 import {createBikeInstruments,mechanicalBikeReadout} from './hub/bike-instruments.mjs'
 import {mountBikeCockpit} from './bike-cockpit-cluster.mjs'
 import {createAtvInstruments} from './hub/atv-instruments.mjs'
@@ -95,7 +100,7 @@ import {initialBoot,poseOnSeat,seatXform,transferScenery,walking,handoverCamera,
 const $=id=>document.getElementById(id), V=T.Vector3
 const clamp=(x,l,h)=>Math.min(h,Math.max(l,x))
 const labels={A:'白塔岛',B:'云脊岛',C:'风轮岛',S:'山口',H:'崖壁公路',T:'货运道',F:'港城',N:'港城东口',P:'滨海道',D:'码头'}
-const phaseNames={ready:'待起飞',air:'空中追击',landing:'迫降换乘',land:'陆地追缉',dock:'码头换艇',sea:'外湾追缉',paused:'暂停',won:'目标回收',lost:'接应离场'}
+const phaseNames={ready:'待起飞',air:'空中追击',landing:'迫降换乘',land:'陆地追缉',dock:'码头换艇',sea:'外湾追缉',paused:'暂停',won:'目标回收',lost:'追缉失败'}
 async function main(){
 try{
 const stageTimes={},mark=(name)=>stageTimes[name]=+performance.mark('relay-'+name).startTime.toFixed(2);mark('main');
@@ -207,6 +212,9 @@ let dockSkip=false,snapNext=false,dockAudit=null,visualTransfer=null,landPlans=n
 const standard=(c,s)=>new T.MeshStandardMaterial({color:c,roughness:.76,metalness:s||0})
 mark('fleet-start');const fleet=await getFleet({riderFallback:rider,waterCoat:sky.land.uniforms});mark('models')
 const whiteTowerRunwayShell=makeWhiteTowerRunwayShell(fleet.models[0][0]);
+const islandsAirTerrainShell=makeIslandsAirTerrainShell(fleet.models[0][0],land.airGroundTiles);
+officialMission.setAirTerrainShell(islandsAirTerrainShell);
+officialMission.setParkedAirframesFactory(makeParkedAirframeContactFactory(fleet.models));
 officialMission.setMotoRepairContact(makeMotoRepairContact(fleet.models[0][1],course.existingRepairModel()));
 officialMission.setMotoValleyCargoContact(makeMotoValleyCargoContact(fleet.models[0][1],scene.getObjectByName('hazard:valley-crates')));
 mission.parking=await makeParkingGuard(fleet.models[0]);
@@ -382,7 +390,7 @@ const bikeInstruments=createBikeInstruments(document,toggleBikeView);
 const bikeViewControl=$('bike-view-control');
 let bikeViewPointerFocus=false;
 bikeViewControl.addEventListener('click',e=>{
- // Restart only after a deliberate pointer view choice. Ordinary keyboard
+ // Restart or boarding after a deliberate pointer view choice. Ordinary keyboard
  // focus and native Space/Enter activation keep their original behavior.
  bikeViewPointerFocus=e.isTrusted&&e.detail>0&&e.pointerType!=='touch'&&
   document.activeElement===bikeViewControl&&!$('bike-instruments').hidden&&canToggleBike();
@@ -559,17 +567,38 @@ function paintRecoveryCargo(p,e,me,him,riders){
     return false;
    }):null;
   recoveryShot={id:run.id,specimen:run.targetId,at:clock,from,to,route,examined,
-   footing,eye:cam.position.clone(),aim:look.clone(),heading:p.heading,skip:!route,beat:'connect'};
+   footing,eye:cam.position.clone(),aim:look.clone(),heading:p.heading,skip:false,beat:'connect',lastFrame:null,stopped:false};
+  if(!route){
+   // This is not a transfer shot. Fit the same real two hulls, riders and
+   // still-present rival cargo into the result, without moving any actor.
+   const boxes=[new T.Box3().setFromObject(me,true),new T.Box3().setFromObject(him,true)];
+   for(let i=0;i<2;i++)if(riders[i]?.visible)boxes[i].union(new T.Box3().setFromObject(riders[i],true));
+   boxes[1].union(new T.Box3().setFromObject(crate,true));
+   const center=boxes[0].clone().union(boxes[1]).getCenter(new V());
+   const lateral=recoverFrom.clone().sub(recoverTo).setY(0);
+   if(lateral.lengthSq()<.08)lateral.set(Math.cos(p.heading),0,-Math.sin(p.heading));
+   lateral.normalize();
+   const back=new V(-lateral.z,0,lateral.x),forward=new V(Math.sin(p.heading),0,Math.cos(p.heading));
+   if(back.dot(forward)>0)back.negate();
+   const corners=b=>[b.min.x,b.max.x].flatMap(x=>[b.min.y,b.max.y].flatMap(y=>[b.min.z,b.max.z].map(z=>[x,y,z])));
+   recoveryShot.custodyView={originalEye:center.clone().addScaledVector(back,4.8).add(new V(0,3.1,0)).toArray(),
+    originalTarget:center.toArray(),endCenter:center.toArray(),boxes:boxes.map(corners)};
+  }
  }
- const a=recoveryShot,f=recoveryOnRail(a.from,a.to,clock-a.at,a.route,comfort.reduce||a.skip);
- a.beat=f.beat;a.open=f.open;
- if(f.beat==='stowed')crate.position.copy(recoverTo);else crate.position.fromArray(f.point);
+ const a=recoveryShot,f=actualSeaCargoFrame(a,recoverFrom.toArray(),recoverTo.toArray(),clock-a.at,comfort.reduce||a.skip);
+ a.lastFrame=f;a.stopped=f.stopped;a.beat=f.beat;a.open=f.open;
+ if(f.progress===0)crate.position.copy(recoverFrom);
+ else if(f.progress>=1)crate.position.copy(recoverTo);
+ else crate.position.fromArray(f.point);
  const r=f.progress*f.progress*(3-2*f.progress);
  const da=Math.atan2(Math.sin(p.heading-e.heading),Math.cos(p.heading-e.heading));
  crate.rotation.y=e.heading+Math.PI+da*r;
  cargoRail.paint(a.route,f);
+ cargoStage=actualSeaCargoStage(f);
  document.body.dataset.recoveryShot='true';
- $('skipRecovery').hidden=!!activeCollectorDesk||comfort.reduce||a.skip||clock-a.at>=RECOVERY_TIME;
+ $('skipRecovery').textContent='停止交接演出';
+ $('skipRecovery').hidden=!!activeCollectorDesk||!a.route||f.stopped||f.beat==='stowed';
+
 }
 
 function contact(alpha=97) {
@@ -583,7 +612,7 @@ function contact(alpha=97) {
  o.visible=false;scene.add(o);return o
 }
 const contacts=[contact(),contact()],bootsContact=contact()
-const rescue=vehicle(3,true);scene.add(rescue);rescue.visible=false;rescue.scale.setScalar(.64)
+const rescue=vehicle(3,true);scene.add(rescue);rescue.visible=false;rescue.scale.setScalar(.64);let lossRescue=null
 const nav=new T.Group()
 const board=new T.Mesh(new T.TorusGeometry(.98,.05,8,32),new T.MeshBasicMaterial({color:0xffc453}))
 board.rotation.x=Math.PI/2;nav.add(board);nav.visible=false;scene.add(nav)
@@ -617,9 +646,13 @@ function clearHeld(reason){endScenarioRearHold();releaseATVInspect();if(reason!=
 function dockTapContext(){
  const focus=document.activeElement,swap=$('swap');
  const pickupCamera=pickupViewPointerFocus&&focus===truckViewControl&&isTruckTravel(mission.stage);
+ // The original bike also uses this real parked handoff. A pointer-selected
+ // camera may hold focus, but never owns a native button activation or active throttle.
+ const bikeCamera=bikeViewPointerFocus&&focus===bikeViewControl&&mission.worldBike&&isBikeTravel(mission.stage)&&
+  !$('bike-instruments').hidden&&!vk('gas')&&!['Space','Enter','NumpadEnter'].includes(bindings.code('interact'));
  return {owner:mission,focus,code:bindings.code('interact'),allowed:
   inputReady&&!liveMap&&!mapLoading&&!contextLost&&!document.hidden&&document.hasFocus()&&!assist?.open()&&
-  (focus===$('view')||focus===swap||pickupCamera)&&!swap.hidden&&!$('hud').hidden&&mission.stage==='land'&&
+  (focus===$('view')||focus===swap||pickupCamera||bikeCamera)&&!swap.hidden&&!$('hud').hidden&&mission.stage==='land'&&
   !transfer.active&&mission.dockReady&&mission.enemyAtDock&&mission.enemy.hp>0&&!mission.landStops&&!mission.stalled};
 }
 function bikeRestartCopy(key){return '已重启 · 停稳后按住 '+key('brake')+' + '+key('reverse')+' 挪车';}
@@ -837,6 +870,19 @@ function pause(){
  mission.pause();audioSync();
  if(before==='paused'&&mission.stage!=='paused')focusReturn=true;
 }
+// A map or its independent practice can finish loading after the user
+// has left the window. The old blur handler saw only the ready menu then;
+// initialise the real scene but keep its clock and controls paused until
+// a returning player explicitly continues. A quick return during loading
+// is not a second pause request.
+function settleLaunchedInputFocus(){
+ if(!document.hidden&&document.hasFocus()){ensureFocus($('view'));return false;}
+ if(['ready','paused','won','lost'].includes(activeStage()))return false;
+ pause();
+ // This is a fresh driving seat, not the now-closed launch button.
+ resumeFocus=$('view');
+ return true;
+}
 let run=null,settled=null,activeEquipped={},inputReady=false,seaNote=null
 let originalSeaModule=null;
 async function prepareOriginalContact(){
@@ -852,9 +898,10 @@ const originalPhysicalActive=()=>!!(practice?.contactDrill||run?.physicalFinish&
 const originalHullContact=()=>originalPhysicalActive()&&!!mission.originalSeaBridge?.impact;
 const seaRivalActive=()=>!!(practice?.contactDrill||run&&!practice);
 const lobby=makeLobby({onLaunch:launch,prepareOriginalContact,onPractice:()=>launchPractice('transfer'),onFreePractice:()=>launchPractice('free'),onBikePractice:()=>launchPractice('bike'),onPhysicalBikePractice:launchPhysicalBikePractice,onAirPractice:e=>launchPractice('air',e),onAirControlPractice:e=>launchPractice('air-controls',e),onManualAirPractice:e=>launchPractice('air-manual',e),onMarkedAirPractice:e=>launchPractice('air-park',e),onSkiPractice:()=>launchPractice('ski'),onSeaContactPractice:launchSeaContactPractice,onATVPractice:launchATVPractice,onATVGatePractice:launchATVGatePractice,onPhysicalPickupPractice:launchPhysicalPickupPractice,onPhysicalSkiPractice:launchPhysicalSkiPractice,onSkiControlPractice:launchSkiControlPractice,onLook:()=>{},mapSpec:scenarioFor,keyLabel:guideKeyLabels,keyboardFlight:guideKeyboardFlight,showBindings:()=>assist.showBindings(document.activeElement),guideEnabled:()=>comfort.guide,
- onMap:()=>{assist?.sync();syncWeatherControl()},showGuide:()=>assist.show('guide',document.activeElement),hideGuide:()=>assist.apply({guide:false})})
+ onMap:()=>{assist?.sync();syncWeatherControl()},onRulesChange:()=>assist?.sync(),showGuide:()=>assist.show('guide',document.activeElement),hideGuide:()=>assist.apply({guide:false})})
 assist=bindAssist(preferences,{stage:activeStage,map:()=>liveMap?.id||lobby.peek().map,
- rules:()=>({...run?{physicalFinish:run.physicalFinish,tidalAssisted:run.tidalAssisted,tidalManualDock:run.tidalManualDock,activeRun:true}:
+ rules:()=>({...run?{physicalFinish:run.physicalFinish,formalRapierSki:run.formalRapierSki,tidalAssisted:run.tidalAssisted,tidalManualDock:run.tidalManualDock,activeRun:true}:
+  liveMap?.definition.practiceMode==='physical-ski'?{physicalSkiPractice:true,skiControlLesson:liveMap.definition.skiControlLesson===true}:
   practice?.contactDrill?{physicalFinish:true,activeRun:true}:practice||liveMap?{}:lobby.launchRules(),keyboardFlight:guideKeyboardFlight()}),
  bindings,vehicleBindings,keyLabel:guideKeyLabels,clearHeld:()=>clearHeld(),
  pauseForPanel:()=>{if(!['ready','paused','won','lost'].includes(activeStage()))pause()},
@@ -992,7 +1039,7 @@ function launchPractice(mode='transfer',gesture){
   contactDrill?.dispose();lobby.feedback('实碰练习暂不可用。正式进度未改变。',true);return;
  }
  const FlightDrill=['air-manual','air-park'].includes(mode)?IslandsManualLandingPractice:mode==='air-controls'?IslandsFlightControlPractice:mode==='air'?IslandsFlightPractice:null;
- const flightDrill=FlightDrill?new FlightDrill({terrain,visualAirGround:surface,roadWorld:land.surveyedRoad.mesh,requirePark:mode==='air-park',runwayShell:whiteTowerRunwayShell}):null;
+ const flightDrill=FlightDrill?new FlightDrill({terrain,visualAirGround:surface,roadWorld:land.surveyedRoad.mesh,requirePark:mode==='air-park',runwayShell:whiteTowerRunwayShell,airTerrainShell:islandsAirTerrainShell}):null;
  if(flightDrill)flightDrill.gameFlightFeel=flightFeel.read();
  if(flightDrill&&!flightDrill.go(flightDrill.gameFlightFeel.mode)){lobby.feedback('当前空中练习起点不在可飞区域。正式进度未变。',true);return;}
  const skiDrill=mode==='ski'?new IslandsSkiPractice({terrain}):null;
@@ -1006,7 +1053,7 @@ function launchPractice(mode='transfer',gesture){
  transfer.reset();landPlans.clear();interactHeld=false;dockSkip=false;dockAudit=null;focusReturn=false;resumeFocus=null;
  rivalStop.reset();paintRivalStop(null,'ready');
  prev='';followMode='';followHeading=null;snapNext=true;document.body.classList.add('dock-practice');document.body.classList.toggle('air-practice',!!flightDrill);document.body.classList.toggle('contact-practice',!!contactDrill);
- lobby.setOpen(false);audioSync();ensureFocus($('view'));
+ lobby.setOpen(false);audioSync();
  if(physicalBikeDrill){
   const gate=physicalBikeDrill.exitGate;
   bikeExitMark.position.set(gate.x,3.016,gate.z);
@@ -1014,12 +1061,13 @@ function launchPractice(mode='transfer',gesture){
   bikeExitMark.visible=true;bikeView.reset();
  }else bikeExitMark.visible=false;
  if(flightDrill?.controlLesson)airView.reset();
- if(flightDrill)flightPointer?.launch(gesture);
+ const backgroundPaused=settleLaunchedInputFocus();
+ if(flightDrill&&!backgroundPaused)flightPointer?.launch(gesture);
 }
-function launch(kind=lobby.preferred(),expectedTargetId,map='islands',mapVehicle=null,intercept=false,gesture=null,tidalAssisted=false,physicalFinish=false,formalRapierPickup=false,formalRapierSki=false,tidalManualDock=false){
+function launch(kind=lobby.preferred(),expectedTargetId,map='islands',mapVehicle=null,intercept=false,gesture=null,tidalAssisted=false,physicalFinish=false,formalRapierPickup=false,formalRapierSki=false,tidalManualDock=false,formalATVConnected=false){
  if(!inputReady||contextLost||liveMap||mapLoading||practice||mission.stage!=='ready')return
  const scenario=scenarioFor(map);
- if(scenario){loadMapScenario(scenario,expectedTargetId,landVehicleFor(map,mapVehicle),map==='tidal-port'&&intercept===true,gesture,tidalAssisted,physicalFinish,formalRapierPickup,formalRapierSki,map==='tidal-port'&&tidalManualDock===true);return}
+ if(scenario){loadMapScenario(scenario,expectedTargetId,landVehicleFor(map,mapVehicle),map==='tidal-port'&&intercept===true,gesture,tidalAssisted,physicalFinish,formalRapierPickup,formalRapierSki,map==='tidal-port'&&tidalManualDock===true,map==='tidal-port'&&formalATVConnected===true);return}
  const hunt=planHunt({expectedTargetId});if(hunt){
   officialMission.setOriginalSeaBridge(physicalFinish&&originalSeaModule?originalSeaModule.createIslandsSeaBridge():null);
   startFlight(kind,hunt,gesture);
@@ -1044,7 +1092,7 @@ function launchTidalSkiPractice(lesson){
  const def=scenarioFor('tidal-port'),scenario=lesson?def?.skiControlPractice?.():def?.physicalSkiPractice?.();
  if(scenario)return loadMapScenario(scenario);
 }
-async function loadMapScenario(scenario,expectedTargetId,mapVehicle,intercept=false,gesture=null,tidalAssisted=false,physicalFinish=false,formalRapierPickup=false,formalRapierSki=false,tidalManualDock=false){
+async function loadMapScenario(scenario,expectedTargetId,mapVehicle,intercept=false,gesture=null,tidalAssisted=false,physicalFinish=false,formalRapierPickup=false,formalRapierSki=false,tidalManualDock=false,formalATVConnected=false){
  mapLoading=true;clearHeld();assist.close(false);$('deck').inert=true;$('labels').inert=true;
  $('load').hidden=false;let made=null,scenarioAirStarted=false;
  if(!scenario.practiceMode&&hasScenarioFlightPointer(scenario.id)&&gesture?.isTrusted===true&&gesture.pointerType!=='touch'){
@@ -1061,7 +1109,7 @@ async function loadMapScenario(scenario,expectedTargetId,mapVehicle,intercept=fa
    document.body.classList.add('atv-practice');showScenario();
   }else{
    const hunt=planHunt({expectedTargetId});if(!hunt)return
-   liveMap=made;made=null;startScenario(hunt,mapVehicle,intercept,scenarioFlightLaunchLease,tidalAssisted,physicalFinish,formalRapierPickup,formalRapierSki,tidalManualDock);scenarioAirStarted=hasScenarioFlightPointer(liveMap.id);
+   liveMap=made;made=null;startScenario(hunt,mapVehicle,intercept,scenarioFlightLaunchLease,tidalAssisted,physicalFinish,formalRapierPickup,formalRapierSki,tidalManualDock,formalATVConnected);scenarioAirStarted=hasScenarioFlightPointer(liveMap.id);
   }
  }catch(e){
   if(!contextLost){lobby.refreshState();lobby.feedback(scenario.label+'未能加载，可返回三岛。已取得的进度不受影响。',true)}
@@ -1074,29 +1122,31 @@ async function loadMapScenario(scenario,expectedTargetId,mapVehicle,intercept=fa
   flightPointer.sync();
  }
 }
-function startScenario(hunt,mapVehicle=run?.mapVehicle??null,intercept=run?.intercept??false,nativeLaunch=null,tidalAssisted=run?.tidalAssisted??false,physicalFinish=run?.physicalFinish??false,formalRapierPickup=run?.formalRapierPickup??false,formalRapierSki=run?.formalRapierSki??false,tidalManualDock=run?.tidalManualDock??false){
+function startScenario(hunt,mapVehicle=run?.mapVehicle??null,intercept=run?.intercept??false,nativeLaunch=null,tidalAssisted=run?.tidalAssisted??false,physicalFinish=run?.physicalFinish??false,formalRapierPickup=run?.formalRapierPickup??false,formalRapierSki=run?.formalRapierSki??false,tidalManualDock=run?.tidalManualDock??false,formalATVConnected=run?.formalATVConnected??false){
  clearHeld(hasScenarioFlightPointer(liveMap?.id)&&nativeLaunch===SCENARIO_AIR_BOOT?SCENARIO_AIR_BOOT:null);assist.close(false);newAttempt(hunt);
  run.mapId=liveMap.id;run.mapVehicle=mapVehicle;run.intercept=liveMap.id==='tidal-port'&&intercept===true;
  run.tideFlightFeel=flightFeel.read();
  run.tidalAssisted=liveMap.id==='tidal-port'&&!run.intercept&&tidalAssisted===true;
  run.tidalManualDock=liveMap.id==='tidal-port'&&tidalManualDock===true;
  run.formalRapierPickup=liveMap.id==='tidal-port'&&mapVehicle!=='trail_atv'&&formalRapierPickup===true;
+ run.formalATVConnected=liveMap.id==='tidal-port'&&mapVehicle==='trail_atv'&&formalATVConnected===true;
  run.formalRapierSki=liveMap.id==='tidal-port'&&!run.intercept&&formalRapierSki===true;
  run.physicalFinish=['tidal-port','white-reef-lagoon','ridge-reservoir','polar-lantern-bay'].includes(liveMap.id)&&!run.intercept&&(physicalFinish===true||run.formalRapierSki);
- liveMap.start(run.targetId,activeEquipped,k=>lobby.entries.get(k),{landVehicle:mapVehicle,intercept:run.intercept,tidalAssisted:run.tidalAssisted,physicalFinish:run.physicalFinish,formalRapierPickup:run.formalRapierPickup,formalRapierSki:run.formalRapierSki,tidalManualDock:run.tidalManualDock,airControlMode:run.tideFlightFeel?.mode});
+ liveMap.start(run.targetId,activeEquipped,k=>lobby.entries.get(k),{landVehicle:mapVehicle,intercept:run.intercept,tidalAssisted:run.tidalAssisted,physicalFinish:run.physicalFinish,formalRapierPickup:run.formalRapierPickup,formalRapierSki:run.formalRapierSki,formalATVConnected:run.formalATVConnected,tidalManualDock:run.tidalManualDock,airControlMode:run.tideFlightFeel?.mode});
  showScenario();
 }
 function showScenario(){
  mapDrawDirty=true;mapStage='';prev='';mapDimensions='';
  document.body.dataset.activeMap=liveMap.id;
+ placeScenarioFigures(document,!!liveMap.definition.practiceMode);
  liveMap.setFog(scenarioWeatherChoices.get(liveMap.id)===true);
- lobby.setOpen(false);assist.sync();syncWeatherControl();ensureFocus($('view'));
+ lobby.setOpen(false);assist.sync();syncWeatherControl();settleLaunchedInputFocus();
 }
 function stopScenario(){
  $('flight-energy').hidden=true;
  scenarioFlightLaunchLease=null;flightPointer.release();
  if(!liveMap)return;
- liveMap.dispose();liveMap=null;mapsReleased++;mapStage='';mapDimensions='';atvInstruments.paint({possible:false});
+ liveMap.dispose();liveMap=null;placeScenarioFigures(document,false);mapsReleased++;mapStage='';mapDimensions='';atvInstruments.paint({possible:false});
  paintScenarioRear(false);delete document.body.dataset.activeMap;document.body.classList.remove('atv-practice');prev='';
  $('tidal-choice').hidden=true;$('map-route-info').hidden=true;
  syncWeatherControl();
@@ -1118,7 +1168,7 @@ function returnToDeck({page='brief',specimen=null}={}){
  rivalStop.reset();paintRivalStop(null,'ready');
  sky.releaseOptics?.();clearHeld();assist.close(false);stopScenario();mission.reset();transfer.reset();landPlans.clear();interactHeld=false;dockSkip=false;dockAudit=null;driverFeedback.reset();audio.countdown(null);audioSync();
  if(run)lobby.progress.abandonHunt(run.id);
- run=null;settled=null;seaNote=null;cargo.set(null);vault.clear();cargoStage='none';
+ run=null;settled=null;seaNote=null;lossRescue=null;rescue.visible=false;cargo.set(null);vault.clear();cargoStage='none';
  lobby.setOpen(true,{reenter:true,page,specimen});syncWeatherControl();
  ensureFocus(page==='collection'?$('treasure-'+specimen)||$('vault-tab'):wasPractice?$(entry)||$('go'):$('go'))
 }
@@ -1144,6 +1194,21 @@ function restartFromAir(gesture){
 }
 function canRetryRidgeRunway(state=liveMap?.modelState()){
  return !!run&&liveMap?.id==='ridge-reservoir'&&state?.view==='paused'&&state.phase==='air'&&state.flight?.runwayRetry===true;
+}
+// The safety/retry key must not act as the normal paused Continue button.
+function retryRidgeRunway(){
+ if(!inputReady||contextLost||mapLoading||assist.open()||document.hidden||!document.hasFocus()||
+    $('ridge-runway-retry').hidden||!canRetryRidgeRunway())return false;
+ checkpoint();return true;
+}
+function retryPausedScenarioCommand(){
+ if(!inputReady||contextLost||mapLoading||!liveMap||activeStage()!=='paused'||
+    assist.open()||document.hidden||!document.hasFocus())return false;
+ // Only a real completed/failed practice owns its existing fresh start.
+ // Ordinary paused lessons stay paused. A real overrun has a separate
+ // existing same-target retry; never redirect either case to a new hunt.
+ if(!run&&liveMap.practiceRetryReady?.()){handleStage();return true;}
+ return retryRidgeRunway();
 }
 function checkpoint(){
  if(!run||!inputReady||contextLost)return;
@@ -1253,9 +1318,7 @@ collectorButton.onclick=async()=>{
  }
 };
 $('resultAction').onclick=handleStage;
-$('ridge-runway-retry').onclick=()=>{
- if(!$('ridge-runway-retry').hidden&&canRetryRidgeRunway()&&!assist.open()&&document.hasFocus()&&!document.hidden)checkpoint();
-};
+$('ridge-runway-retry').onclick=retryRidgeRunway;
 $('resultBack').onclick=()=>returnToDeck();
 $('resultCollection').onclick=()=>{if(settled?.ok&&settled.outcome==='won')returnToDeck({page:'collection',specimen:settled.targetId})};
 $('pause').onclick=pause;$('weatherToggle').onclick=stepWeather;$('restart').onclick=restartFromAir;
@@ -1313,12 +1376,31 @@ function skipTransfer(){
  if(postSkipCanDrive())postSkipThrottle={owner:mission,code:motionCode('gas'),pressed:false};
 }
 $('skipTransfer').onclick=skipTransfer;
-$('swap').onclick=()=>{
+$('swap').onclick=event=>{
+ if(mission.stage==='air'&&practice?.manualLandingDrill){
+  // This button confirms the physical parked practice state, rather
+  // than completing a landing in a DOM callback on an old physics pose.
+  // It must obey the same no-throttle intent and next fixed-step check
+  // as the actual manual practice confirmation key.
+  ensureFocus($('swap'));
+  const code=flightInteraction(),context=flightTapContext(code),input=controls();
+  if(offerManualParkConfirm(flightTap,input,context,event?.isTrusted===true))flightTapKey=code;
+  else if(!flightTap.active())flightTapKey=null;
+  return;
+ }
  if(mission.stage==='air'&&mission.requestAirLanding?.()){flightPointer?.release();ensureFocus($('view'));return;}
  if(transfer.land||!['landing','land'].includes(mission.stage))return
  if(atApron(mission)){boardLand();return}
  if(mission.stage!=='land')return;
  clearRestartTap();
+ if((mission.worldPickup||mission.worldBike)&&!mission.stalled){
+  // The ordinary world-driven parking button must not insert artificial
+  // neutral-pedal ticks. Consume the same current parked intent as a key.
+  ensureFocus($('swap'));
+  const input=controls(),context=dockTapContext();
+  offerWorldLandConfirm(dockTap,mission.worldBike?'bike':'pickup',input,context,event?.isTrusted===true);
+  return;
+ }
  mission.step(TICK,{interact:false});mission.step(TICK,{interact:true});
  if(mission.stage==='dock'){clearForHandoff();ensureFocus($('view'))}
 }
@@ -1404,7 +1486,10 @@ function simulate(dt){
  const by=before==='dock'?Math.min(dt,Math.max(0,(DOCK_END-mission.stageTick)*TICK-mission.bank)):dt;
  mission.step(by,input);
  if(before==='air'&&mission.stage!=='air')flightPointer?.release();
- if(before==='land'&&mission.stage==='dock'){if(practice?.worldDrill)closePracticeRain();clearForHandoff();}
+ if(before==='land'&&mission.stage==='dock'){
+  if(practice?.worldDrill)closePracticeRain();clearForHandoff();
+  if(document.activeElement===$('swap')||document.activeElement===bikeViewControl)ensureFocus($('view'));
+ }
  if(before==='dock'&&mission.stage==='sea'){
   takeOverDock(false);
   dockAudit={kind:'ski',skip:false,at:360,sea:mission.seaTicks};
@@ -1475,6 +1560,10 @@ addEventListener('keydown',e=>{
   e.preventDefault();if(e.repeat)return
   if(action==='pause'||e.code==='Escape'){pause();return}
   if(action==='weather'){stepWeather();return}
+  if(action==='resetHold'&&st==='paused'){
+   if(e.isTrusted)retryPausedScenarioCommand();
+   return;
+  }
   if((action==='resetHold'||e.code==='Enter'||e.code==='NumpadEnter')&&['paused','lost','won'].includes(st)){handleStage();return}
   if(st!=='run')return
   if(e.code==='Digit1'||e.code==='Digit2'){liveMap.choose(+e.code.at(-1));return}
@@ -1534,7 +1623,7 @@ addEventListener('keydown',e=>{
   const context=dockTapContext();
   // Space is the advertised reserved interact alias on the driving view.
   // Keep the actual binding as the latch token so rebindings still cancel it.
-  if(e.code===context.code||(e.code==='Space'&&context.focus!==truckViewControl))dockTap.offer({...context,trusted:e.isTrusted,repeat:e.repeat,held:keys.has(e.code)});
+  if(e.code===context.code||(e.code==='Space'&&context.focus!==truckViewControl&&context.focus!==bikeViewControl))dockTap.offer({...context,trusted:e.isTrusted,repeat:e.repeat,held:keys.has(e.code)});
   if(restartTap.offer({...restartTapContext(e.code),trusted:e.isTrusted,repeat:e.repeat,held:keys.has(e.code)}))restartTapKey=e.code;
   if(flightTap.offer({...flightTapContext(e.code),trusted:e.isTrusted,repeat:e.repeat,held:keys.has(e.code)}))flightTapKey=e.code;
   if(apronTap.offer({...apronTapContext(e.code),trusted:e.isTrusted,repeat:e.repeat,held:keys.has(e.code)}))apronTapKey=e.code;
@@ -1578,11 +1667,20 @@ function leaveAudioFocus(){
 }
 addEventListener('blur',leaveAudioFocus);
 addEventListener('pagehide',leaveAudioFocus);
-addEventListener('focus',()=>{audioFocus=true;audioSync()});
-addEventListener('pageshow',()=>{audioFocus=!document.hidden;audioSync()});
-document.addEventListener('visibilitychange',()=>{
+// Account pages are safe to repaint on a peer storage change or return
+// to the window. Keep the current reviewed target, asynchronous launch,
+// practice and live driving wholly outside this read-only refresh.
+function refreshDeckPeerProgress(event=null){
+ if(!inputReady||contextLost||mapLoading||run||practice||liveMap||mission.stage!=='ready'||
+  document.hidden||!document.hasFocus()||!lobby.open())return false;
+ return lobby.refreshOpenFromStorage(event);
+}
+addEventListener('storage',refreshDeckPeerProgress);
+addEventListener('focus',e=>{audioFocus=true;refreshDeckPeerProgress(e);audioSync()});
+addEventListener('pageshow',e=>{audioFocus=!document.hidden;refreshDeckPeerProgress(e);audioSync()});
+document.addEventListener('visibilitychange',e=>{
  if(document.hidden)leaveAudioFocus()
- else if(document.hasFocus()){audioFocus=true;audioSync()}
+ else if(document.hasFocus()){audioFocus=true;refreshDeckPeerProgress(e);audioSync()}
 });
 let contextLost=false;
 function showFault(message){
@@ -1672,10 +1770,12 @@ function landActor(c,a,i,mode){
  const water=a.kind===5;
  if(water){
   const sea=['sea','won','lost'].includes(mode);
-  if(sea&&!comfort.classicSea){
-   const t=comfort.reduce?0:mission.seaTicks/60,
+  const lockedResult=mode==='won'&&recoveryShot?.route&&recoveryShot.id===run?.id;
+  const stillWater=!!comfort.reduce&&!lockedResult;
+  if(sea&&(!comfort.classicSea||lockedResult)){
+   const t=stillWater?0:mission.seaTicks/60,
     w=outerWave(a.p.x,a.p.z,t,-terrain(a.p.x,a.p.z));
-   c.position.y=.036+.73*w.height+(comfort.reduce?0:Math.cos(t*7.7+i)*.008);
+   c.position.y=.036+.73*w.height+(stillWater?0:Math.cos(t*7.7+i)*.008);
    c.rotation.x=clamp(-(w.x*Math.sin(a.heading)+w.z*Math.cos(a.heading))*.31,-.059,.059);
   }else c.position.y=.036+Math.cos(clock*7.7+i)*.024
  }
@@ -1799,13 +1899,22 @@ function syncModels(){
  whiteTowerPaint.set(practice?.parkingPractice,practice?.flightSnapshot?.manual?.parking?.ready);
  dockBoots?.restore?.();dockLoadView=null;
  resetMovingPanels();freeParking.visible=(hasWorldPickup()||mission.worldBike)&&mission.stage==='land'&&!practice?.physicalBikeDrill;bootsContact.visible=false;for(const pad of dockPads)pad.visible=false;
- if(mission.stage==='ready'){releaseInteraction();paintRivalStop(null,'ready');visualTransfer=null;for(const actor of avatars)actor.visible=false;for(const pad of aprons)pad.visible=false;return dockPreview()}
+ if(mission.stage==='ready'){lossRescue=null;releaseInteraction();paintRivalStop(null,'ready');visualTransfer=null;for(const actor of avatars)actor.visible=false;for(const pad of aprons)pad.visible=false;return dockPreview()}
  crate.visible=!!run?.targetId;
  for(const car of VEHICLEDATA)fleet.applyLivery(car.kind,lobby.entries.get(activeEquipped[car.id])||null);
  const p=mission.player,e=mission.enemy,mode=mission.stage==='paused'?mission.resumeAs:practice&&['won','lost'].includes(mission.stage)?(practice.controlLesson?'air':practice.airDrill?'landing':practice.physicalBikeDrill?'land':'sea'):mission.stage
  for(const [,ob] of [...my,...bad])ob.visible=false
  for(const set of people)for(const person of Object.values(set))person.visible=false
  const me=modelMaps[0][p.kind],him=modelMaps[1][e.kind]
+ // The original confirmed White Tower parking poses are the same
+ // visible airframes and exact mesh surfaces used by the world driver.
+ if(mission.parkedAirframes&&['land','dock','sea','won','lost'].includes(mode)){
+  for(const parked of mission.parkedAirframes){
+   const model=modelMaps[parked.index][0];
+   model.visible=true;landActor(model,parked,parked.index,'landing');
+   if(model.canopy)model.canopy.rotation.x=parked.canopyOpen?canopyAngle(1):0;
+  }
+ }
  const dock=mode==='dock',landed=mode==='landing'&&mission.stageTick>=660&&!practice?.airDrill;
  const originalImpact=originalPhysicalActive()&&['sea','won'].includes(mode)?mission.originalSeaBridge?.readImpactVisual():null;
  const seaShot=!!(!originalImpact&&seaRivalActive()&&e.kind===5&&p.kind===5&&['sea','won'].includes(mode)&&e.hp===0);
@@ -1814,7 +1923,7 @@ function syncModels(){
  if(seaShot){
   const id=run?.id??practice;
   if(seaDisable?.id!==id)seaDisable={id,at:mission.seaTicks,roll:0};
-  seaDisable.roll=disabledSkiRoll((mission.seaTicks-seaDisable.at)/60,comfort.reduce);
+  seaDisable.roll=disabledSkiRoll((mission.seaTicks-seaDisable.at)/60,comfort.reduce&&!(mode==='won'&&recoveryShot?.route&&recoveryShot.id===run?.id));
  }else if(seaDisable)seaDisable=null;
  const sternStop=!!(!originalImpact&&seaRivalActive()&&e.kind===5&&p.kind===5&&e.hp===0&&mission.lastShot&&['sea','won','lost'].includes(mode));
  if(!sternStop)skiFailure.reset();
@@ -1838,8 +1947,9 @@ function syncModels(){
   if(!c||i&&practice&&!practice.contactDrill){if(i)contacts[i].visible=false;continue}
   c.visible=true;landActor(c,a,i,mode);
   if(i&&seaShot)c.rotateZ(seaDisable.roll);
-  if(!i&&mode==='landing'&&!practice?.manualLandingDrill){
-   // Cosmetically park ahead along the strip, clear of the rally vehicle and boarding bay.
+  if(!i&&mode==='landing'&&!practice?.manualLandingDrill&&!mission.whiteTowerPlayerPark){
+   // Other legacy branches keep their existing presentation. The actual
+   // original White Tower third-loop player pose is now the scene pose.
    const taxi=ease((mission.stageTick-519)/141),offset=taxi*STAGING_TAXI;
    c.position.x+=Math.sin(a.heading)*offset;c.position.z+=Math.cos(a.heading)*offset;
    const settling=ease((mission.stageTick-599)/61);
@@ -1935,6 +2045,20 @@ function syncModels(){
   }
   chosen[i]=mob;
  }
+ // The prior actual vehicles remain where the real berth accepted them.
+ // The raised closed quay keeps the entire retained land bodies out of the
+ // playable water; no new obstacle or actor/boat pose is manufactured.
+ if(mission.parkedLandVehicles&&['sea','won','lost'].includes(mode)){
+  for(const parked of mission.parkedLandVehicles){
+   if(parked.index&&practice)continue;
+   const model=modelMaps[parked.index]?.[parked.kind];
+   if(!model)continue;
+   model.visible=true;landActor(model,parked,parked.index,'dock');
+   const sh=contacts[parked.index];sh.visible=true;
+   sh.position.set(model.position.x,3.037,model.position.z);sh.rotation.y=model.rotation.y;
+   sh.scale.set(parked.kind===2?1.31:.92,1,parked.kind===2?2.74:2.08);
+  }
+ }
  if(sternStop)skiFailure.paint((run?.id??'contact-practice')+':'+mission.lastShot.tick,
   failureFrame({hp:e.hp,age:(mission.tickNo-mission.lastShot.tick)/60,reduced:comfort.reduce,terminal:mode!=='sea'}),$('view').height);
  for(let i=0;i<sternCradles.length;i++)if(sternCradles[i])sternCradles[i].node.visible=!practice&&(dock||((i?e:p).kind===5&&['sea','won','lost'].includes(mode)));
@@ -1960,16 +2084,29 @@ function syncModels(){
  nav.visible=mode==='land';nav.position.set(nodes.D[0],3.16,nodes.D[1]);board.scale.setScalar(1+.13*Math.sin(clock*5))
  const shot=mission.lastShot;ray.visible=mode!=='won'&&!!shot&&mission.tickNo-shot.tick<4
  if(ray.visible){const attr=ray.geometry.attributes.position;attr.setXYZ(0,shot.from.x,shot.from.y+.53,shot.from.z);attr.setXYZ(1,shot.to.x,shot.to.y+.41,shot.to.z);attr.needsUpdate=true}
- rescue.visible=mode==='lost'&&!practice?.contactDrill;
- if(rescue.visible){
-  const d=clamp((clock-lostAt-1)/7,0,1)
-  rescue.position.set(e.p.x+4+(1-d)*31,.09,e.p.z+2+(1-d)*7);rescue.rotation.y=Math.PI/2
-  if(d===1){
-   rescue.position.x-=clamp(clock-lostAt-8,0,10)*2.2;toWorld(rescue,crate.position,.05,1.07,.7);cargoStage='rescue-boat'
-   chosen[1].visible=false;const evac=people[1].car;evac.visible=true;
-   toWorld(rescue,evac.position,.21,1.10,0);evac.rotation.y=rescue.rotation.y;evac.scale.setScalar(.57);evac.pose?.(0,clock,0,3)
+ // Own the scene-only state in the original visual update, not the game
+ // attempt or checkpoint logic. Each frame hides the old craft, and a
+ // new run id can only acquire its own certified plan.
+ // Only a formal failed sea result may show the optional rescue. Keep the
+ // same actual opponent and existing stern cargo: no proved transfer exists.
+ rescue.visible=false;
+ if(mode==='lost'&&!practice&&run&&p.kind===5&&e.kind===5&&mission.reason==='fuel'){
+  const aspect=innerWidth/innerHeight;
+  if(lossRescue?.id!==run.id){
+   const plan=comfort.reduce?null:planLossRescue({player:me,rival:him,rescue,pilot:p.p,opponent:e.p,
+    riders:chosen,cargo:crate,surface,terrain,aspect});
+   lossRescue={id:run.id,plan,aspect,camera:plan?.camera??null,phase:null,lastElapsed:0,stoppedMotion:false};
   }
- }
+  // A deliberate reduced-motion change freezes the displayed scene in its
+  // actual continuous position; never jump the rescue vessel to its finish.
+  if(comfort.reduce)lossRescue.stoppedMotion=true;
+  if(!lossRescue.stoppedMotion)lossRescue.lastElapsed=Math.max(0,clock-lostAt);
+  if(lossRescue.plan&&lossRescue.aspect!==aspect){
+   lossRescue.aspect=aspect;lossRescue.camera=lossRescueCamera(lossRescue.plan.view,aspect,surface);
+  }
+  const pose=lossRescuePose(lossRescue.plan,lossRescue.lastElapsed);
+  if(pose){rescue.visible=true;rescue.position.fromArray(pose.position);rescue.rotation.set(0,pose.yaw,0);lossRescue.phase=pose.phase;}
+ }else lossRescue=null;
  const rivalState=paintRivalStop(e,mode);
  renderAudit(chosen[0],sceneInfo);
  return {p,e,mode,people:chosen,sceneInfo,rivalState}
@@ -2030,6 +2167,14 @@ function camera({p,e,mode,people,preview,sceneInfo},dt){
   cam.updateProjectionMatrix();cam.updateMatrixWorld();did=true;return
  }
  if(cam.view?.enabled)cam.clearViewOffset();
+ if(mode==='won'&&recoveryShot&&!recoveryShot.route&&recoveryShot.custodyView){
+  const a=recoveryShot,aspect=innerWidth/innerHeight;
+  if(a.custodyAspect!==aspect){a.custodyAspect=aspect;a.custodyCamera=lossRescueCamera(a.custodyView,aspect,surface);}
+  if(a.custodyCamera){
+   cam.position.fromArray(a.custodyCamera.eye);look.fromArray(a.custodyCamera.target);cam.near=.028;cam.fov=55;
+   cam.lookAt(look);cam.updateProjectionMatrix();cam.updateMatrixWorld();did=true;snapNext=false;return;
+  }
+ }
  if(mode==='won'&&recoveryShot){
   const a=recoveryShot,left=new V().fromArray(a.from),right=new V().fromArray(a.to);
   const lateral=left.clone().sub(right).setY(0);
@@ -2040,7 +2185,7 @@ function camera({p,e,mode,people,preview,sceneInfo},dt){
   recoverLook.copy(left).lerp(right,.45);recoverLook.y=Math.max(left.y,right.y)+.21;
   recoverEye.copy(left).lerp(right,.60).addScaledVector(back,2.75).addScaledVector(lateral,.33);
   recoverEye.y=recoverLook.y+1.27;
-  const t=comfort.reduce||a.skip?1:ease((clock-a.at)/.42);
+  const t=a.stopped?(a.cameraT??0):comfort.reduce?1:ease((clock-a.at)/.42);a.cameraT=t;
   cam.position.copy(a.eye).lerp(recoverEye,t);look.copy(a.aim).lerp(recoverLook,t);
   cam.near=.028;cam.fov=52;cam.lookAt(look);
   const tall=innerWidth/innerHeight<1.20;
@@ -2074,7 +2219,10 @@ function camera({p,e,mode,people,preview,sceneInfo},dt){
  }
  if(ride==='rider'){
   const model=modelMaps[0][1];
-  bikeEyes(bikeEye,bikeAim,p,vehicleScale[1]);
+  // Mechanical practice deliberately has no visible rider. Only the real
+  // original seated actor owns the mounted eye during the formal ride.
+  const mountedEye=!!(!practice&&run&&seatedBikeEyes(bikeEye,bikeAim,p,people[0]));
+  if(!mountedEye)bikeEyes(bikeEye,bikeAim,p,vehicleScale[1]);
   cam.position.copy(bikeEye);look.copy(bikeAim);cam.lookAt(look);
   cam.near=BIKE_LENS.near;cam.updateProjectionMatrix();cam.updateMatrixWorld();
   followHeading=p.heading;followMode=mode;snapNext=false;
@@ -2163,7 +2311,10 @@ function camera({p,e,mode,people,preview,sceneInfo},dt){
    target.y-=feel.pitch*.35;
   }
  }
- if(mode==='lost'){eye.copy(p.p).add(new V(-7,4.1,-7));target.copy(e.p).lerp(p.p,.29).add(new V(0,.62,0))}
+ if(mode==='lost'){
+  if(lossRescue?.camera){eye.fromArray(lossRescue.camera.eye);target.fromArray(lossRescue.camera.target);}
+  else{eye.copy(p.p).add(new V(-7,4.1,-7));target.copy(e.p).lerp(p.p,.29).add(new V(0,.62,0));}
+ }
  let clearance=null;
  if(truck){
   truckPivot.set(p.p.x,p.p.y+1.14,p.p.z);
@@ -2172,9 +2323,25 @@ function camera({p,e,mode,people,preview,sceneInfo},dt){
  const bridge=dockApproachFrom&&sceneInfo?.kind==='ski'
   ?dockApproach(dockApproachFrom,mission.stageTick,eye,target):null;
  const t=1-Math.exp(-dt*(sceneInfo?8.5:comfort.reduce?7.5:airborne&&modernAir()?19:flying?9:23));
+ const snapCamera=snapNext||switched||marineSwitch||bikeSwitch||airSwitch||clearance?.factor<1||(comfort.reduce&&sceneInfo?.kind==='apron')||!did||eye.distanceTo(cam.position)>46;
+ const parkCamera=bike&&ride==='chase'&&mode==='land'&&mission.parkedAirframesPhysical;
+ const priorParkEye=parkCamera&&!snapCamera?cam.position.clone():null;
  if(bridge?.active){
   cam.position.copy(eye);look.copy(target);cam.fov=bridge.fov;
- }else if(snapNext||switched||marineSwitch||bikeSwitch||airSwitch||clearance?.factor<1||(comfort.reduce&&sceneInfo?.kind==='apron')||!did||eye.distanceTo(cam.position)>46){cam.position.copy(eye);look.copy(target)}else{cam.position.lerp(eye,t);look.lerp(target,t)}
+ }else if(snapCamera){cam.position.copy(eye);look.copy(target)}else{cam.position.lerp(eye,t);look.lerp(target,t)}
+ // Only the existing original A bike chase while its two parked models
+ // remain. Follow the same heading, FOV and look; avoid actual parked skin
+ // with a near-domain view position, never hide a plane or steer the bike.
+ if(parkCamera){
+  const pivot=new V(p.p.x,p.p.y+.9,p.p.z);
+  if(parkCamera.cameraNear([pivot,eye,cam.position,target,look,...(priorParkEye?[priorParkEye]:[])])){
+   const model=modelMaps[0][1];model.updateMatrixWorld(true);
+   const seat=seatXform(model,assetAnchor(model,'seat_driver'),vehicleScale[1]).p;
+   const center=new T.Box3().setFromObject(model).getCenter(new V());
+   const view=parkedBikeChase({physical:parkCamera,nominal:eye,aim:target,eye:cam.position,look,previous:priorParkEye,anchors:[seat,center,pivot],heading:h,weight:t,aspect:cam.aspect,fov:cam.fov});
+   if(view?.eye)cam.position.copy(view.eye);
+  }
+ }
  snapNext=false;
  cam.lookAt(look);if(airborne&&modernAir()&&tideFlightFeel()?.followRoll&&!comfort.reduce&&!airObservation?.observing)cam.rotateZ(-p.roll*.43);
  cam.near=flying?.12:.025;cam.updateProjectionMatrix();cam.updateMatrixWorld()
@@ -2224,7 +2391,7 @@ function eventUI(events){
    e.hp?'脉冲命中 · 目标耐久 '+e.hp:mission.enemy.kind===2&&mission.landStops?stoppedText:'目标损毁'
   else if(e.type==='stopped')text=stoppedText+' · 靠近取回「'+targetName()+'」'
   else if(e.type==='enemy-at-dock')text='敌方到达唯一出海口 · 到场后按 '+kb('interact')+' 换艇'
-  else if(e.type==='fuel-warning'||e.type==='rescue-warning')text=practice?.contactDrill?(e.type==='fuel-warning'?'练习剩 30 秒':'练习剩 10 秒'):e.type==='fuel-warning'?'余油只剩 30 秒':'最后 10 秒 · 敌方援艇接近'
+  else if(e.type==='fuel-warning'||e.type==='rescue-warning')text=practice?.contactDrill?(e.type==='fuel-warning'?'练习剩 30 秒':'练习剩 10 秒'):e.type==='fuel-warning'?'余油只剩 30 秒':'最后 10 秒 · 实物尚未追回'
   else if(e.type==='jam')text='目标受干扰 · 效果 6 秒'
   else if(e.type==='item-pick')text='已拾取 '+ITEM_NAMES[e.item]+' · '+kb('use')+' 使用'
   else if(e.type==='item-use'){
@@ -2273,6 +2440,11 @@ function card(tag,title,description,primaryText,restart=false,back=false){
  $('eyebrow').textContent=tag;$('headline').textContent=title;$('summary').textContent=description;
  $('resultAction').textContent=primaryText;$('restart').textContent=practice?.controlLesson||liveMap?.definition.skiControlLesson||liveMap?.definition.atvGateLesson?'再练一次 · 回到起点':'另开一局 · 换目标';$('restart').hidden=!restart;$('resultBack').hidden=!back;$('ridge-runway-retry').hidden=true;
  $('resultBack').textContent=practice||liveMap?.definition.practiceMode?'退出练习':'返回备战'
+}
+function originalLossSummary(){
+ const phase=lossRescue?.phase;
+ const rescueText=rescue.visible&&!lossRescue?.stoppedMotion?(phase==='stopped'?'援艇已在附近停稳。':phase==='waiting'?'援艇准备接近。':'援艇正在接近。'):'';
+ return '燃油耗尽，未追回「'+targetName()+'」。'+rescueText+'实物仍在对方艇上，重试沿用同一件实物，本局未入藏。';
 }
 function resultMetrics(){
  const summary=$('resultStats');summary.replaceChildren()
@@ -2379,10 +2551,16 @@ function refresh({p,e,mode,rivalState}){
    resultMetrics();ensureFocus($('resultAction'))
   }
   if(!practice&&st==='lost'){
-   card('外湾 · 燃油耗尽','追缉失败','「'+targetName()+'」已随援艇离开。重试沿用同一件实物，本局未入藏。','从码头重试',true,true)
+   card('外湾 · 燃油耗尽','追缉失败',originalLossSummary(),'从码头重试',true,true)
    resultMetrics();ensureFocus($('resultAction'))
   }
   prev=st;
+ }
+ if(!practice&&st==='lost')writeText($('summary'),originalLossSummary()+(settled&&!settled.persistent?' 当前进度未确认写入。回备战后可导出。':''));
+ if(!practice&&st==='won'&&mission.reason==='sea-recovery'&&recoveryShot){
+  writeText($('summary'),'回收地点　'+(lobby.progress.locationLabel(settled?.locationId)||'南部码头以外 · 外湾')+'。任务已取得控制，'+
+   (settled?.ok?'收藏已登记。':'收藏进度尚未确认。')+actualSeaCargoCopy(recoveryShot.lastFrame)+
+   (settled&&!settled.persistent?' 当前进度未确认写入。回备战后可导出。':''));
  }
  if(st==='won')collectorButton.hidden=!collectorDeskEligible();
  flightPointer?.sync();
@@ -2749,7 +2927,7 @@ function scenarioFrame(dt,input=null,options={}){
  }
  audioSync();
  if(st!==mapStage){
-  const over=st==='won'||st==='lost',meta=liveMap.definition,tag=meta.number+'　'+meta.label+(run?.tidalAssisted?' · 新手 '+TIDAL_ASSISTED_LIMIT+' 秒':'')+(run?.physicalFinish?' · 实碰回收':'')+(run?.formalRapierPickup?' · 真实物理皮卡':'')+(run?.formalRapierSki?' · 真实物理艇':'')+(run?.tidalManualDock?' · 手动换艇':'');mapStage=st;mapDrawDirty=true;putAway();
+  const over=st==='won'||st==='lost',meta=liveMap.definition,tag=meta.number+'　'+meta.label+(run?.tidalAssisted?' · 新手 '+TIDAL_ASSISTED_LIMIT+' 秒':'')+(run?.physicalFinish?' · 实碰回收':'')+(run?.formalRapierPickup?' · 真实物理皮卡':'')+(run?.formalATVConnected?' · ATV 连通硬地':'')+(run?.formalRapierSki?' · 真实物理艇':'')+(run?.tidalManualDock?' · 手动换艇':'');mapStage=st;mapDrawDirty=true;putAway();
   document.body.dataset.stage=st==='run'?a.phase:st;
   const failedPractice=liveMap.practiceRetryReady?.()===true;
   $('cover').hidden=st==='run';$('hud').hidden=st!=='run';$('pause').hidden=over||failedPractice;
@@ -2785,7 +2963,10 @@ function scenarioFrame(dt,input=null,options={}){
   if(st==='won'){
    const at='回收地点　'+lobby.progress.locationLabel(settled?.locationId);
    const secured=scenarioCargoSecured(a),stowed=collectorDeskAvailable(run?.targetId);
-   const detail=secured?at+'。目标艇已停稳，实物仍在对方货位；'+(stowed?'可观看后续回港交接。':'等待回港收纳（暂无交接动作）。'):at;
+   const automaticTidal=liveMap.id==='tidal-port'&&run?.mapId==='tidal-port'&&run.physicalFinish!==true&&!run.intercept&&settled?.outcome==='won'&&settled.reason==='sea-recovery';
+   const automaticReef=liveMap.id==='white-reef-lagoon'&&run?.mapId==='white-reef-lagoon'&&run.physicalFinish!==true&&settled?.ok&&settled.outcome==='won'&&settled.reason==='sea-recovery';
+   const automaticRidge=liveMap.id==='ridge-reservoir'&&run?.mapId==='ridge-reservoir'&&run?.physicalFinish!==true&&settled?.ok&&settled.outcome==='won'&&settled.reason==='sea-recovery';
+   const detail=secured?at+'。目标艇已停稳，实物仍在对方货位；'+(stowed?'可观看后续回港交接。':'等待回港收纳（暂无交接动作）。'):(automaticTidal||automaticReef||automaticRidge)?at+'。收藏已登记；传统自动拦截未演出海上实际搬运。':at;
    card(tag,secured?'成功控制目标艇':'成功拦截',detail,'返回备战　→');resultMetrics();ensureFocus($('resultAction'))
   }
   if(st==='lost'){
@@ -2803,7 +2984,7 @@ function scenarioFrame(dt,input=null,options={}){
  const seat=viewPossible?liveMap.inputVehicle():null;
  // The shared HUD says 地速. Use the mounted boat's actual world travel,
  // including the water current, where the scenario publishes that value.
- const waterGround=seat==='boat'?(liveMap.id==='polar-lantern-bay'||liveMap.id==='white-reef-lagoon'?a.craft?.ground:liveMap.id==='ridge-reservoir'?a.waterSteering?.groundSpeed:liveMap.id==='tidal-port'&&a.craft?.recoveryCoast===true?a.craft.ground:undefined):undefined;
+ const waterGround=seat==='boat'?(liveMap.id==='polar-lantern-bay'||liveMap.id==='white-reef-lagoon'?a.craft?.ground:liveMap.id==='ridge-reservoir'?a.waterSteering?.groundSpeed:liveMap.id==='tidal-port'&&(a.craft?.recoveryCoast===true||a.craft?.ordinaryMeasured===true)?a.craft.ground:undefined):undefined;
  // Magnitude and direction are different on the real truck: side slip
  // counts toward ground travel but can't turn a tiny longitudinal
  // rebound into a false reverse indication.
@@ -2816,7 +2997,7 @@ function scenarioFrame(dt,input=null,options={}){
  atvInstruments.paint({possible:viewPossible&&seat!=='flight',kind:seat==='pickup'?'pickup':seat==='boat'?'boat':'atv',view:a.driverEye,key:cameraKey?formatCode(cameraKey):'',
   speedKmH:(pickupGround??formalSki?.speed??Math.abs(shownV))*3.6,signedSpeed:formalSki?.signed??shownV,
   inspectKey:a.atvInspection?.available&&atvInspectKey()?formatCode(atvInspectKey()):'',inspecting:a.atvInspection?.active===true,
-  impactCoast:seat==='boat'&&liveMap.id==='ridge-reservoir'&&a.waterSteering?.drift==='impact',blocked:!!a.hit&&(liveMap.id!=='white-reef-lagoon'||seat!=='boat'||Math.abs(shownV)<.05),reversing:!!a.reversing,braking:viewPossible&&!a.craft?.recoveryCoast&&vk('brake')&&a.v>.05,passedSlot:!!a.passedSlot});
+  impactCoast:seat==='boat'&&(liveMap.id==='ridge-reservoir'&&a.waterSteering?.drift==='impact'||liveMap.id==='tidal-port'&&a.craft?.ordinaryMeasured===true&&a.craft?.impactCoast===true),blocked:!!a.hit&&(liveMap.id!=='white-reef-lagoon'||seat!=='boat'||Math.abs(shownV)<.05),reversing:!!a.reversing,braking:viewPossible&&!a.craft?.recoveryCoast&&vk('brake')&&a.v>.05,passedSlot:!!a.passedSlot});
  if(st==='run'){
   document.body.dataset.stage=a.phase;
   if(focusReturn){focusReturn=false;ensureFocus(resumeFocus?.matches('button')?resumeFocus:$('view'));resumeFocus=null}

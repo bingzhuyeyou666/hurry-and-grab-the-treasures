@@ -104,7 +104,7 @@ function firstWingPavementContact(old,next){
  }
  return pose(hi);
 }
-export function advancePolarPlane(p,inputs,score=()=>{},boost=null){
+export function advancePolarPlane(p,inputs,score=()=>{},boost=null,terrainShell=null){
  const kb=inputs.airControlMode==='keyboard'&&!p.onDeck;
  const old={x:p.x,y:p.y,z:p.z,yaw:p.yaw,bank:p.bank,pitch:p.pitch},axes=kb?keyboardFlightAxes(inputs,true,DT):scenarioFlightAxes(inputs,!p.onDeck,DT),{turn,lift:vert,roll}=axes;let nose=null;
  if(p.onDeck)clearGameNose(p);
@@ -127,10 +127,27 @@ export function advancePolarPlane(p,inputs,score=()=>{},boost=null){
  p.bank=toward(p.bank,p.onDeck?0:kb?keyboardBank(-rate*.32,-roll):-rate*.39,DT*(kb?2.36:.98));p.pitch=nose?.pitch??toward(p.pitch,p.onDeck?0:clamp(p.dy/(p.v+4)*.53,-.16,.16),DT*.81);
  if(p.z>376||p.z<-9||Math.abs(p.x)>116||p.y>116)return 'flight-boundary';
  const isOverDeck=gears.every(a=>strip(transformed(p,a)));
+ if(!p.onDeck&&terrainShell){
+  const hit=terrainShell.first(old,p);
+  if(hit){Object.assign(p,hit.pose);return 'terrain';}
+ }
+ let confirmedDrySweep=false;
  for(const a of hull){
   const q=transformed(p,a),g=meshHeight(q.x,-q.z);
   if(!Number.isFinite(g))return 'flight-boundary';
-  if(!p.onDeck&&p.y<g+.13&&(!isOverDeck||g>POLAR_STRIP.y+.10))return 'terrain';
+  if(!p.onDeck&&p.y<g+.13&&(!isOverDeck||g>POLAR_STRIP.y+.10)){
+   // The old Polar reference point is not an actual banked shell vertex.
+   // Original keyboard right then left can keep the visible shell well
+   // clear even when this reference reaches the same dry snow triangle.
+   // Only that fully covered same-surface sample can use the exact sweep;
+   // retain all runway, separate object, water and uncovered guards.
+   if(isOverDeck||!terrainShell?.sameDrySampleInCompleteSweep?.(old,p,q.x,q.z,g))return 'terrain';
+   if(!confirmedDrySweep){
+    const hit=terrainShell.first(old,p,{swept:true,substeps:8});
+    if(hit){Object.assign(p,hit.pose);return 'terrain';}
+    confirmedDrySweep=true;
+   }
+  }
   if(p.y<30.2&&hangars.some(h=>Math.abs(q.x-h.x)<=h.w&&Math.abs(q.z-h.z)<=h.d&&p.y<h.y+.18))return 'airport-shed';
  }
  if(!p.onDeck){

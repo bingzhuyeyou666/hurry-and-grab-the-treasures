@@ -1,3 +1,4 @@
+import {canConfirmWorldLand} from './handoff-input.mjs';
 import {WorldPickupMission} from './pickup-world-mission.mjs';
 import {SOLIDS,PARK,START} from './free-dock-drive.mjs';
 import {DockPractice} from './dock-practice.mjs';
@@ -37,6 +38,8 @@ export class WorldBikeMission extends WorldPickupMission {
     ?this.motoValleyCargoContact(p,g,o,this.bike?.read().wheel??0):null;
    if(fitted??motoOverlap(p,o))return {id:o.id,y:p.y};
   }
+  const parked=this.parkedAirframeContact?.(p,1,g,this.bike?.read()??p);
+  if(parked)return {id:parked.id,y:p.y,airframe:parked};
   const b=playerFromActor(this.enemy);
   if(Math.abs(b.y-g.y)<.88&&near(b,p)<3.6&&motoOverlap(p,targetRect(b)))return {id:'rival-body',y:p.y};
   return g;
@@ -98,7 +101,7 @@ export class WorldBikeMission extends WorldPickupMission {
   if(arrived&&this.jam===0){this.enemyAtDock=true;this.emitOnce('enemy-at-dock');}
   // The same motorcycle training rule applies in a formal run: never
   // hand off during an intentional throttle reversal through parking speed.
-  if(this.dockReady&&this.enemyAtDock&&!stopped&&!input.gas&&edge('interact')){this.releaseWorldInput();this.setStage('dock');}
+  if(this.dockReady&&this.enemyAtDock&&!stopped&&canConfirmWorldLand('bike',input)&&edge('interact')){this.releaseWorldInput();this.setStage('dock');}
  }
  snapshot(){return {...super.snapshot(),freeBike:this.worldBike&&['land','dock','paused'].includes(this.stage)?
   {chassis:this.bikePose,guide:this.worldNav,spacing:this.bikeSpacing,parked:this.dockReady}:null,
@@ -114,7 +117,7 @@ export class WorldBikeDrill extends WorldBikeMission {
  shoot(){return false;}
  step(dt,input){const {gas,brake,left,right,interact,reverse}=input??{};super.step(dt,{gas,brake,left,right,interact,reverse});}
  landTick(input,edge){const {stopped}=this.moveBike(input,edge);
-  if(this.dockReady&&!stopped&&!input.gas&&edge('interact')){this.releaseWorldInput();this.setStage('dock');}}
+  if(this.dockReady&&!stopped&&canConfirmWorldLand('bike',input)&&edge('interact')){this.releaseWorldInput();this.setStage('dock');}}
  initSea(...args){this.releaseWorldInput();DockPractice.prototype.initSea.call(this,...args);}
  seaTick(input){DockPractice.prototype.seaTick.call(this,input);}
  report(){return {...DockPractice.prototype.report.call(this),bikeDrive:this.bikePose};}

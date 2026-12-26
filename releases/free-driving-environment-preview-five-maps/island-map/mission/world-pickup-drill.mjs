@@ -1,3 +1,4 @@
+import {canConfirmWorldLand} from './handoff-input.mjs';
 import {WorldPickupMission} from './pickup-world-mission.mjs';
 import {DockPractice,placeTransferPracticeApproach} from './dock-practice.mjs';
 import {createWorldPickup} from './world-pickup.mjs';
@@ -33,7 +34,7 @@ export class WorldPickupDrill extends WorldPickupMission {
   if(event?.type==='restarted'){this.counts.restarted++;this.emit(event.type,{contact:event.contact});}
   // Match the actual stopped pickup: an actively held service brake
   // takes priority over throttle. Unopposed gas still cannot start the drill handoff.
-  if(!wasStalled&&this.dockReady&&interact&&(!input.gas||input.brake)){this.releaseWorldInput();this.setStage('dock');}
+  if(!wasStalled&&this.dockReady&&interact&&canConfirmWorldLand('pickup',input)){this.releaseWorldInput();this.setStage('dock');}
  }
  initSea(...args){this.releaseWorldInput();return DockPractice.prototype.initSea.call(this,...args);}
  seaTick(input){return DockPractice.prototype.seaTick.call(this,input);}

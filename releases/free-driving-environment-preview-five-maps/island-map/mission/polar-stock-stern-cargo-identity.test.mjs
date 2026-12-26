@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {readFileSync} from 'node:fs';
+import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {bindMeasuredStockSternCarrier} from './tidal/stock-stern-cargo-carrier.mjs';
+globalThis.self=globalThis;globalThis.ProgressEvent??=class extends Event{};
+const load=async file=>{const b=readFileSync(new URL(file,import.meta.url));return (await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'')).scene;};
+test('the real identified stock hull alone can show the supported plaque with its authored painted face, while the decoy and hidden carrier stay unchanged',async()=>{
+ const actual=await load('./fleet/water-ski.glb'),decoy=await load('./fleet/water-ski.glb'),plaque=await load('./treasure-assets/bridge_plaque.glb');
+ for(const b of [actual,decoy])b.scale.setScalar(.64);
+ actual.position.set(2.1,.03,-17);actual.rotation.set(.031,.41,-.025,'YXZ');actual.updateMatrixWorld(true);
+ decoy.position.set(-2.3,.04,-18);decoy.updateMatrixWorld(true);
+ const name='Stock stern / actual supported cargo tray',carrier=bindMeasuredStockSternCarrier(actual),tray=actual.getObjectByName(name);
+ assert(carrier&&tray&&!tray.visible);assert(!decoy.getObjectByName(name));
+ assert(carrier.place(plaque,'bridge_plaque'));assert(tray.visible);assert.deepEqual(plaque.scale.toArray(),[.46,.46,.46]);
+ assert(plaque.quaternion.angleTo(actual.getWorldQuaternion(new T.Quaternion()))<1e-6);
+ const localOrigin=actual.worldToLocal(plaque.position.clone()),paint=[];
+ plaque.traverse(m=>{if(!m.isMesh||m.material.name!=='bridge_plaque | paint')return;
+  for(let i=0;i<m.geometry.attributes.position.count;i++)paint.push(actual.worldToLocal(m.getVertexPosition(i,new T.Vector3()).applyMatrix4(m.matrixWorld)).z-localOrigin.z);
+ });
+ assert(paint.length>20&&Math.min(...paint)>0,'the actual painted surface must face the original pursuing side');
+ carrier.hide();assert(!tray.visible&&!decoy.getObjectByName(name));
+ assert(!carrier.place(plaque,'unknown')&&!tray.visible);
+});

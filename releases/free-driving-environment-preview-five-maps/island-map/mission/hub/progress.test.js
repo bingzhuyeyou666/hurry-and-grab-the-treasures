@@ -300,3 +300,62 @@ test('transient failed storage reads pause writes and checked recovery is allowe
  assert.equal(createProgress({storage}).getState().equipped['air-A'],AIR);
 });
 
+
+test('Explicit portable backup rereads a stale but valid same-storage game page without mutating either slot', () => {
+  const storage = memory(), stale = createProgress({storage, requireHunt:true}), other = createProgress({storage, requireHunt:true});
+  const targetId = other.beginHunt({id:'later-actual-round'}).targetId;
+  assert.equal(other.settleRun({...won('later-actual-round','sea-recovery',51300),targetId,locationId:'sea:polar-open'}).reward,100);
+  assert.equal(other.purchase(MOTO).ok,true);
+  assert.equal(other.equip('road-moto',MOTO).ok,true);
+  assert.equal(other.setPreferredLand(2).ok,true);
+  assert.equal(stale.getState().stats.runs,0);
+  const before = [...storage.map], file = stale.exportSave();
+  assert.deepEqual([...storage.map],before);
+  assert.deepEqual(JSON.parse(file),JSON.parse(other.exportSave()));
+  assert.deepEqual(stale.getState().collection,other.getState().collection);
+  assert.equal(stale.getState().balance,30);
+  const restored = createProgress({storage:null,requireHunt:true});
+  assert.equal(restored.importSave(file).ok,true);
+  assert.equal(restored.importSave(file).ok,true);
+  assert.equal(restored.getState().stats.runs,1);
+  assert.equal(restored.getState().collection.discovered,1);
+  assert.equal(restored.settleRun(won('later-actual-round','sea-recovery',51300)).reward,0);
+});
+test('Explicit backup preserves both a volatile page result and newer compatible saved results without writing either slot', () => {
+  const storage = memory(), a = createProgress({storage}), other = createProgress({storage});
+  const set = storage.setItem;
+  storage.setItem = () => {throw new Error('quota');};
+  assert.equal(a.settleRun(won('volatile-page')).persistent,false);
+  storage.setItem = set;
+  assert.equal(other.settleRun(won('saved-other')).persistent,true);
+  const before = [...storage.map],doc = JSON.parse(a.exportSave());
+  assert.deepEqual(doc.runs.map(r=>r.id),['volatile-page','saved-other']);
+  assert.equal(a.getState().balance,200);
+  assert.equal(a.getStorageStatus().persistent,false);
+  assert.deepEqual([...storage.map],before);
+});
+test('Explicit backup reports conflicting same-id receipts and preserves both page and external bytes', () => {
+  const storage = memory(), a = afterOneWin(storage), conflict = createProgress({storage:null});
+  conflict.settleRun(lost('round-1'));
+  const raw=conflict.exportSave();
+  storage.setItem(DEFAULT_KEY,raw);storage.setItem(backupKey,raw);
+  const before=[...storage.map],doc=JSON.parse(a.exportSave());
+  assert.equal(doc.runs.length,1);assert.equal(doc.runs[0].outcome,'won');
+  assert.equal(a.getStorageStatus().code,'external-save-conflict');
+  assert.equal(a.getStorageStatus().persistent,false);
+  assert.deepEqual([...storage.map],before);
+});
+test('Explicit backup remains available on denied reads, damaged or future slots, without writing those slots', () => {
+  for(const problem of ['storage-unavailable','corrupt-save','unsupported-version']){
+    const storage=memory(),a=afterOneWin(storage);
+    const raw=a.exportSave();
+    if(problem==='corrupt-save'){storage.setItem(DEFAULT_KEY,'{bad primary');storage.setItem(backupKey,'{bad backup');}
+    if(problem==='unsupported-version')storage.setItem(backupKey,alter(raw,o=>{o.version=3456}));
+    if(problem==='storage-unavailable')storage.getItem=()=>{throw new Error('denied');};
+    const before=[...storage.map];
+    assert.equal(a.exportSave(),raw);
+    assert.equal(a.getStorageStatus().code,problem);
+    assert.equal(a.getStorageStatus().persistent,false);
+    assert.deepEqual([...storage.map],before);
+  }
+});

@@ -136,7 +136,7 @@ export class Race{
    const result=stepRidgeCraft(f,{...input,interact:fresh},(j,pass)=>{
     this.marks[j]=pass;if(pass)this.passes++;
     this.event(pass?'signal':'miss',{passes:this.passes,index:j});
-   },this.airBoost);
+   },this.airBoost,this.ridgeTerrainShell);
    if(f.ground)this.airBoost?.release();
    this.location={x:f.x,y:f.y,z:f.z,yaw:f.yaw,pitch:f.pitch,t:{x:-Math.sin(f.yaw),y:0,z:-Math.cos(f.yaw)}};
    this.s=-f.z;this.d=flightStation(f.z);this.v=f.v;this.steer=f.turn;this.vertical=f.dy;this.visualPitch=f.pitch;

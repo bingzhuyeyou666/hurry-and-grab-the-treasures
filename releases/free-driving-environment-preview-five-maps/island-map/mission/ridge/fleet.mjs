@@ -14,6 +14,7 @@ import planeSrc from '../fleet/air-A.glb'
 import truckSrc from '../fleet/pickup-v04.glb'
 import jetSrc from '../fleet/water-ski.glb'
 import {originalSkiHull} from '../tidal/physical-ski-body.mjs'
+import {bindMeasuredStockSternCarrier} from '../tidal/stock-stern-cargo-carrier.mjs'
 import flyer from '../fleet/hero-fly.glb'
 import driver from '../fleet/hero-car.glb'
 import rider from '../fleet/hero-ski.glb'
@@ -60,6 +61,7 @@ export async function assemble(scene,options={}){
   })
  }
  plane.scale.setScalar(.78);truck.scale.setScalar(.394);jet.scale.setScalar(.64);foe.scale.setScalar(.64);
+ const cargoCarrier=bindMeasuredStockSternCarrier(foe);
  const flightGlass=cabGlassOnly(plane);
  const canopy=plane.getObjectByName('canopy_hinge'),door=truck.getObjectByName('door_driver_hinge');
  const wheels=['frontL','frontR','rearL','rearR'].map(s=>truck.getObjectByName(s));
@@ -103,7 +105,7 @@ export async function assemble(scene,options={}){
   const mode=terminal?.stage??(r.done?(r.ridgeSki||r.sea||r.branch==='lock'||r.branch==='ocean'?'sea':r.land||r.branch==='yard'||r.branch==='bank'?'land':'air'):r.stage);
   const k=terminal?.timeInStage??r.timeInStage,loc=r.location,s=r.s,d=r.d;
   player.set(loc.x,loc.y,loc.z);
-  objects.forEach(o=>o.visible=false);
+  objects.forEach(o=>o.visible=false);cargoCarrier?.hide();
   canopy.rotation.x=door.rotation.y=0;
   if(r.actualPark)place(plane,r.actualPark.x,r.actualPark.y,-r.actualPark.z,r.actualPark.yaw);else place(plane,...firstRun);
   place(truck,...firstLand);place(jet,...firstWater);
@@ -114,11 +116,15 @@ export async function assemble(scene,options={}){
   plane.visible=mode==='air'||mode==='apron'||(mode==='land'&&r.d<35);
   truck.visible=mode==='land'||mode==='dock'||mode==='apron'||mode==='air'&&s>-80||mode==='sea'&&s<195;
   jet.visible=mode==='sea'||mode==='dock'||mode==='land'&&s>110;
-  gear.visible=mode!=='air'||s>-76;
+  // The original fictional aircraft is free to cross the old route at
+  // altitude. Keep its existing gear assembly tied to this map's own
+  // real runway-contact envelope and actual supported state. No physics
+  // or new mechanical animation is created; legacy route-only fallback.
+  gear.visible=mode!=='air'||(r.ridgePlane?r.ridgePlane.ground||ridgeDeckMayContact(r.ridgePlane):s>-76);
   if(mode==='air'){
    place(plane,loc.x,loc.y,s,loc.yaw);
    // Allow reduced camera motion without drawing the physical wing away from its contact surface.
-   const attenuate=reduce&&r.ridgePlane&&!ridgeDeckMayContact(r.ridgePlane);
+   const attenuate=reduce&&r.ridgePlane&&!ridgeDeckMayContact(r.ridgePlane)&&!r.ridgeTerrainShell?.near(r.ridgePlane,.12);
    const {bank,pitch}=r.ridgePlane?{bank:r.ridgePlane.bank*(attenuate?.50:1),pitch:r.ridgePlane.pitch}:flightAttitude(d,r.steer,loc.pitch,r.vertical);
    plane.rotation.z=bank;plane.rotation.x=pitch;
    sit(pilot,seat(plane));
@@ -168,7 +174,7 @@ export async function assemble(scene,options={}){
    if(r.ridgeSki)jet.rotation.x=r.ridgeSki.pitch*(reduce?.4:1);
    sit(mariner,seat(jet))
   }
-  let physicalRivalDraw=null;
+  let physicalRivalDraw=null,retainedLegacyCargo=false;
   const realContact=r.collisionRecoveryRead?.();
   if(realContact?.contact&&!rivalWreckVisual)rivalWreckVisual=createRivalWreckVisual(scene,foe);
   const wreck=rivalWreckVisual?.(mode==='sea'?realContact:null,reduce);
@@ -180,9 +186,16 @@ export async function assemble(scene,options={}){
    treasure.visible=true;treasure.scale.setScalar(.72);
    if(r.physicalFinish){
     // A verified stop awards the collectible, not a jump across seawater.
-    // Keep the load at this map's actual opponent cargo anchor through the result.
-    const owner=foe,a=owner.getObjectByName('cargo_anchor');
-    treasure.scale.setScalar(.46);treasure.position.copy(a.getWorldPosition(vec()));treasure.quaternion.copy(owner.quaternion);treasure.updateMatrixWorld(true)
+    // This map uses the measured stock hull. Keep the load on its actual
+    // stern support, or retain the original anchor for other hull geometry.
+    if(!cargoCarrier?.place(treasure,selected)){
+     const owner=foe,a=owner.getObjectByName('cargo_anchor');treasure.scale.setScalar(.46);treasure.position.copy(a.getWorldPosition(vec()));treasure.quaternion.copy(owner.quaternion);treasure.updateMatrixWorld(true)
+    }
+   }else if(cargoCarrier?.place(treasure,selected)){
+    // In the default automatic game result ownership is registered, not
+    // an actual on-water transfer. Keep the original supported cargo with
+    // the same visible hull and seated actor, before and after the result.
+    retainedLegacyCargo=true;
    }else place(treasure,f.x,1.95+.1*Math.sin(clock*3),f.s,clock*.95)
   }
   const inFlightSeat=Boolean(mode==='air'&&r.ridgePlane&&!r.done&&driverEye==='rider'&&(view==='run'||view==='paused'));
@@ -214,7 +227,7 @@ export async function assemble(scene,options={}){
    if(r.ridgePlane){const f=vec(-Math.sin(loc.yaw),0,-Math.cos(loc.yaw));eye.copy(player).addScaledVector(f,-13.4);eye.y+=5.02+easeIn*2;aim.copy(player).addScaledVector(f,23);}
    else follow(13.4,5.02+easeIn*2,23,1.18);
    aim.y=player.y+1.27-easeIn*4.5+loc.pitch*12.7;camera.fov=56
-   if(r.ridgePlane&&!r.ridgePlane.ground&&flightObservation?.noseFollow)alignFlightChase(eye,aim,player,loc.yaw+Math.PI,r.ridgePlane.pitch,{distance:13.4,height:5.02+easeIn*2,lead:23,aimHeight:1.27-easeIn*4.5},flightObservation,(x,z)=>ground(x,-z));
+   if(r.ridgePlane&&!r.ridgePlane.ground&&flightObservation?.noseFollow)alignFlightChase(eye,aim,player,loc.yaw+Math.PI,r.ridgePlane.pitch,{distance:13.4,height:5.02+easeIn*2,lead:23,aimHeight:1.27-easeIn*4.5,keepHullFramed:true},flightObservation,(x,z)=>ground(x,-z));
    else if(r.ridgePlane&&!r.ridgePlane.ground&&flightObservation)observeFlightChase(eye,aim,player,loc.yaw+Math.PI,flightObservation,(x,z)=>ground(x,-z));
   }else if(mode==='apron'){
    const h=k<2?1.1:1.02;
@@ -255,7 +268,12 @@ export async function assemble(scene,options={}){
   // Preserve the reservoir's existing external two-hull composition,
   // never apply it to the original steering-seat eye.
   if(realContact?.contact&&!bowActive&&(view==='run'||view==='paused'||view==='won')&&!reduce)frameWaterRecovery(eye,aim,player,foe.position,loc.yaw,realContact.ticks);
-  if(view==='won'&&!realContact?.contact){
+  if(view==='won'&&retainedLegacyCargo){
+   // Frame the two actual boats. A static result camera never moves
+   // either object or claims an on-water handover.
+   frameWaterRecovery(eye,aim,player,foe.position,loc.yaw,45);camera.fov=59;
+  }
+  if(view==='won'&&!realContact?.contact&&!retainedLegacyCargo){
    const a=.55+.14*Math.sin(clock*.6);
    eye.copy(player).add(vec(-3.6*Math.cos(a),1.53,-3.3*Math.sin(a)));
    aim.copy(player).add(vec(0,.82,0));camera.fov=47;
@@ -271,11 +289,12 @@ export async function assemble(scene,options={}){
    frontSteer:r.ridgeTruck.steer,grade:loc.pitch,cab:cab?.read()
   }:r.ridgeSki&&mode==='sea'?{view:bowActive?'bow':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,
    yaw:r.ridgeSki.yaw,rudder:r.ridgeSki.rudder,groundKmH:ridgeDisplayedGroundSpeed(r)*3.6
-  }:null,motion:actor.visible?actor.motion:mode,clear:apron.clearance,cargo:{id:selected,sha256:fingerprints[selected],visible:treasure.visible,where:view==='won'?'recovered':mode==='sea'?'enemy-boat':'in-transit'}}
+  }:null,motion:actor.visible?actor.motion:mode,clear:apron.clearance,cargo:{id:selected,sha256:fingerprints[selected],visible:treasure.visible,where:view==='won'?'recovered':mode==='sea'?'enemy-boat':'in-transit',...(retainedLegacyCargo?{visualCustody:'target-stern'}:{})}}
  }
  // Ridge renders this exact lower shell at .64, not the route
  // clearance box used for banks, bridge bases and marker buoys.
  update.ridgeContactHull=()=>originalSkiHull(embeddedBytes(jetSrc))
+ update.ridgeAirTerrainModel=plane;
  return bindPaint(update,{'air-A':plane,'pickup-v04':truck,'water-ski':jet})
 }
 

@@ -98,9 +98,21 @@ export function alignFlightChase(eye,target,pos,heading,pitch,framing,view,groun
  else{
   const floor=ground(eye.x,eye.z);
   if(Number.isFinite(floor)&&eye.y<floor+.9){
-   // Keep the desired orientation when the actual visible surface restricts
-   // the eye. This does not write to the aircraft or authorize any movement.
-   const rise=floor+.9-eye.y;eye.y+=rise;target.y+=rise;
+   // A terrain-limited eye remains outside the ground; this is only a
+   // presentation constraint, never a change in aircraft pose or input.
+   const rise=floor+.9-eye.y;
+   const hullX=pos.x-eye.x,hullZ=pos.z-eye.z,aimX=target.x-eye.x,aimZ=target.z-eye.z;
+   if(framing.keepHullFramed===true&&hullX*aimX+hullZ*aimZ>1e-7){
+    // An actual terrain-limited chase eye retains its range. Reframe
+    // only the necessary camera pitch to preserve the already authored
+    // angle between the view ray and the real hull centre.
+    const hullDistance=Math.hypot(pos.x-eye.x,pos.z-eye.z),aimDistance=Math.hypot(target.x-eye.x,target.z-eye.z);
+    const oldHullAngle=Math.atan2(pos.y-eye.y,hullDistance),oldAimAngle=Math.atan2(target.y-eye.y,aimDistance);
+    eye.y+=rise;
+    const newHullAngle=Math.atan2(pos.y-eye.y,hullDistance);
+    const newAimAngle=Math.max(-1.48,Math.min(1.48,oldAimAngle+newHullAngle-oldHullAngle));
+    target.y=eye.y+Math.tan(newAimAngle)*aimDistance;
+   }else{eye.y+=rise;target.y+=rise;}
   }
  }
 }

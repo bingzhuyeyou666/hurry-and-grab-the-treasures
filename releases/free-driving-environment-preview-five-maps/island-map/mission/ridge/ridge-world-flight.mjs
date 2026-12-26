@@ -119,7 +119,7 @@ function firstTyreContact(old,next){
  const at=pose(hi),support=ridgeWheelSupports(at);
  return support?{pose:{...at,y:support.height},fraction:hi}:null;
 }
-export function stepRidgeCraft(f,i,mark=()=>{},boost=null){
+export function stepRidgeCraft(f,i,mark=()=>{},boost=null,terrainShell=null){
  const old={x:f.x,y:f.y,z:f.z,yaw:f.yaw,bank:f.bank,pitch:f.pitch},walk=f.ground;
  const gas=!!i.gas&&!i.brake, brake=!!i.brake;
  const kb=i.airControlMode==='keyboard'&&!walk;
@@ -152,6 +152,11 @@ export function stepRidgeCraft(f,i,mark=()=>{},boost=null){
  }
  const gearFront=makePoint(x,z,f.yaw,0,-1.9),gearRear=makePoint(x,z,f.yaw,0,1.7);
  const onStrip=strip(gearFront.x,gearFront.z)&&strip(gearRear.x,gearRear.z)&&Math.abs(x)<5.22;
+ const proposed={x,y,z,yaw:f.yaw,bank:f.bank,pitch:f.pitch};
+ if(!walk&&terrainShell){
+  const hit=terrainShell.first(old,proposed);
+  if(hit){Object.assign(f,hit.pose);return 'terrain';}
+ }
  if(y<36&&z<37){
   for(const [hx,s,w,d]of hangars)for(const [a,b]of supportChecks){
    const p=makePoint(x,z,f.yaw,a,b);
@@ -160,10 +165,18 @@ export function stepRidgeCraft(f,i,mark=()=>{},boost=null){
  }
  for(const [a,b] of supportChecks){
   const p=makePoint(x,z,f.yaw,a,b), floor=meshHeight(p.x,-p.z);
-  if(!Number.isFinite(floor)||y<floor+.06&&(!onStrip||floor>STRIP.floor+.018))return 'terrain';
+  if(!Number.isFinite(floor))return 'terrain';
+  if(y<floor+.06&&(!onStrip||floor>STRIP.floor+.018)){
+   // The old flat point may touch its artificial clearance even while the
+   // actual rotated shell misses that same physical mountain. Only within
+   // the fully registered dry base grid may the exact hull sweep decide.
+   // Do not relax water, a distinct physical floor, or the original deck.
+   if(walk||onStrip||!terrainShell?.sameDrySampleInCompleteSweep?.(old,proposed,p.x,p.z,floor))return 'terrain';
+   const contact=terrainShell.first(old,proposed,{swept:true,substeps:8});
+   if(contact){Object.assign(f,contact.pose);return 'terrain';}
+  }
  }
  if(walk&&!onStrip)return 'runway-edge';
- const proposed={x,y,z,yaw:f.yaw,bank:f.bank,pitch:f.pitch};
  const wing=firstWingDeckContact(old,proposed);
  const wheel=!walk&&onStrip?firstTyreContact(old,proposed):null;
  // The first actual surface intersection wins, including while steering

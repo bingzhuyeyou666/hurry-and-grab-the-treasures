@@ -17,6 +17,30 @@ body.dock-practice:not(.contact-practice) #hud #enemy,body.dock-practice:not(.ai
 body.dock-practice #hud #truck-nav-pod,body.dock-practice:not(.contact-practice) #hud #ski-target-repeater{display:none}
 body.dock-practice.contact-practice #practice-strip{display:none}
 body.atv-practice #hud #enemy,body.atv-practice #hud #target,body.atv-practice #hud #slot{display:none}
+/* The original training statistics share the visible map-task panel, not
+   the suppressed enemy panel. Bound and wrap this additional noninteractive row. */
+body.atv-practice[data-active-map] #goal > #tidal-figures{
+ grid-column:1 / -1;grid-row:4;min-width:0;max-width:min(24vw,26em);
+ white-space:normal;overflow-wrap:anywhere;pointer-events:none;margin-top:.20em
+}
+@media(max-width:900px){
+ body.atv-practice[data-active-map] #goal > #tidal-figures{max-width:min(60vw,26em)}
+ /* The extra real stats can wrap on small screens. Give the existing
+    instruction its own normal-flow row, so the extended goal cannot
+    overlap a fixed-position warning. All controls remain absolute. */
+ body.atv-practice[data-active-map] #hud:not([hidden]){
+  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:max-content max-content;
+  align-content:start;row-gap:.35em;padding:var(--top) var(--safe-edge) 0
+ }
+ body.atv-practice[data-active-map] #goal{
+  position:static;grid-area:1 / 1;justify-self:start;max-width:100%;
+  grid-template-columns:auto minmax(0,1fr)
+ }
+ body.atv-practice[data-active-map] #quiet{
+  position:static;grid-area:2 / 1;justify-self:center;transform:none;
+  max-width:min(90vw,36em);min-width:0;overflow-wrap:anywhere
+ }
+}
 @media(max-height:620px){#deck-launch-slot .practice-invite{padding-bottom:.52em}}
 @media(max-width:560px){#deck-launch-slot .practice-invite{gap:.5em}body.dock-practice #practice-strip{max-width:58vw}}
 

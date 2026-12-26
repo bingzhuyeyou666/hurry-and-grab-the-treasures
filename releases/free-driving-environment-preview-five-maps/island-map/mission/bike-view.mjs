@@ -31,3 +31,18 @@ export function reducedBikeFollowYaw(previous,heading,dt){
  const rate=.88+.57*need*need*(3-2*need);
  return previous+Math.sign(error)*Math.min(Math.abs(error),Math.max(0,dt)*rate);
 }
+
+// Actual original Hero_D's two pupil geometry components, with a small
+// forward clearance in rider-local space for the existing near plane.
+// Follow the mounted visible actor, not a level point above the physics root.
+export const BIKE_SEATED_EYE=Object.freeze([0,0.737152,-0.347]);
+export function seatedBikeEyes(eye,aim,actor,rider){
+ if(!rider?.isObject3D||!rider.visible||rider.name!=='hero:bike'||!Number.isFinite(actor?.heading))return false;
+ const original=rider.getObjectByName('Hero_D');
+ if(!original?.isMesh||original.geometry?.attributes?.position?.count!==21306)return false;
+ original.localToWorld(eye.set(...BIKE_SEATED_EYE));
+ if(!Number.isFinite(eye.x)||!Number.isFinite(eye.y)||!Number.isFinite(eye.z))return false;
+ const s=Math.sin(actor.heading),c=Math.cos(actor.heading);
+ aim.set(eye.x+s*BIKE_LENS.lead,eye.y+BIKE_LENS.lead*BIKE_LENS.pitch,eye.z+c*BIKE_LENS.lead);
+ return true;
+}

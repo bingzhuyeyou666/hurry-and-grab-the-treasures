@@ -132,7 +132,7 @@ export function build(scene,mat,mark,options={}){
  tri(a,b,d,c)
  if(top){let e=at(i+1,top,h);tri(d,e,b,c);tri(d,e,[x,y+h,z],c)}
  }}
- const cuttableTiles=[];
+ const cuttableTiles=[],airGroundTiles=[];
  const coarseColours=[0xffdf99,0x627681,0x428365,0x80ad55],coarsePalette=coarseColours.map(n=>new T.Color(n).toArray());
  for(let X=70;X<1120;X+=80)for(let Z=48;Z<560;Z+=80){
  const tile=coarseTerrainTile(80,coarsePalette);
@@ -160,7 +160,7 @@ export function build(scene,mat,mark,options={}){
   g.setAttribute('position',new T.BufferAttribute(data.position,3));
   g.setAttribute('color',new T.BufferAttribute(data.color,3));
   g.setAttribute('kind',new T.BufferAttribute(data.kind,1));
-  g.setIndex(new T.BufferAttribute(data.index,1));scene.add(new T.Mesh(g,mat));count+=data.index.length/3;
+  g.setIndex(new T.BufferAttribute(data.index,1));const mesh=new T.Mesh(g,mat);scene.add(mesh);airGroundTiles.push(mesh);count+=data.index.length/3;
   if(X<=357&&X+80>=324&&Z<=265&&Z+80>=250)cuttableTiles.push(g);
  }
  }
@@ -197,7 +197,7 @@ export function build(scene,mat,mark,options={}){
    const g=new T.BufferGeometry();
    g.setAttribute('position',new T.BufferAttribute(values,3));g.setAttribute('color',new T.BufferAttribute(rgb,3));
    g.setAttribute('kind',new T.BufferAttribute(k,1));g.setIndex(new T.BufferAttribute(id,1));g.computeBoundingSphere();
-   const m=new T.Mesh(g,mat);m.name='Ravine detail tile';scene.add(m);
+   const m=new T.Mesh(g,mat);m.name='Ravine detail tile';scene.add(m);airGroundTiles.push(m);
    const G=g.boundingSphere,S=G.radius;
    if(G.center.x-S<=357&&G.center.x+S>=324&&G.center.z-S<=265&&G.center.z+S>=250)cuttableTiles.push(g);
    count+=id.length;
@@ -658,6 +658,6 @@ export function build(scene,mat,mark,options={}){
  tex.needsUpdate=true;mat.uniforms.heights.value=tex
  mark?.('map-complete');
  const surveyedRoad=survey?{mesh:survey,counts:survey.seal()}:null;
- return {pdCivicGround,skylineArt,surveyedRoad,fans,coastalDistrict,apronStats,courts52:court52.stats,count,toes,corridor,bridgeDrain:bridgeDrain.stats,slopeContact40:slopeContact40.stats,forest,shoal,tiles:patch.stats,urban:fittedUrban,harborWorks,nearStreet,quay:{model:quayModel,bodyRanges,berth50,rig:craneRig,approach:{removed:approach.removed,panels:approach.panels,...approachYard}}}
+ return {airGroundTiles,pdCivicGround,skylineArt,surveyedRoad,fans,coastalDistrict,apronStats,courts52:court52.stats,count,toes,corridor,bridgeDrain:bridgeDrain.stats,slopeContact40:slopeContact40.stats,forest,shoal,tiles:patch.stats,urban:fittedUrban,harborWorks,nearStreet,quay:{model:quayModel,bodyRanges,berth50,rig:craneRig,approach:{removed:approach.removed,panels:approach.panels,...approachYard}}}
 }
 

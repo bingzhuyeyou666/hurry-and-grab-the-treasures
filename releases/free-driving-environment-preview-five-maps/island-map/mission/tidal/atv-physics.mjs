@@ -1,6 +1,7 @@
 import R from '@dimforge/rapier3d-compat'
 import {DT,V,axis,point,width,clamp,ease} from './routes.mjs'
 import {ATV,TRAITS,trialSolids,SLOT_X,SLOT_WIDTH,GATE_S} from './atv-course.mjs'
+import {limitATVVisualDroop} from './atv-apron-shoulder.mjs'
 export const SCALE=.64,RADIUS=.310*SCALE,WHEEL_NAMES=['frontL','frontR','rearL','rearR'];
 export const WHEELS=WHEEL_NAMES.map((_,i)=>({x:(i%2?.493:-.493)*SCALE,y:RADIUS,z:(i<2?-.670:.672)*SCALE}));
 export const STEP=DT/2, N=2;
@@ -87,6 +88,7 @@ function sampleATV(r){
   support.push({ground:y,gap,travel:gap===null?-.012:clamp(-gap+.0007,-.012,.008)})
  }
  a.support=support;
+ if(r.formalATVShoulder)limitATVVisualDroop(r);
  r.location={...point(r.branch,-pos.z,pos.x-axis(r.branch,-pos.z)),x:pos.x,y:pos.y,z:pos.z,yaw:a.yaw};
 }
 export function freeATVCameraDistance(r,from,to){

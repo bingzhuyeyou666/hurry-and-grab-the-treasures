@@ -1,6 +1,12 @@
 import {pursuitLine} from './sea-pursuit.mjs'
 const $=id=>document.getElementById(id);
 const put=(id,x)=>{const e=$(id);if(e&&e.textContent!==x)e.textContent=x};
+// The same live figures belong to the task panel when no pursuit panel
+// is shown. Restore their original parent for every formal session.
+export function placeScenarioFigures(doc,practice){
+ const figures=doc.getElementById('tidal-figures'),owner=doc.getElementById(practice?'goal':'enemy');
+ if(figures.parentElement!==owner)owner.appendChild(figures);
+}
 let hintsReady=false,focusedTip=null,hoveredTip=null;
 const dismissed=new Set();
 function showRouteTip(){

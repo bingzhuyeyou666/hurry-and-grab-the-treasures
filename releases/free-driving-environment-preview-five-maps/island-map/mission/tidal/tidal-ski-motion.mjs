@@ -5,6 +5,12 @@ const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
 const toward=(v,t,l)=>v+clamp(t-v,-l,l);
 const angle=x=>Math.atan2(Math.sin(x),Math.cos(x));
 export const planarBoat=(p)=>({x:p.x,z:p.z,yaw:p.yaw,vx:0,vz:0,rudder:0,bank:0,pitch:0});
+// This scalar is set from real fixed-step displacement after the
+// ordinary hull solver has run, never from its intent/recoil zeroing.
+export function tidalOrdinaryBoatGroundSpeed(r){
+ const speed=r.freeBoatGroundSpeed;
+ return r.boat&&!r.formalRigidSki&&Number.isFinite(speed)&&speed>=0?speed:null;
+}
 export function waterMotion(p,{direction,gas,brake},dt,cap){
  if(!finite(dt)||!(dt>0)||!finite(cap)||!(cap>1))throw new Error('Missing fixed boat step');
  const old=Math.hypot(p.vx,p.vz),oil=gas&&!brake;

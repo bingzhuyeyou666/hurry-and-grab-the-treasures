@@ -1,3 +1,4 @@
+import {canConfirmWorldLand} from './handoff-input.mjs';
 import {Mission} from './rules.mjs';
 import {roads} from '../routes.js';
 import {possibleRivalJoin,rivalJoinSpec,startRivalJoin,advanceRivalJoin,rivalJoinRemaining,rivalLanePose} from './rival-road-join.mjs';
@@ -36,6 +37,8 @@ export class WorldPickupMission extends Mission{
    const struck=streetCargo.find(o=>local(p,o)<3.3&&overlap(p,o));
    if(struck)return {id:struck.id,y:p.y};
   }
+  const parked=this.parkedAirframeContact?.(p,2,water,this.chassis?.read()??p);
+  if(parked)return {id:parked.id,y:p.y,airframe:parked};
   const rival=playerFromActor(this.enemy);
   if(Math.abs(rival.y-water.y)<.88&&local(p,rival)<3.6&&overlap(p,targetRect(rival)))return {id:'rival-body',y:p.y};
   return water;
@@ -192,7 +195,7 @@ export class WorldPickupMission extends Mission{
   if(arrived&&this.jam===0){this.enemyAtDock=true;this.emitOnce('enemy-at-dock');}
   // Match the existing free pickup drill: an active, unopposed throttle
   // is not a parking confirmation, even during a real reversal through zero.
-  if(this.enemyAtDock&&this.dockReady&&!wasStalled&&edge('interact')&&(!input.gas||input.brake)){
+  if(this.enemyAtDock&&this.dockReady&&!wasStalled&&edge('interact')&&canConfirmWorldLand('pickup',input)){
    this.releaseWorldInput();this.setStage('dock');
   }
  }

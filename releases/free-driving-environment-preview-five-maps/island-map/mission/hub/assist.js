@@ -1,4 +1,4 @@
-import {handlingGuide} from './handling-guide.mjs'
+import {handlingGuide,trueTidalSkiControls} from './handling-guide.mjs'
 import {QUALITY} from './preferences'
 import {ACTION_LABELS,formatCode} from './keybinds.mjs'
 import {VEHICLE_BINDINGS} from './vehicle-bindings.mjs'
@@ -30,7 +30,7 @@ export function bindAssist(prefs,{onChange,stage,map,rules,bindings,vehicleBindi
  function settingName(a){
   const id=selectedVehicle();
   if(id==='flight')return {gas:'飞机油门',brake:'飞机减速（不倒车）',left:'机头左转',right:'机头右转'}[a]??ACTION_LABELS[a];
-  if(id==='boat')return {gas:'摩托艇加速',brake:'摩托艇减速（不倒车）',left:'艇艏左转',right:'艇艏右转'}[a]??ACTION_LABELS[a];
+  if(id==='boat')return {gas:'摩托艇加速',brake:trueTidalSkiControls(map?.(),rules?.())?'真艇制动（停稳、松开后再长按倒艇）':'摩托艇减速（不倒车）',left:'艇艏左转',right:'艇艏右转'}[a]??ACTION_LABELS[a];
   if(id==='bike'&&a==='brake')return '摩托制动（慢挪组合键之一）';
   if(id==='bike'&&a==='reverse')return '摩托停车挪车（与制动同时按住）';
   return ACTION_LABELS[a];
@@ -70,6 +70,8 @@ export function bindAssist(prefs,{onChange,stage,map,rules,bindings,vehicleBindi
  function syncKeys(){
   const kb=keyLabel,current=handlingGuide(map?.(),kb,rules?.());
   keyRows.replaceChildren(...current.keys.map(([key,text])=>cell(key,text)));
+  const headings=current.headings??['空中：','落地：','追回目标：'];
+  for(const [i,id]of ['assist-step-air','assist-step-land','assist-step-sea'].entries())assign($(id),headings[i]);
   assign($('assist-air-keys'),current.air);
   assign($('assist-land-keys'),current.land);
   assign($('assist-sea-keys'),current.sea);
@@ -93,7 +95,7 @@ export function bindAssist(prefs,{onChange,stage,map,rules,bindings,vehicleBindi
   assign(tag,blocked?(chosen?'已选，未生效':'不可用'):chosen?'已选择':'未选择');
  }
  function sync(){
-  if(mode==='guide')syncKeys();
+  if(mode==='guide')syncKeys();else if(mode==='settings')updateButtons();
   const x=prefs.get(),ready=stage?.()==='ready';
   $('audio').textContent='声音：'+(x.sound?'开':'关')
   $('audio').title=x.sound?'关闭声音':'开启声音';
@@ -113,7 +115,10 @@ export function bindAssist(prefs,{onChange,stage,map,rules,bindings,vehicleBindi
   markSea('optics',x.wetOptics,common);
   markSea('harbor',x.harborPhoto,common||x.reduce);
   assign($('comfort-harbor-hint'),x.reduce?'港区试验还需关闭「减少镜头动效和闪光」。':'可选近岸对照；不开此项也可使用实时水面。');
-  $('assist-play-hint').textContent=ready?'在码头随时查看，开始后按 '+keyLabel('help')+' 也能回来。':stage?.()==='paused'?'追缉已暂停。关闭本面板，再按 '+keyLabel('pause')+'、Esc 或「继续追缉」。':'追缉中打开操作指南或设置会暂停。';
+  const skiPractice=map?.()==='tidal-port'&&rules?.()?.physicalSkiPractice===true;
+  $('assist-play-hint').textContent=ready?'在码头随时查看，开始后按 '+keyLabel('help')+' 也能回来。':
+   skiPractice?(stage?.()==='paused'?'练习已暂停。关闭面板后，再按 '+keyLabel('pause')+'、Esc 或「继续练习」。':'练习中打开指南或设置会暂停。'):
+   stage?.()==='paused'?'追缉已暂停。关闭本面板，再按 '+keyLabel('pause')+'、Esc 或「继续追缉」。':'追缉中打开操作指南或设置会暂停。';
   document.body.classList.toggle('gentle',x.reduce)
   status.textContent=!prefs.persistent()?'此浏览器未确认保存设置，本次会话仍可使用。':'声音与画质等设置保存在此浏览器。';
  }

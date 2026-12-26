@@ -2,6 +2,8 @@ import {gameNoseMotion,clearGameNose,commitGameNoseTravel,displayedGameNoseSpeed
 import {keyboardFlightAxes,keyboardTurnProfile,keyboardBank} from '../keyboard-led-flight.mjs'
 import {scenarioFlightAxes} from '../game-flight-pointer.mjs'
 import {LEFT_WING_BOUNDARY} from '../air-a-wing-boundary.mjs'
+import {gameAirShellWaterGap,firstGameAirShellPlaneContact} from '../air-a-water-shell-geometry.mjs';
+import {tidalOpenApproachWater} from './air-water-surface.mjs';
 // Arcade model for the existing fictional Tidal Port player craft. State and
 // collision envelope are world coordinates; scenery beacons are only missions.
 import {V,DT,clamp,ease,point,altitude,axis,rings,deck} from './routes.mjs'
@@ -72,6 +74,14 @@ function slabOutside(x,z){
 }
 export function tideWingMayContact({x,y,z}){
  return y<=V+6.8&&slabOutside(x,z)<=6.8;
+}
+const tideAirWaterQuery=p=>gameAirShellWaterGap(p,!!p.ground||tideWingMayContact(p));
+const tideWaterExposed=w=>tidalOpenApproachWater(w.x,w.z);
+export function tideWaterMayContact(p){
+ const w=tideAirWaterQuery(p);return !!w&&tideWaterExposed(w);
+}
+export function firstTideAirWaterShellContact(old,next){
+ return firstGameAirShellPlaneContact(old,next,tideAirWaterQuery,tideWaterExposed);
 }
 function pavement(x,z){
  let height=slabOutside(x,z)===0?slabTop:-Infinity;
@@ -181,6 +191,10 @@ export function flightStep(f,input,onMark=()=>{},boost=null){
  const object=obstacle(x,y,z,f.yaw,f.pitch,f.bank);
  if(object)return object;
  if(!strip&&y<=V+.01&&Math.abs(x)<=runwaySlab[2]/2&&Math.abs(z+runwaySlab[1])<=runwaySlab[3]/2)return 'off-runway';
+ if(!oldGround){
+  const wet=firstTideAirWaterShellContact(before,{x,y,z,yaw:f.yaw,bank:f.bank,pitch:f.pitch});
+  if(wet){Object.assign(f,wet.pose);return 'water-contact';}
+ }
  if(y<.44)return 'water-contact';
  const contact=firstWingContact(before,{x,y,z,yaw:f.yaw,bank:f.bank,pitch:f.pitch});
  if(contact){Object.assign(f,contact);return 'wing-touch';}

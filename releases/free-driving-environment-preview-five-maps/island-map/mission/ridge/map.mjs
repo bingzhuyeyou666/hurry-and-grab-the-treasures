@@ -1,3 +1,4 @@
+import {makeRidgeTerrainField,makeRidgeAirTerrainShell} from './actual-air-terrain-contact.mjs';
 import {displayedGameNoseSpeed} from '../game-nose-motion.mjs';
 import {airBoostText} from '../arcade-air-boost.mjs'
 import {buildWorld} from './art.mjs'
@@ -28,7 +29,7 @@ function dockReturnText(state,key){
  return ''
 }
 export const ridge=Object.freeze({
- id:'ridge-reservoir',prepare:(r,_key,settings,visualShell)=>{
+ id:'ridge-reservoir',bindSceneGeometry:(r,models,_world,scene)=>{r.ridgeTerrainShell=makeRidgeAirTerrainShell(models.ridgeAirTerrainModel,makeRidgeTerrainField(scene));},prepare:(r,_key,settings,visualShell)=>{
   if(r.setPhysicalFinish(settings.physicalFinish===true)&&r.physicalFinish&&typeof visualShell==='function')
    r.setRidgeRecoveryShell(visualShell)
  },options:Object.freeze({freeFlight:true,freeWater:true,freeTruck:true}),step:DT,limit:LIMIT,initPhysics,Race,assemble,buildWorld,pilot,
@@ -64,7 +65,7 @@ export const ridge=Object.freeze({
    cockpitPose:craft?{pitch:craft.pitch,bank:craft.bank,below:Number.isFinite(worldFloor)?craft.y-worldFloor:null}:null,airFailure:r.airFailure,d:r.d,height:r.height,targetHeight:r.location.y,caution:r.caution,skid:r.skid,wind:r.wind,objective:phase==='sea'&&r.ridgeSki?Math.hypot(f.s-r.s,f.x-r.location.x):r.sea?f.s-r.s:null,
    nextRing:r.marks.length,x:r.location.x,side:r.offset,
    timeInStage:r.timeInStage,foeX:f.x,pursuit:p,recoveryPath:r.recoveryPath,activeRoad,name:activeRoad&&phase==='land'?label[activeRoad]:r.sea&&phase==='sea'?label[r.sea]:stageName[phase],
-   waterSteering:hull?{yaw:r.location.yaw,groundSpeed:ridgeDisplayedGroundSpeed(r),flow:r.wind.zone,hit:fixture,drift,bridgeEscape:hull.bridgeEscape?.mode??null}:null,
+   waterSteering:hull?{yaw:r.location.yaw,groundSpeed:ridgeDisplayedGroundSpeed(r),flow:r.wind.zone,hit:fixture,drift,bridgeEscape:hull.bridgeEscape?.mode??null,...(hull.bridgeEscape?.obstacle==='bank'?{escapeObstacle:'bank'}:{})}:null,
    fraction:clamp(r.d/course[r.branch][1])}
  },
  describe:(a,key,{guide=true}={})=>{
@@ -78,8 +79,8 @@ export const ridge=Object.freeze({
   if(sea&&a.waterSteering?.drift==='impact')status='碰后漂移 · 推进暂停';
   else if(sea&&a.waterSteering?.drift==='current')status='水流推移 · 未推进';
   if(sea&&a.waterSteering?.bridgeEscape){
-   const b=key('brake'),g=key('gas'),mode=a.waterSteering.bridgeEscape;
-   const warning=({brake:'桥台挡住艇艏 · 松开 '+g+'，按 '+b+' 刹停后松开',release:'已停稳 · 松开 '+b+' 后重新按住',ready:'按住 '+b+' 主动倒离桥台 · 松手即停',backing:'正在主动倒离 · 松开 '+b+' 停止，再转向',clear:'已倒离 · 松开 '+b+'，再选择绕行方向','rear-blocked':'艇尾水域受阻 · 已停止，松开 '+b+'，勿继续硬退'})[mode];
+   const b=key('brake'),g=key('gas'),mode=a.waterSteering.bridgeEscape,obstacle=a.waterSteering.escapeObstacle==='bank'?'浅岸':'桥台';
+   const warning=({brake:obstacle+'挡住艇艏 · 松开 '+g+'，按 '+b+' 刹停后松开',release:'已停稳 · 松开 '+b+' 后重新按住',ready:'按住 '+b+' 主动倒离'+obstacle+' · 松手即停',backing:'正在主动倒离 · 松开 '+b+' 停止，再转向',clear:'已倒离 · 松开 '+b+'，再选择绕行方向','rear-blocked':'艇尾水域受阻 · 已停止，松开 '+b+'，勿继续硬退'})[mode];
    if(warning)return {status,warning,routes,notes,choice,critical:true};
   }
   if(sea&&a.contactFinish&&a.pursuit?.ready&&!a.hit)return {status,warning:(a.pursuit.hp===0?'目标已失力':'已两次减速')+' · 对准目标艇，在可通航水面缓速贴到艇身',routes,notes,choice,critical:true};

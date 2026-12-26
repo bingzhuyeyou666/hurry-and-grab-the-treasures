@@ -1,5 +1,7 @@
+import {makePolarTerrainField,makePolarAirTerrainShell} from './actual-air-terrain-contact.mjs';
 import {displayedGameNoseSpeed} from '../game-nose-motion.mjs';
-import {physicalGap,pursuitCandidate} from '../maps/sea-pursuit.mjs'
+import {pursuitCandidate} from '../maps/sea-pursuit.mjs'
+import {polarDisplayedGroundSpeed,polarKnownTargetReadout} from './actual-water-readout.mjs'
 import {airBoostText} from '../arcade-air-boost.mjs'
 import {buildWorld} from './art.mjs'
 import {assemble} from './fleet.mjs'
@@ -11,10 +13,10 @@ import {polarFixtureLookahead,waterFixtureText} from '../maps/water-fixture-look
 import {polarCanDock,polarTruckReversePending} from './polar-free-pickup.mjs'
 import {polarFlightAdvice,polarRunwayCue} from './polar-world-flight.mjs'
 const failures={air:'polar-missed',timeout:'polar-timeout',unidentified:'polar-unidentified',decoy:'polar-decoy',overshoot:'polar-missed'};
-const pierReverseText=(mode,brake)=>{
- if(mode==='stop')return '艇首贴住挡板 · 按 '+brake+' 再松开，重按倒离';
+const pierReverseText=(mode,brake,obstacle='挡板')=>{
+ if(mode==='stop')return '艇首贴住'+obstacle+' · 按 '+brake+' 再松开，重按倒离';
  if(mode==='release')return '艇已停稳 · 松开 '+brake+'，再按住倒离';
- if(mode==='ready')return '按住 '+brake+' 低速倒离挡板';
+ if(mode==='ready')return '按住 '+brake+' 低速倒离'+obstacle;
  if(mode==='backing')return '艇正在倒离 · 松开 '+brake+' 停止';
  if(mode==='blocked')return '艇尾无净空 · 已停止倒离';
  if(mode==='clear')return '已倒开 · 松开 '+brake+'，转向绕行';
@@ -22,6 +24,7 @@ const pierReverseText=(mode,brake)=>{
 };
 const messages={'polar-timeout':'行动时间用完。可走常亮隧道，或通过扫灯锚点加时。','polar-unidentified':'未识别真船。确认两枚实框信标，或在海上减速补扫。','polar-decoy':'跟到假灯，未入藏。核对真船的灯形和刻痕，再靠近。','polar-missed':'驶过真船了。提前按灯号调整位置。'}
 export const polar=Object.freeze({
+ bindSceneGeometry:(r,models,_world,scene)=>{r.polarTerrainShell=makePolarAirTerrainShell(models.polarAirTerrainModel,makePolarTerrainField(scene));},
  id:'polar-lantern-bay',options:Object.freeze({freeFlight:true,freeLand:true,freeWater:true}),step:DT,limit:LIMIT,initPhysics,Race,assemble,buildWorld,pilot,
  timeout:'polar-timeout',missed:'polar-missed',label:'极夜灯湾',number:'05',shadows:false,
  ride:{speed:{0:35,5:17.3},bonus:6,freeTransfer:true,purpose:{0:'自行飞过两个真信标才能在降落后提前识别目标艇。',2:'自己开向扫灯近路或常亮隧道，保留实路与扫灯计时。',5:'从浪湾换艇，自行转艇艏与加减速。辨认船灯，横流会改变实际航迹。'}},
@@ -50,13 +53,14 @@ export const polar=Object.freeze({
   // Keep the longitudinal objective for the existing scan/route logic.
   // The HUD's target distance is the known real carrier's world gap,
   // even if the player steered through open water without choosing a lane.
-  const objectiveDistance=identified?physicalGap(f,{x:r.location.x,s:r.s}):null;
-  const bearing=k&&r.confirmed?Math.atan2(-(f.x-r.location.x),f.s-r.s)-r.location.yaw:null;
-  const craft=k?{heading:(Math.round(-k.yaw*180/Math.PI)+360)%360,ground:k.groundSpeed,depth:null,pierBack:k.pierBack?.mode??null,
-   bearing:bearing===null?null:Math.atan2(Math.sin(bearing),Math.cos(bearing))}:null;
+  const physicalRecovery=r.collisionRecoveryRead();
+  const readout=polarKnownTargetReadout({identified,own:r.location,visibleTarget:physicalRecovery??f});
+  const ground=polarDisplayedGroundSpeed(r);
+  const craft=k?{heading:(Math.round(-k.yaw*180/Math.PI)+360)%360,ground,depth:null,pierBack:k.pierBack?.mode??null,...(k.pierBack?.obstacle==='bank'?{escapeObstacle:'bank'}:{}),
+   bearing:readout.bearing}:null;
   const plane=ph==='air'?r.polarPlane:null;
-  return {craft,activeRoad,contactFinish:r.physicalFinish,physicalRecovery:r.collisionRecoveryRead(),fixtureAhead:k?polarFixtureLookahead(r):null,truck:r.polarTruck?{park:polarCanDock(r),contact:r.polarTruck.contact,backing:r.v<-.04,reversePending:polarTruckReversePending(r),rearAirframe:r.hit?.id==='parked-player-airframe'&&r.hit.sign<0}:null,flight:plane?{...polarFlightAdvice(plane),speed:displayedGameNoseSpeed(plane,plane?.v),vertical:plane.dy,boost:r.boostRead()}:null,
-   cockpitPose:plane?{pitch:plane.pitch,bank:plane.bank,routeText:'真信标 '+r.passes+'/3'}:null,flightFailure:r.flightFailure,d:r.d,branch:r.branch,nextRing:r.marks.length,side:r.offset,height:r.height,timeInStage:r.timeInStage,foeX:f.x,pursuit:r.pursuitRead(),pursuitIdentity,objectiveDistance,recoveryPath:r.recoveryPath,x:r.location.x,objective:r.sea?f.s-r.s:null,
+  return {craft,physicalGroundSpeed:ph==='sea'&&k?ground:undefined,activeRoad,contactFinish:r.physicalFinish,physicalRecovery,fixtureAhead:k?polarFixtureLookahead(r):null,truck:r.polarTruck?{park:polarCanDock(r),contact:r.polarTruck.contact,backing:r.v<-.04,reversePending:polarTruckReversePending(r),rearAirframe:r.hit?.id==='parked-player-airframe'&&r.hit.sign<0}:null,flight:plane?{...polarFlightAdvice(plane),speed:displayedGameNoseSpeed(plane,plane?.v),vertical:plane.dy,boost:r.boostRead()}:null,
+   cockpitPose:plane?{pitch:plane.pitch,bank:plane.bank,routeText:'真信标 '+r.passes+'/3'}:null,flightFailure:r.flightFailure,d:r.d,branch:r.branch,nextRing:r.marks.length,side:r.offset,height:r.height,timeInStage:r.timeInStage,foeX:f.x,pursuit:r.pursuitRead(),pursuitIdentity,objectiveDistance:readout.objectiveDistance,recoveryPath:r.recoveryPath,x:r.location.x,objective:r.sea?f.s-r.s:null,
    name:ph==='land'&&activeRoad?label[activeRoad]:ph==='sea'&&r.sea?label[r.sea]:ph==='sea'&&r.polarSki?'开阔水面':stageName[ph],
    token:r.token,confirmed:r.confirmed,decodeProgress:r.decodeProgress,decoySeen:r.decoySeen,mark:f.mark,symbol:f.symbol,code:f.code,
    caution:r.caution,bonus:r.bonus,anchorLit:r.anchorLit,anchorPassed:r.anchorPassed,wind:r.wind,altitude:r.location.y,
@@ -70,7 +74,7 @@ export const polar=Object.freeze({
   const boostMenu=airBoostText(a.flight?.boost,key('boost'));if(boostMenu)status+=' · '+boostMenu;
   let routes=null,notes=null,choice=1,hint='',warning='';
   if(sea&&a.physicalRecovery?.contact)return {status:'目标艇已停机 · 等两艇停稳',warning:'已确认实碰 · 目标艇失效，待两艇停稳后回收',routes,notes,choice,critical:true};
-  if(sea&&a.contactFinish&&a.pursuit?.ready&&!a.hit&&a.confirmed&&!a.pursuitIdentity?.different)return {status,warning:(a.pursuit.hp===0?'目标已失力':'已两次减速')+' · 对准目标艇，在可通航水面缓速贴到艇身',routes,notes,choice,critical:true};
+  if(sea&&a.contactFinish&&a.pursuit?.ready&&!a.hit&&a.confirmed&&!a.pursuitIdentity?.different&&a.craft?.escapeObstacle!=='bank')return {status,warning:(a.pursuit.hp===0?'目标已失力':'已两次减速')+' · 对准目标艇，在可通航水面缓速贴到艇身',routes,notes,choice,critical:true};
   if(air&&a.flight){
    const f=a.flight;
    hint=f.park?'青框就位 · 松开 '+key('gas')+'，按 '+key('interact')+' 离机换乘':f.ground?'青框内 '+key('brake')+' 刹停':f.near?polarRunwayCue(f,key):
@@ -120,7 +124,7 @@ export const polar=Object.freeze({
   if(sea&&a.craft){
    const openScan=!a.sea?unconfirmedSeaCue(a,key):null;
    if(a.hit)warning='触到实体 · 等艇退开后重新转向';
-   else if(a.craft.pierBack)warning=pierReverseText(a.craft.pierBack,key('brake'));
+   else if(a.craft.pierBack)warning=pierReverseText(a.craft.pierBack,key('brake'),a.craft.escapeObstacle==='bank'?'浅岸':'挡板');
    else if(a.fixtureAhead&&!a.handoffSteerHeld)warning=waterFixtureText(a.fixtureAhead,key);
    else if(openScan)hint=openScan.text;
    else if(!a.confirmed&&a.s>345&&a.decodeProgress>0)warning='保持当前低速 · 识别尚未完成';

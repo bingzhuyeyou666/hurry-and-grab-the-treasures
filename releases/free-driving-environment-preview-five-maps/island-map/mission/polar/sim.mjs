@@ -63,7 +63,7 @@ export class Race{
  reset(){
   this.airBoost?.release();this.keyboardAir=false;this.airBoost=this.freeFlight?createAirBoost(AIR_BOOST_PROFILE.polar):null;
   recovery.clear(this);this.physicalFinish=false;this.polarRecoveryShell=null;
-  this.pursuit=null;this.recoveryPath=null;clearPolarTruck(this);clearPolarWater(this);this.actualDock=null;
+  this.pursuit=null;this.recoveryPath=null;clearPolarTruck(this);clearPolarWater(this);this.actualDock=null;this.parkedTruckView=null;
   this.unload();this.stage='air';this.branch='air';this.t=this.ticks=this.s=this.d=0;this.v=21;this.offset=this.height=this.steer=this.vertical=0;this.timeInStage=0;
   this.reason=null;this.hit=null;this.strikes=0;this.passes=0;this.marks=[];this.events=[];this.preferLand='scenic';this.preferSea='quiet';
   this.land=this.sea=null;this.tagged=false;this.wind={along:0,across:0,phase:0};this.skid=0;this.bonus=0;this.anchorPassed=false;this.anchorLit=false;this.decoys=0;this.decoySeen=false;this.confirmed=false;this.decodeProgress=0;this.token=0;this.racing=0;this.maxPenetration=0;this.supportError=0;this.pairPeak={};this.location=point('air',0);this.s=-this.location.z;
@@ -82,7 +82,7 @@ export class Race{
   }
   if(a==='brake'&&this.polarSki?.pierBack){
    const mode=this.polarSki.pierBack.mode;
-   if(mode==='release')this.polarSki.pierBack={mode:'ready'};
+   if(mode==='release')this.polarSki.pierBack={...this.polarSki.pierBack,mode:'ready'};
    else if(mode==='backing'||mode==='clear'||mode==='blocked')this.polarSki.pierBack=null;
   }
   if(a===undefined||a==='interact'){this.airInteract=false;this.landInteract=false;}
@@ -109,6 +109,11 @@ export class Race{
   this.world.step()
  }
  enter(stage){
+  // The visible stopped pickup belongs to the final real fixed-step pose,
+  // not to whichever land render happened before accepting the handoff.
+  if(stage==='dock'){
+   const p=this.polarTruck;this.parkedTruckView=Object.freeze({spin:p?.spin??-this.d/.211,steer:p?.steer??0});
+  }
   if(stage!=='air')this.airBoost?.release();
   this.stage=stage;this.timeInStage=0;this.event(stage);this.unload();
   if(this.done||stage==='dock')clearPolarTruck(this);
@@ -155,7 +160,7 @@ export class Race{
     this.marks[j]=h==='real';this.passes+=Number(h==='real');this.decoys+=Number(h==='fake');
     this.event(h==='real'?'signal':h==='fake'?'false-signal':'miss',{passes:this.passes,mark:rings[j].name,...(recovered?{recovered:true}:{})});
     if(!recovered&&f.marks.every(a=>a!==null))this.event('identified',{passes:this.passes});
-   },this.airBoost);
+   },this.airBoost,this.polarTerrainShell);
    if(f.onDeck)this.airBoost?.release();
    this.location={x:f.x,y:f.y,z:f.z,yaw:f.yaw,pitch:f.pitch,t:{x:-Math.sin(f.yaw),y:0,z:-Math.cos(f.yaw)}};
    this.s=-f.z;this.d=polarStation(f.z);this.v=f.v;this.steer=f.turn;this.vertical=f.dy;this.visualPitch=f.pitch;

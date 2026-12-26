@@ -1,6 +1,8 @@
-import {tideWingMayContact} from './flight-world.mjs'
+import {bindMeasuredStockSternCarrier} from './stock-stern-cargo-carrier.mjs'
+import {tidalOrdinaryBoatGroundSpeed} from './tidal-ski-motion.mjs'
+import {tideWingMayContact,tideWaterMayContact} from './flight-world.mjs'
 import {originalSkiHull} from './physical-ski-body.mjs'
-import {bindTidalPickupCab} from './tidal-pickup-cab.mjs'
+import {bindMeasuredTidalPickupCab} from './tidal-pickup-cab.mjs'
 import {tidalSkiEyes,TIDAL_SEATED_SKI_PROFILE} from './tidal-ski-eyes.mjs'
 import cabCluster from '../fleet/pickup-cab-cluster.glb'
 import {AIR_EYE,AIR_LENS,airViewAim} from '../air-view.mjs'
@@ -49,7 +51,7 @@ export async function assemble(scene,options={}){
  const loader=new GLTFLoader;
  const parsed=await Promise.all([planeSrc,truckSrc,jetSrc,flyer,driver,rider,transferSrc,...entries.map(i=>i[1])].map(bytes=>loader.parseAsync(embeddedBytes(bytes),'')));
  const [plane,truck,jet,pilot,motorist,mariner,actor,...allPrizes]=parsed.map(g=>g.scene);
- const pickupCab=options.freeTruck?bindTidalPickupCab(truck,(await loader.parseAsync(embeddedBytes(cabCluster),'')).scene):null;
+ const pickupCab=options.freeTruck?bindMeasuredTidalPickupCab(truck,(await loader.parseAsync(embeddedBytes(cabCluster),'')).scene,motorist):null;
  const quad=options.atvTrial?await bindATV(scene,embeddedBytes):null,trialGate=options.atvTrial?buildTrialGate(scene):null;
  if(trialGate)trialGate.visible=false;
  const boxGeometry=quad?new T.BufferGeometry():null;
@@ -88,6 +90,7 @@ export async function assemble(scene,options={}){
   if(p?.rapier)applyLiveWheelPose(p.rapier);
   else if(p?.wheels)wheels.forEach((w,i)=>w.rotation.set(p.wheels.spin,i<2?p.wheels.steer:0,0,'YXZ'));
  };
+ const cargoCarrier=bindMeasuredStockSternCarrier(foe);
  const gear=plane.getObjectByName('LandingGear');
  const mix=new T.AnimationMixer(actor);
  const rivalMixer=new T.AnimationMixer(rivalGesture);
@@ -200,7 +203,7 @@ export async function assemble(scene,options={}){
   if(trialGate)trialGate.visible=!!r.options?.atvTrial;quad?.hide();
   if(parkingBox)parkingBox.visible=!!(atv||r.truck)&&mode==='land'&&s>ATV_DOCK.first-45&&s<ATV_DOCK.last+12;
   player.set(loc.x,loc.y,loc.z);
-  objects.forEach(o=>o.visible=false);
+  objects.forEach(o=>o.visible=false);cargoCarrier?.hide();
   canopy.rotation.x=door.rotation.y=0;
   if(liveWheelPose){wheels.forEach((w,i)=>w.position.copy(wheelRest[i]));liveWheelPose=false;}
   // Before the player takes over the stock pickup it is genuinely parked.
@@ -219,7 +222,7 @@ export async function assemble(scene,options={}){
   gear.visible=mode!=='air'||(r.fly?r.fly.ground||tideWingMayContact(r.fly):s>-76);
   if(mode==='air'){
    place(plane,loc.x,loc.y,s,loc.yaw);
-   const {bank,pitch}=r.fly?{bank:r.fly.bank*(reduce&&!tideWingMayContact(r.fly) ? .54 : 1),pitch:r.fly.pitch}:flightAttitude(s,r.steer);
+   const {bank,pitch}=r.fly?{bank:r.fly.bank*(reduce&&!tideWingMayContact(r.fly)&&!tideWaterMayContact(r.fly) ? .54 : 1),pitch:r.fly.pitch}:flightAttitude(s,r.steer);
    plane.rotation.z=bank;plane.rotation.x=pitch;
    sit(pilot,seat(plane));
   }else if(mode==='apron'){
@@ -293,7 +296,7 @@ export async function assemble(scene,options={}){
    }
    sit(mariner,seat(jet))
   }
-  let rivalTurn=0,rivalAct=null,counterMotion=null,physicalRivalDraw=null;
+  let rivalTurn=0,rivalAct=null,counterMotion=null,physicalRivalDraw=null,retainedLegacyCargo=false;
   const realContact=r.collisionRecoveryRead?.();
   if(realContact?.contact&&!rivalWreckVisual)rivalWreckVisual=createRivalWreckVisual(scene,foe);
   const wreck=mode==='sea'?rivalWreckVisual?.(realContact,reduce):rivalWreckVisual?.(null,reduce);
@@ -317,15 +320,19 @@ export async function assemble(scene,options={}){
      launch:launch.toArray(),boat:foe.position.toArray(),clip:g.clip.name};
    }
    treasure.visible=true;treasure.scale.setScalar(.72);
-   if(r.physicalFinish){
-    // A stopped pursuit means the cargo is secured, not already
-    // moved between hulls. Keep the original visible load on its actual
-    // craft until the explicitly labeled later harbor handoff.
-    const owner=foe;
-    const anchor=owner.getObjectByName('cargo_anchor');
-    const q=anchor.getWorldPosition(vec());
-    treasure.scale.setScalar(.46);treasure.position.copy(q);treasure.quaternion.copy(owner.quaternion);treasure.updateMatrixWorld(true);
-   }else place(treasure,draw.x,1.95+.1*Math.sin(clock*3),draw.s,clock*.95)
+   // Standard free-steering automatic capture is only an award rule, not
+   // an animation of a person transferring cargo. The same measured stock
+   // stern fits the original six loads throughout the whole water segment.
+   // Leave the independent counter-event mode and unknown geometry alone.
+   const standardLegacy=!r.physicalFinish&&!r.intercept?.enabled&&!!r.boat;
+   const placed=(r.physicalFinish||standardLegacy)&&cargoCarrier?.place(treasure,selected);
+   retainedLegacyCargo=!!(standardLegacy&&placed);
+   if(!placed){
+    if(r.physicalFinish){
+     const owner=foe,anchor=owner.getObjectByName('cargo_anchor'),q=anchor.getWorldPosition(vec());
+     treasure.scale.setScalar(.46);treasure.position.copy(q);treasure.quaternion.copy(owner.quaternion);treasure.updateMatrixWorld(true);
+    }else place(treasure,draw.x,1.95+.1*Math.sin(clock*3),draw.s,clock*.95);
+   }
   }
   const driverViewOn=mode==='land'&&!r.done&&driverEye==='rider'&&(view==='run'||view==='paused');
   const riderEye=!!(atv&&driverViewOn);
@@ -336,7 +343,9 @@ export async function assemble(scene,options={}){
     (view==='run'||view==='paused'));
   // Physical pickup: speedometer reads the real horizontal travel, not
   // the signed traction/forward component used by the drive model.
-  pickupCab?.update(pickupEye,r.pickupPose?.planar??r.truck?.v,r.truck?.steer);
+  // The live signed motion is distinct from the displayed ground magnitude.
+  // Only the measured Tide Port cab opts into its real backward indicator.
+  pickupCab?.update(pickupEye,r.pickupPose?.planar??r.truck?.v,r.truck?.steer,r.v);
   const airEye=Boolean(mode==='air'&&r.fly&&!r.done&&driverEye==='rider'&&(view==='run'||view==='paused'));
   canopyInView.set(airEye);camera.up.set(0,1,0);
   let eye=vec(),aim=vec(),airBank=0;
@@ -419,7 +428,7 @@ export async function assemble(scene,options={}){
    // camera-authored motion. Ramp from the live chase camera after impact.
    frameWaterRecovery(eye,aim,player,foe.position,loc.yaw,realContact.ticks);
   }
-  if(view==='won'&&!realContact?.contact){
+  if(view==='won'&&!realContact?.contact&&!retainedLegacyCargo){
    const a=.55+.14*Math.sin(clock*.6);
    eye.copy(player).add(vec(-3.6*Math.cos(a),1.53,-3.3*Math.sin(a)));
    aim.copy(player).add(vec(0,.82,0));camera.fov=47;
@@ -428,7 +437,7 @@ export async function assemble(scene,options={}){
   }
   if(camera.aspect<1.22)camera.fov+=Math.min(airEye||riderEye||pickupEye||rearPickup||skiEye?13:23,(1.22-camera.aspect)*35);
   camera.position.copy(eye);camera.lookAt(aim);camera.updateProjectionMatrix();camera.updateMatrixWorld();
-  return {player,rivalTurn,rivalAct,counterMotion,physicalRivalDraw,wreck,driverShot:r.fly&&mode==='air'?{view:airEye?'cockpit':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,bank:airBank,glass:canopyInView.count,body:plane.visible,pilot:pilot.visible,model:plane.position.toArray(),pitch:r.fly.pitch,heading:r.fly.yaw}:atv&&mode==='land'?{view:riderEye?'rider':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,roll:0,steer:r.atv?.turn??0,instrument:quad.instrument?.read(),inspecting:!!(riderEye&&atvInspect&&view==='run')}:r.truck&&mode==='land'?{view:rearPickup?'rear':pickupEye?'cab':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,frontSteer:r.truck.steer,cab:pickupCab?.read()}:r.boat&&mode==='sea'?{view:skiEye?'bow':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,yaw:r.boat.yaw,rudder:r.boat.rudder,speedKmH:(tidalRecoveryGroundSpeed(r)??Math.hypot(r.boat.vx,r.boat.vz))*3.6,...(r.skiPose?{model:jet.position.toArray(),quaternion:jet.quaternion.toArray()}:null)}:null,motion:actor.visible?actor.motion:quad?.rider.visible?'ATVSeat':mode,clear:atv?(showClimb?clipWalk:quadApron).clearance:apron.clearance,atvMount:climbTime,quad:!!quad?.machine.visible,seat:!!quad?.rider.visible,cargo:unscoredLand||unscoredSki?null:{id:selected,sha256:fingerprints[selected],visible:treasure.visible,where:view==='won'?'recovered':mode==='sea'?'enemy-boat':'in-transit'}}
+  return {player,rivalTurn,rivalAct,counterMotion,physicalRivalDraw,wreck,driverShot:r.fly&&mode==='air'?{view:airEye?'cockpit':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,bank:airBank,glass:canopyInView.count,body:plane.visible,pilot:pilot.visible,model:plane.position.toArray(),pitch:r.fly.pitch,heading:r.fly.yaw}:atv&&mode==='land'?{view:riderEye?'rider':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,roll:0,steer:r.atv?.turn??0,instrument:quad.instrument?.read(),inspecting:!!(riderEye&&atvInspect&&view==='run')}:r.truck&&mode==='land'?{view:rearPickup?'rear':pickupEye?'cab':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,frontSteer:r.truck.steer,cab:pickupCab?.read()}:r.boat&&mode==='sea'?{view:skiEye?'bow':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,yaw:r.boat.yaw,rudder:r.boat.rudder,speedKmH:(tidalRecoveryGroundSpeed(r)??tidalOrdinaryBoatGroundSpeed(r)??Math.hypot(r.boat.vx,r.boat.vz))*3.6,...(r.skiPose?{model:jet.position.toArray(),quaternion:jet.quaternion.toArray()}:null)}:null,motion:actor.visible?actor.motion:quad?.rider.visible?'ATVSeat':mode,clear:atv?(showClimb?clipWalk:quadApron).clearance:apron.clearance,atvMount:climbTime,quad:!!quad?.machine.visible,seat:!!quad?.rider.visible,cargo:unscoredLand||unscoredSki?null:{id:selected,sha256:fingerprints[selected],visible:treasure.visible,...(retainedLegacyCargo?{visualCustody:'target-stern'}:{}),where:view==='won'?'recovered':mode==='sea'?'enemy-boat':'in-transit'}}
  }
  update.practiceSkiHull=()=>originalSkiHull(embeddedBytes(jetSrc));
  return bindPaint(update,{'air-A':plane,'pickup-v04':truck,'water-ski':jet})

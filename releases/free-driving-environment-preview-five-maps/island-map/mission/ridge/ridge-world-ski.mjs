@@ -57,14 +57,17 @@ export function fitRidgeDockAndBuoys(r){
  r.refs.set(base.handle,o);base.setEnabled(false);
  return [...posts,base];
 }
-const BRIDGE_ESCAPE_LIMIT=2.40,BRIDGE_ESCAPE_SPEED=1.06;
+// The separate bank-only bound is the game's existing normal bank recoil
+// distance, not an increase to the original specialized bridge retreat.
+const BRIDGE_ESCAPE_LIMIT=2.40,BRIDGE_ESCAPE_SPEED=1.06,SHORE_RECOIL_LIMIT=4.5;
+const retreatLimit=e=>e?.obstacle==='bank'?SHORE_RECOIL_LIMIT:BRIDGE_ESCAPE_LIMIT;
 // The explicit local stern movement is tied to a witnessed obstruction,
 // not a route, progress station, or a general alternative propulsion mode.
 export function releaseRidgeSkiEscape(r,action){
   const p=r.ridgeSki,e=p?.bridgeEscape;if(!e)return;
   if(action===undefined){p.bridgeEscape=null;return;}
   if(action==='brake'){
-   if(e.mode==='release')p.bridgeEscape={mode:'ready'};
+   if(e.mode==='release')p.bridgeEscape={...e,mode:'ready'};
    else if(['backing','clear','rear-blocked'].includes(e.mode))p.bridgeEscape=null;
   }
  }
@@ -102,34 +105,38 @@ export function moveRidgeSki(r,{gas,brake,direction}){
  const advance=Math.sqrt(Math.max(0,u*u-dv*dv)), vx=advance*fx-dv*fz,vz=advance*fz+dv*fx;
  let wx=vx+water.x,wz=vz+water.z, powered=u,escape=p.bridgeEscape??null;
  const hit=h=>cast(h,wx,wz), reachesLand=h=>ridgeSkiTouchesBank(raw.x+wx*DT,raw.z+wz*DT,h);
- // At sub-threshold propulsion the old code zeros the jet on every
- // actual bridge-face contact. The helm never acquires turning authority.
- // Do not change normal brakes/recoil or turn an unblocked shore into a
- // reverse lane: demand this exact real hull/bridge witness, at rest.
- const bowBlocked=()=>{
-  const front=cast(p.yaw,-Math.sin(p.yaw)*.035/DT,-Math.cos(p.yaw)*.035/DT);
-  return front&&r.refs.get(front.collider.handle)?.id===eastBridgeAbutment.id&&
-   !ridgeSkiTouchesBank(raw.x,raw.z,p.yaw);
+ // A slow blocked bow has no steering authority after its real drive
+ // speed has reached zero. Keep the original bridge recovery, and admit
+ // the independently witnessed shoreline case only when this very same
+ // existing six-point terrain gate blocks a short forward sweep while the
+ // current hull is in navigable water. It is not general reverse driving.
+ const bowWitness=()=>{
+  const dx=-Math.sin(p.yaw)*.035,dz=-Math.cos(p.yaw)*.035;
+  if(ridgeSkiTouchesBank(raw.x,raw.z,p.yaw))return null;
+  const front=cast(p.yaw,dx/DT,dz/DT);
+  if(front)return r.refs.get(front.collider.handle)?.id===eastBridgeAbutment.id?'bridge':null;
+  return ridgeSkiTouchesBank(raw.x+dx,raw.z+dz,p.yaw)?'bank':null;
  };
+ const escapeStage=(mode,extra={})=>({mode,...(escape?.obstacle==='bank'?{obstacle:'bank'}:{}),...extra});
  if(r.hit||gas&&brake)escape=null;
  else if(escape){
   if(['backing','clear','rear-blocked'].includes(escape.mode)){
    if(!brake)escape=null;
-  }else if(p.u>.14||p.groundSpeed>.2||!bowBlocked())escape=null;
-  else if(oil)escape={mode:'brake'};
-  else if(escape.mode==='brake'&&brake)escape={mode:'release'};
-  else if(escape.mode==='release'&&!brake)escape={mode:'ready'};
-  else if(escape.mode==='ready'&&brake)escape={mode:'backing',moved:0,speed:0,stall:0};
+  }else if(p.u>.14||p.groundSpeed>.2||bowWitness()!==(escape.obstacle??'bridge'))escape=null;
+  else if(oil)escape=escapeStage('brake');
+  else if(escape.mode==='brake'&&brake)escape=escapeStage('release');
+  else if(escape.mode==='release'&&!brake)escape=escapeStage('ready');
+  else if(escape.mode==='ready'&&brake)escape=escapeStage('backing',{moved:0,speed:0,stall:0});
  }
  const intentionalBack=escape&&['backing','clear','rear-blocked'].includes(escape.mode);
  if(intentionalBack){
   wx=wz=powered=rudder=0;yaw=p.yaw;
   if(escape.mode==='backing'){
-   const speed=Math.min(BRIDGE_ESCAPE_SPEED,escape.speed+DT*2.65,Math.max(0,(BRIDGE_ESCAPE_LIMIT-escape.moved)/DT));
+   const speed=Math.min(BRIDGE_ESCAPE_SPEED,escape.speed+DT*2.65,Math.max(0,(retreatLimit(escape)-escape.moved)/DT));
    wx=Math.sin(yaw)*speed;wz=Math.cos(yaw)*speed;
    // Actual sternward displacement, using the same six real bed samples
    // and unchanged Rapier hull sweep as the forward control. No snap/rail.
-   if(hit(yaw)||reachesLand(yaw)){wx=wz=0;escape={mode:'rear-blocked'};}
+   if(hit(yaw)||reachesLand(yaw)||escape.obstacle==='bank'&&ridgeSkiTouchesBank(raw.x+wx*DT*.5,raw.z+wz*DT*.5,yaw)){wx=wz=0;escape=escapeStage('rear-blocked');}
    else escape={...escape,speed};
   }
  }else if(r.hit){
@@ -142,13 +149,15 @@ export function moveRidgeSki(r,{gas,brake,direction}){
   if(land||b){
    if(u>.42||(!r.lastSkiImpact&&norm>.55)){
     const id=land?'lake-bank':r.refs.get(b.collider.handle).id;
-    r.lastSkiImpact=id;r.hit={id,at:r.t,stop:r.s,recoil:Math.min(4.5,Math.hypot(raw.x,raw.z+151)),
+    r.lastSkiImpact=id;r.hit={id,at:r.t,stop:r.s,recoil:Math.min(SHORE_RECOIL_LIMIT,Math.hypot(raw.x,raw.z+151)),
      dx:-wx/norm,dz:-wz/norm};
     r.strikes++;r.event('impact',{object:id});escape=null;
-   }else if(!land&&b&&r.refs.get(b.collider.handle)?.id===eastBridgeAbutment.id&&
-      oil&&p.groundSpeed<=.2&&p.u<=.14&&bowBlocked()) {
-    // A gentle, genuinely blocked attempt, not a proximity indicator.
-    escape={mode:'brake'};
+   }else if(oil&&p.groundSpeed<=.2&&p.u<=.14) {
+    // Only a genuinely stopped low-power attempt against the actual
+    // bank check or the original bridge. No mere proximity or fixture.
+    const witness=bowWitness();
+    if(land&&witness==='bank')escape={mode:'brake',obstacle:'bank'};
+    else if(!land&&b&&r.refs.get(b.collider.handle)?.id===eastBridgeAbutment.id&&witness==='bridge')escape={mode:'brake'};
    }
    powered=0;wx=0;wz=0;rudder=0;
   }else if(u>.43||norm<.25)r.lastSkiImpact=null;
@@ -158,7 +167,7 @@ export function moveRidgeSki(r,{gas,brake,direction}){
  if(escape?.mode==='backing'){
   const travel=Math.max(0,(pos.x-raw.x)*Math.sin(yaw)+(pos.z-raw.z)*Math.cos(yaw));
   const moved=escape.moved+travel,stall=escape.speed>.04&&travel<.00002?escape.stall+1:0;
-  escape=moved>=BRIDGE_ESCAPE_LIMIT-.0001?{mode:'clear'}:stall>=12?{mode:'rear-blocked'}:{...escape,moved,stall};
+  escape=moved>=retreatLimit(escape)-.0001?escapeStage('clear'):stall>=12?escapeStage('rear-blocked'):{...escape,moved,stall};
  }
  const courses=p.courses;
  const lean=toward(p.lean,-rudder*.245*clamp(powered/9),1.05*DT);

@@ -32,6 +32,33 @@ function sweep(space,s,dx,dy,dz){
  }
  return {progress:lo,limit};
 }
+// Only the player's already requested movement and attitude can be accepted.
+// Preserve the original centre margin and recoverable ground-boundary semantics.
+// The original model nose points local -Z while heading zero points world +Z.
+const shellPose=p=>({x:p.x,y:p.y,z:p.z,yaw:p.h+Math.PI,pitch:p.pitch,bank:p.bank});
+const blendPose=(a,b,t)=>t>=1?{x:b.x,y:b.y,z:b.z,h:b.h,pitch:b.pitch,bank:b.bank}:t<=0?{x:a.x,y:a.y,z:a.z,h:a.h,pitch:a.pitch,bank:a.bank}:({
+ x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t,h:signedAngle(a.h+signedAngle(b.h,a.h)*t,0),pitch:a.pitch+(b.pitch-a.pitch)*t,bank:a.bank+(b.bank-a.bank)*t
+});
+function protectVisibleShell(space,old,requested){
+ const hit=(a,b)=>space.shell.first(shellPose(a),shellPose(b),{swept:true,substeps:8});
+ const first=hit(old,requested);if(!first)return null;
+ const center=(a,b)=>sweep(space,a,b.x-a.x,b.y-a.y,b.z-a.z).progress;
+ // Tiny safe-side numerical separation, not a larger collision margin.
+ const safeFraction=w=>Math.max(0,w.safeFraction-1e-5);
+ let pose=blendPose(old,requested,safeFraction(first));pose=blendPose(old,pose,center(old,pose));
+ const apply=b=>{
+  const a=pose,moved=Math.abs(b.x-a.x)+Math.abs(b.y-a.y)+Math.abs(b.z-a.z)+Math.abs(signedAngle(b.h,a.h))+Math.abs(b.bank-a.bank)+Math.abs(b.pitch-a.pitch);
+  if(moved<1e-10)return;
+  const target=blendPose(a,b,center(a,b));const w=hit(a,target);
+  pose=blendPose(a,target,w?safeFraction(w):1);
+ };
+ // A blocked combined move cannot swallow a separately requested climb
+ // or turn; each component is bounded by original input and swept again.
+ apply({...pose,y:requested.y});
+ apply({...pose,h:requested.h,pitch:requested.pitch,bank:requested.bank});
+ apply({...pose,x:requested.x,z:requested.z});
+ return pose;
+}
 export function createWorldAirControl(start,space,boost=null){
  const p={x:start.x,y:start.y,z:start.z,h:signedAngle(start.h,0),speed:Math.max(0,start.speed||0),
   pitch:0,bank:0,yawRate:0,verticalSpeed:0,track:0,boundary:null,ticks:0};
@@ -64,7 +91,7 @@ export function createWorldAirControl(start,space,boost=null){
   p.yawRate=easeTo(p.yawRate,steering*yawLimit,(steering?(kb?3.61*modern.turnScale:2.6):(kb?3.92*modern.turnScale:3.48))*dt);
   const oldH=p.h,h=signedAngle(oldH+p.yawRate*dt,0);
   const nose=kb?gameNoseMotion(p,modern,dt,v,AIR_INPUT.climb*authority,AIR_INPUT.climb*authority):null;
-  const travel=(nose?.horizontal??v)*dt,start={x:p.x,y:p.y,z:p.z},mid=oldH+.5*signedAngle(h,oldH);
+  const travel=(nose?.horizontal??v)*dt,start={x:p.x,y:p.y,z:p.z,h:oldH,pitch:p.pitch,bank:p.bank},mid=oldH+.5*signedAngle(h,oldH);
   p.verticalSpeed=nose?.vertical??easeTo(p.verticalSpeed,lift*AIR_INPUT.climb*authority,(lift?15:19)*dt);
   const dx=Math.sin(mid)*travel,dz=Math.cos(mid)*travel;
   const dy=clamp(p.verticalSpeed*dt,(space.bottom??AIR_AREA.bottom)-p.y,AIR_AREA.ceiling-p.y);
@@ -82,12 +109,17 @@ export function createWorldAirControl(start,space,boost=null){
   p.h=h;
   p.boundary=allowed.limit||(((nose?.vertical??lift)>0&&Math.abs(p.y-AIR_AREA.ceiling)<.01)?'ceiling':
    ((nose?.vertical??lift)<0&&Math.abs(p.y-space.low(p.x,p.z))<.016)?'ground':null);
-  const py=p.y-start.y, distance=HYPOT(start,p);
-  if(Math.abs(py-dy)>1e-7&&p.boundary)p.verticalSpeed=0;
-  p.track+=distance;
-  const pitch=clamp(Math.atan2(py,Math.max(.001,distance)),-.24,.24);
+  const wantedY=p.y-start.y,wantedDistance=HYPOT(start,p);
+  const pitch=clamp(Math.atan2(wantedY,Math.max(.001,wantedDistance)),-.24,.24);
   p.pitch=nose?.pitch??easeTo(p.pitch,pitch,dt*1.81);
   p.bank=easeTo(p.bank,kb?keyboardBank(-.34*steering*authority,modern.roll):-.34*steering*authority,dt*(kb?2.36:steering?1.6:2.5));
+  if(space.shell){
+   const pose=protectVisibleShell(space,start,p);
+   if(pose){Object.assign(p,pose);p.boundary='ground';}
+  }
+  const py=p.y-start.y,distance=HYPOT(start,p);
+  if(Math.abs(py-dy)>1e-7&&p.boundary)p.verticalSpeed=0;
+  p.track+=distance;
   commitGameNoseTravel(p,nose,start,dt);
   return {...p,verticalActual:py/dt,horizontalActual:distance/dt,...(nose?{displayedNoseSpeed:displayedGameNoseSpeed(p,v)}:{})};
  }

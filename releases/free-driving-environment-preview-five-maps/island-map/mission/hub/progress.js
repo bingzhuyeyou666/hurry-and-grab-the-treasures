@@ -385,7 +385,13 @@
     }
     return { getState, getStorageStatus, settleRun, purchase, equip, setPreferredLand, importSave,
       peekNextTarget, beginHunt, abandonHunt, getActiveHunt, getCollection, getTargets: treasure.getTargets, locationLabel: treasure.locationLabel,
-      getCatalog: () => clone(CATALOG), exportSave: () => JSON.stringify(data, null, 2) };
+      getCatalog: () => clone(CATALOG), exportSave: () => {
+        // An already-open save tab may outlive another page's completed runs,
+        // purchases and equipment changes. Read and merge through the same
+        // checked path as a mutation, without writing either storage slot.
+        refresh();
+        return JSON.stringify(data, null, 2);
+      } };
   }
   return { VERSION, DEFAULT_KEY, WIN_REWARD, MAX_RUNS, MAX_SAVE_CHARS, createProgress, newRunId,
     getTargets: treasure.getTargets, locationLabel: treasure.locationLabel };

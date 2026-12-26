@@ -44,8 +44,8 @@ export async function makeScenario(renderer,definition){
  [version,models,world]=builds.map(a=>a.value);
  const practice=id==='tidal-port'?definition.practiceMode:null;
  const Run=practice==='atv'?Race.atvPracticeClass():practice==='physical-pickup'?Race.physicalPickupPracticeClass():practice==='physical-ski'?Race.physicalSkiPracticeClass():Race;
- try{race=new Run(options)}catch(e){release(scene);throw e}
- function start(id,equipped={},find=()=>null,settings={}){if(disposed)throw Error('Map runtime has been released');race.reset();steering.release();attemptToken=practice?null:{air:{},land:{},sea:{}};world.resetVisual?.();if(practice==='physical-ski')race.startPractice({geometry:models.practiceSkiHull(),...world.physicalPracticeShore(),lesson:definition.skiControlLesson===true});else if(practice==='atv')race.startPractice({lesson:definition.atvGateLesson===true});else if(practice==='physical-pickup')race.startPractice({land:world.physicalPracticeLand?.()});else if(practice)race.startPractice();else prepare?.(race,id,settings,definition.id==='tidal-port'?()=>({geometry:models.practiceSkiHull(),...world.physicalPracticeShore()}):definition.id==='white-reef-lagoon'?models.reefContactHull:definition.id==='polar-lantern-bay'?models.polarContactHull:definition.id==='ridge-reservoir'?models.ridgeContactHull:null,definition.id==='tidal-port'&&typeof world.physicalPracticeLand==='function'?()=>world.physicalPracticeLand():null);if(!practice&&settings.airControlMode==='keyboard')race.setKeyboardAir?.();models.paint(equipped,find);targetId=id;view='run';elapsed=bank=0;eventRead=0;dropped=0;driverEye='chase';driverLensChoice='normal';rearCheck=false;atvInspection=false;}
+ try{race=new Run(options);definition.bindSceneGeometry?.(race,models,world,scene)}catch(e){race?.free?.();release(scene);throw e}
+ function start(id,equipped={},find=()=>null,settings={}){if(disposed)throw Error('Map runtime has been released');race.reset();steering.release();attemptToken=practice?null:{air:{},land:{},sea:{}};world.resetVisual?.();if(practice==='physical-ski')race.startPractice({geometry:models.practiceSkiHull(),...world.physicalPracticeShore(),lesson:definition.skiControlLesson===true});else if(practice==='atv')race.startPractice({lesson:definition.atvGateLesson===true,land:definition.atvGateLesson===true?null:world.physicalPracticeLand?.()});else if(practice==='physical-pickup')race.startPractice({land:world.physicalPracticeLand?.()});else if(practice)race.startPractice();else prepare?.(race,id,settings,definition.id==='tidal-port'?()=>({geometry:models.practiceSkiHull(),...world.physicalPracticeShore()}):definition.id==='white-reef-lagoon'?models.reefContactHull:definition.id==='polar-lantern-bay'?models.polarContactHull:definition.id==='ridge-reservoir'?models.ridgeContactHull:null,definition.id==='tidal-port'&&typeof world.physicalPracticeLand==='function'?()=>world.physicalPracticeLand():null);if(!practice&&settings.airControlMode==='keyboard')race.setKeyboardAir?.();models.paint(equipped,find);targetId=id;view='run';elapsed=bank=0;eventRead=0;dropped=0;driverEye='chase';driverLensChoice='normal';rearCheck=false;atvInspection=false;}
  function canDriverView(){return !disposed&&view==='run'&&Boolean(definition.driverView?.(race))}
  function switchDriverView(lensChoice='normal'){
   if(!canDriverView())return false;
@@ -108,10 +108,14 @@ export async function makeScenario(renderer,definition){
   return ready?attemptToken[phase]:null;
  }
  function marineItemAttempt(){
-  // Scoped to this proven user-facing map and craft. The pursuit still
-  // judges its range, cooldown and capture criteria at the fixed step.
-  if(id!=='tidal-port'||disposed||view!=='run'||race.stage!=='sea'||
-   !race.pursuit||!race.pursuit.charges||race.pursuit.real.hp<=0||race.physicalRecovery?.contact)return null;
+  // Each of these four maps has an independently proven real short-press
+  // input. This only carries a physical key edge to the existing fixed step.
+  if(!['tidal-port','white-reef-lagoon','ridge-reservoir','polar-lantern-bay'].includes(id)||
+   disposed||view!=='run'||race.stage!=='sea'||!race.pursuit||!race.pursuit.charges||race.physicalRecovery?.contact)return null;
+  // Polar has two genuine candidates. Never make its input latch depend
+  // on the hidden real carrier's identity or HP. Its existing candidate,
+  // identification, validity and outcome rules judge the same key press.
+  if(id!=='polar-lantern-bay'&&race.pursuit.real.hp<=0)return null;
   return attemptToken?.sea??null;
  }
  function inputVehicle(){

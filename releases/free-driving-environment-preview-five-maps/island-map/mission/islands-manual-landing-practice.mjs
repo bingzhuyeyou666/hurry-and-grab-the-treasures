@@ -4,6 +4,7 @@ import {airfield49 as strip} from './relief/airfield-apron-r49.mjs';
 import {AIR_AREA,createWorldAirControl,signedAngle} from './islands-free-air-controls.mjs';
 import {IslandsFlightPractice} from './islands-flight-practice.mjs';
 import {manualParkRead} from './islands-apron-parking.mjs';
+import {canConfirmManualPark} from './handoff-input.mjs';
 const DT=1/60,cap=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
 const approach=(v,t,step)=>v+cap(t-v,-step,step);
 const yawAxis=h=>Math.acos(cap(Math.abs(Math.cos(h)),0,1));
@@ -138,7 +139,7 @@ export class IslandsManualLandingPractice extends IslandsFlightPractice{
   if(shellHit){this.failManual(shellHit.pose,'body-contact',shellHit.witness);return;}
   s.rollTicks++;s.pose=next;
   const supports=whiteTowerSupport(next,this.sampleGround);
-  const rest=s.rollTicks>=12&&!input.gas&&next.speed===0&&supports.every(w=>w.gap<=.025);
+  const rest=s.rollTicks>=12&&canConfirmManualPark(input)&&next.speed===0&&supports.every(w=>w.gap<=.025);
   const parked=rest&&(this.parkingPractice?manualParkRead(next,supports,true).ready:brake||s.phase==='parked');
   if(parked&&s.phase!=='parked')this.emit('training-stopped',{x:next.x,z:next.z});
   s.phase=parked?'parked':'roll';this.publishManualPose(next);

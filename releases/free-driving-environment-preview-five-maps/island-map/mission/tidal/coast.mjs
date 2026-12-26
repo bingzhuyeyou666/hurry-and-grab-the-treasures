@@ -3,33 +3,17 @@ import * as T from 'three'
 import {EAST_TERMINAL_QUAY} from './terminal-shapes.mjs'
 import rock from './assets/rocky_terrain_02.jpg'
 import {outsideWaterfrontRelief} from './estuary-relief.mjs'
-const clamp=x=>Math.max(0,Math.min(1,x))
-const ease=x=>clamp(x)**2*(3-2*clamp(x))
-const mix=(a,b,x)=>a+(b-a)*x
-const hash=(i,j)=>{const x=Math.sin(i*124.91+j*978.12+35.9)*43758.5453;return x-Math.floor(x)}
-function noise(u,v){
- const x=Math.floor(u),z=Math.floor(v),a=ease(u-x),b=ease(v-z);
- return mix(mix(hash(x,z),hash(x+1,z),a),mix(hash(x,z+1),hash(x+1,z+1),a),b)
-}
-export function height(u,v){
- const n=noise(u*.023,v*.025),d=noise(u*.069,v*.063),d2=noise(u*.171,v*.161),d3=noise(u*.33,v*.38);
- const peaks=22+29*n+5*d+12*d2+2*d3+13*Math.sin(v*.061)+13*Math.sin(v*.012);
- const rill=ease((noise(v*.052+u*.019,v*.037-u*.064)-.60)/.25)*ease((u-14)/37)*ease((181-u)/65);
- const terrace=ease((d-.46)/.47)*ease((u-21)/28)*ease((187-u)/31);
- return Math.max(-12,peaks*ease((u-3+9*d+4*n)/81)*ease((210-u)/98)-3.9+1.35*d3-7.2*rill-2.9*terrace)
-}
-export function bankStart(side,s){
- return (side>0?111:81)+26*noise(12+side,s*.012)+5*noise(4+side,s*.051)+11*Math.sin(s*.031+side*4)
-}
+import {clamp,ease,hash,noise,height,bankStart,COAST_ROWS,coastStation} from './coast-profile.mjs';
+export {height,bankStart} from './coast-profile.mjs';
 export async function shore(scene,add){
  const trees=[],shoreline=[];
  const texture=await new T.TextureLoader().loadAsync(rock);texture.wrapS=texture.wrapT=T.RepeatWrapping;
  texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
  const material=new T.MeshStandardMaterial({map:texture,roughness:.94,vertexColors:true,side:T.DoubleSide});
  for(let side of [-1,1]){
-  const g=new T.BufferGeometry(),p=[],uv=[],color=[],tri=[],nx=81,ns=370;
+  const g=new T.BufferGeometry(),p=[],uv=[],color=[],tri=[],nx=81,ns=COAST_ROWS;
   for(let j=0;j<=ns;j++)for(let i=0;i<=nx;i++){
-   const u=i*2.66,s=j*2.6-245;
+   const u=i*2.66,s=coastStation(j);
    const shore=bankStart(side,s);
    const x=(shore+u)*side,y=outsideWaterfrontRelief(side,u,s,height(u,s+side*243));
    p.push(x,y,-s);uv.push(x/48,(s+y*.41)/48);

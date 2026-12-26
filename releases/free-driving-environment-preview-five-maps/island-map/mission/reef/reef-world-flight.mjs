@@ -3,6 +3,7 @@ export const canBoostReefCraft=p=>!!p&&!p.onDeck&&p.y>REEF_STRIP.floor+4.55;
 import {keyboardFlightAxes,keyboardBank} from '../keyboard-led-flight.mjs'
 import {scenarioFlightAxes} from '../game-flight-pointer.mjs'
 import {LEFT_WING_BOUNDARY} from '../air-a-wing-boundary.mjs'
+import {firstReefAirWaterShellContact} from './air-water-shell.mjs';
 // In-game lagoon flight, no spline forces or automatic course/landing.
 import {DT,V,clamp,ease,point,bedAt,rings,deck} from './routes.mjs'
 const step=(x,y,b)=>x+clamp(y-x,-b,b);
@@ -141,6 +142,8 @@ export function moveReefCraft(p,input,award,boost=null){
    return 'rough-touchdown';
   p.y=V+.006;p.onDeck=true;p.dy=0;p.turn=0;
  }else{
+  const waterHit=firstReefAirWaterShellContact(old,p);
+  if(waterHit){Object.assign(p,waterHit.pose);return 'water-contact';}
   if(p.y<.19)return 'water-contact';
   for(const q of sample(p.x,p.z,p.yaw,shell))if(p.y<Math.max(0,bedAt(q.x,-q.z))+.18)return 'shore-contact';
  }

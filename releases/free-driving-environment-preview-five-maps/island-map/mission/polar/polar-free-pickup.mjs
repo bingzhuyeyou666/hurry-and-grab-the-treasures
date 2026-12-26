@@ -22,6 +22,10 @@ for(const id of Object.keys(navCells)){
 }
 export const POLAR_B2=Object.freeze({x:1.32,back:135.75,front:138.25,stop:.15});
 const REVERSE_ARM=.255;
+// The same real fixed-step brake branch, including a held stop request.
+// The later reverse-thrust branch is not a service brake. This read does
+// not alter the pedal latch, motion, or parking eligibility.
+export const polarTruckServiceBraking=r=>Boolean(r.stage==='land'&&r.polarTruck?.brakeIntent.held&&r.polarTruck.hold<REVERSE_ARM);
 export const polarTruckReversePending=r=>Boolean(r.polarTruck&&(r.v<0||r.polarTruck.hold>=REVERSE_ARM));
 export function polarTruckBed(r){
  const xs=fieldX.filter(x=>x>=-105&&x<=125),ss=fieldS.filter(s=>s>=-83&&s<=153),p=[],idx=[];

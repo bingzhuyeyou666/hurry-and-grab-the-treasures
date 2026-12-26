@@ -7,6 +7,7 @@ import {createAirBoost,AIR_BOOST_PROFILE} from './arcade-air-boost.mjs';
 import {createHeldFlightEnergy} from './keyboard-led-flight.mjs';
 import {createCircuitCarrier} from './islands-air-circuit.mjs';
 import {whiteTowerAssistedRivalParking} from './white-tower-assisted-rival-parking.mjs';
+import {whiteTowerAssistedPlayerParking} from './white-tower-assisted-player-parking.mjs';
 const DT=1/60, clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const range=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -28,9 +29,14 @@ export class IslandsFreeAirMission extends WorldBikeMission{
   let floor=-3;
   const sample=(x,z)=>{floor=this.terrain(x,z);const t=c.visualAirGround?.(x,z);return Number.isFinite(t)&&Number.isFinite(floor)?Math.max(t,floor):Number.isFinite(t)?t:floor;};
   this.freeAirSpace=gameAirSpace(sample);
+  if(c.airTerrainShell)this.setAirTerrainShell(c.airTerrainShell);
+ }
+ setAirTerrainShell(shell){
+  if(!shell?.first||!shell?.query)throw Error('original physical game shell not ready');
+  this.freeAirSpace.shell=shell;
  }
  reset(){
-  super.reset();this.airBoost?.release();this.airBoost=null;this.flight=null;this.airCarrier=null;this.flightSnapshot=null;this.flightReturn=null;this.whiteTowerRivalPark=false;
+  super.reset();this.airBoost?.release();this.airBoost=null;this.flight=null;this.airCarrier=null;this.flightSnapshot=null;this.flightReturn=null;this.whiteTowerRivalPark=false;this.whiteTowerPlayerPark=false;this.parkedAirframes=null;this.parkedAirframesPhysical=null;
  }
  go(mode=this.preferredAirMode){
   if(this.stage!=='ready')return;
@@ -100,12 +106,32 @@ export class IslandsFreeAirMission extends WorldBikeMission{
   });
   this.whiteTowerRivalPark=id==='A'&&this.mode==='third-loop'&&!this.airDrill;
   if(this.whiteTowerRivalPark)this.landApproach[1]=whiteTowerAssistedRivalParking(this.enemy.p,this.enemy.heading);
+  this.whiteTowerPlayerPark=this.whiteTowerRivalPark;
+  if(this.whiteTowerPlayerPark)this.landApproach[0]=whiteTowerAssistedPlayerParking(this.player.p,this.player.heading,pz);
   this.player.pitch=this.enemy.pitch=0;this.setStage('landing');
  }
  landingTick(input,edge){
   const before=this.whiteTowerRivalPark?this.enemy.p.clone():null;
+  const beforePlayer=this.whiteTowerPlayerPark?this.player.p.clone():null;
   super.landingTick(input,edge);
   if(before&&this.stage==='landing')this.enemy.speed=this.stageTick>=660?0:before.distanceTo(this.enemy.p)/DT;
+  if(beforePlayer&&this.stage==='landing')this.player.speed=this.stageTick>=660?0:beforePlayer.distanceTo(this.player.p)/DT;
+ }
+ setParkedAirframesFactory(factory){this.parkedAirframesFactory=factory;}
+ parkedAirframeContact(p,kind,ground,control){
+  return this.parkedAirframesPhysical?.at(p,kind,ground,control)??null;
+ }
+ enterLand(){
+  // The actual same two aircraft end their original assisted scene at
+  // their real parked pose. Retain them only where that scene and the
+  // original mesh-backed collision are both present.
+  this.parkedAirframes=null;this.parkedAirframesPhysical=null;
+  if(this.whiteTowerPlayerPark&&this.stage==='landing'&&this.stageTick>=660&&this.parkedAirframesFactory){
+   const poses=[this.player,this.enemy].map((a,index)=>({index,kind:0,p:a.p.clone(),heading:a.heading,pitch:a.pitch??0,roll:a.roll??0,speed:0,canopyOpen:index===0}));
+   const physical=this.parkedAirframesFactory(poses);
+   if(physical){this.parkedAirframes=poses;this.parkedAirframesPhysical=physical;}
+  }
+  super.enterLand();
  }
  snapshot(){
   return {...super.snapshot(),freeAir:this.stage==='air'||(this.stage==='paused'&&this.resumeAs==='air')?this.flightSnapshot:null};

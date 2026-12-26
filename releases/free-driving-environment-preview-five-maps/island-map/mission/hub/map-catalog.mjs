@@ -8,17 +8,17 @@ export const MAPS=Object.freeze([
   '落地驾驶备战选择的载具；轻型 ATV 可穿堆场左窄门，皮卡适合走外堤。',
   '全程限时 65 秒。潮窗关闭而无通行权时改走外海，用艇艏转向靠近目标艇。'],
   hint:{land:'自动换上备战所选陆车，1/2 选路。'}}),
- Object.freeze({id:'ridge-reservoir',number:'03',name:'云脊水库',legs:['空中爬升穿标','回头弯或缓路','逆流或顺流'],steps:[
+ Object.freeze({id:'ridge-reservoir',fixedLandVehicle:'pickup',number:'03',name:'云脊水库',legs:['空中爬升穿标','回头弯或缓路','逆流或顺流'],steps:[
   '转动机头并调整高度，穿过山谷信标后自行对正山口跑道。',
   '回头弯少绕路但要在弯前减速；观景长路更宽、缓。',
   '全程限时 82 秒。逆流稳线和顺流远线水势不同，顺／逆流都需绕开浮台再截艇。'],
   vertical:true,hint:{land:'自动换皮卡，1/2 选路，回头弯先减速。'}}),
- Object.freeze({id:'white-reef-lagoon',number:'04',name:'白礁泻湖',legs:['双线低空认礁','潮滩或高架','窄礁或深渠'],steps:[
+ Object.freeze({id:'white-reef-lagoon',fixedLandVehicle:'pickup',number:'04',name:'白礁泻湖',legs:['双线低空认礁','潮滩或高架','窄礁或深渠'],steps:[
   '按圆圈内礁或菱形外沙洲指引实际穿标，自行对正跑道并停稳。',
   '潮滩湿沙需要减速；按 2 预约下一处蓝标坡道，可改走高架。',
   '全程 86 秒。红菱形标表示浅脊边，圆环为外圈。槽深接近艇底时换线。'],
   hint:{land:'初段 1/2 选空线，落地再选潮滩或高架。'}}),
- Object.freeze({id:'polar-lantern-bay',number:'05',name:'极夜灯湾',legs:['辨别真假信标','扫灯或常亮','核对船灯拦截'],steps:[
+ Object.freeze({id:'polar-lantern-bay',fixedLandVehicle:'pickup',number:'05',name:'极夜灯湾',legs:['辨别真假信标','扫灯或常亮','核对船灯拦截'],steps:[
   '飞过实框，不追断线 × 标；至少两枚真信标可提前识别目标。',
   '扫灯照到锚点且站位准确可加 6 秒；常亮隧道不必等扫灯。',
   '80 秒基础时间，换乘时任务钟冻结。核对船灯形状和刻痕；没认出时在海上减速补扫。'],
