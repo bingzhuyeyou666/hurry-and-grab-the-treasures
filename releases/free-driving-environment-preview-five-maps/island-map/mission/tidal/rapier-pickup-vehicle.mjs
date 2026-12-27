@@ -6,6 +6,18 @@ export const PATCH_ANCHORS=Object.freeze([
  [-1.013,.584,-1.720],[1.013,.584,-1.720],[-1.013,.584,1.760],[1.013,.584,1.760]
 ].map(v=>Object.freeze(v.map(x=>x*MODEL_SCALE))));
 const rest=.127,down={x:0,y:-1,z:0},wheelAxis={x:1,y:0,z:0};
+export const TRUE_PICKUP_REVERSE_REST=.074;
+// Signed nose speed can vanish while the original rigid vehicle is still
+// moving across the road after real rail contact. A first brake during
+// that actual motion is a stop request for the complete depression.
+export function truePickupReversePressAllowed(api,state,brake,gas,longitudinal,planar){
+ if(brake&&((!state.held&&planar>=TRUE_PICKUP_REVERSE_REST)||gas))state.stopOnly=true;
+ return api.reversePressAllowed(state,brake,gas,longitudinal,TRUE_PICKUP_REVERSE_REST);
+}
+export function truePickupReverseDwell(allow,wasReverse,longitudinal,planar,held,dt){
+ const signedReady=Math.abs(longitudinal)<TRUE_PICKUP_REVERSE_REST||wasReverse&&longitudinal<-.07;
+ return allow&&signedReady&&(wasReverse||planar<TRUE_PICKUP_REVERSE_REST)?held+dt:0;
+}
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const approach=(v,w,d)=>v+clamp(w-v,-d,d);
 const rotation=yaw=>({x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)});
@@ -21,7 +33,7 @@ const PLANES=Object.freeze([
 export const PROTOTYPE_PARTS=PLANES;
 export function makePhysicalPickup({R, Race, practiceWorld, setStart, brakeAPI}){
  const r=practiceWorld??new Race({atvTrial:true}), w=r.world;
- const {createBrakeIntent,reversePressAllowed,releaseBrakeIntent}=brakeAPI;
+ const {createBrakeIntent,releaseBrakeIntent}=brakeAPI;
  const pose=setStart;
  if(![pose.x,pose.y,pose.z,pose.yaw].every(Number.isFinite))throw Error('Original Tide Port pose required.');
  w.timestep=STEP;w.numSolverIterations=12;
@@ -79,8 +91,9 @@ export function makePhysicalPickup({R, Race, practiceWorld, setStart, brakeAPI})
   const q=body.rotation(),speed=body.linvel(),nose=forward(q);
   const signed=speed.x*nose.x+speed.y*nose.y+speed.z*nose.z;
   const pedal=!!input.brake,gas=!!input.gas,move=(+!!input.left)-(+!!input.right);
-  const allow=!parking&&reversePressAllowed(brakeIntent,pedal,gas,signed,.074);
-  brakeHeld=allow&&(Math.abs(signed)<.074||reversing&&signed<-.07)?brakeHeld+STEP:0;
+  const planar=Math.hypot(speed.x,speed.z);
+  const allow=!parking&&truePickupReversePressAllowed(brakeAPI,brakeIntent,pedal,gas,signed,planar);
+  brakeHeld=truePickupReverseDwell(allow,reversing,signed,planar,brakeHeld,STEP);
   reversing=allow&&brakeHeld>=.25;
   const braking=parking||pedal&&!reversing||gas&&signed<-.075;
   const steeringLimit=Math.min(.54,Math.atan(7.2*1.37112/Math.max(1,signed*signed+.35)));

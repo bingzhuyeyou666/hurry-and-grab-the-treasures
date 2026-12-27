@@ -1,3 +1,6 @@
+import {atvRearSeat,atvRearSpeed} from './atv-rear-view.mjs';
+import {trueSkiRearSeat,trueSkiRearSpeed} from './true-ski-rear-view.mjs';
+import {rearCheckAvailable} from '../truck-view.mjs';
 import {airBoostText} from '../arcade-air-boost.mjs'
 import {tidalPickupPracticeRearCheck} from '../truck-view.mjs'
 import {boatBearingFromBow,boatTurnHint} from '../hub/handling-guide.mjs'
@@ -69,9 +72,11 @@ export const tidal=Object.freeze({
  failure:r=>r.airFailure?'tidal-missed':null,
  failureText:(r,scene)=>scene?.airFailure==='wing-touch'?'机翼碰到潮港铺面。低空先松开滚转、回正并缓降，同一目标可以重试。':scene?.airFailure?'未能安全进入跑道。留在进场空域，沿跑道减速着陆后开进青框。同一目标可以重试。':null,
  label:'潮汐货港',number:'02',ride:{speed:{0:30,2:[14.6,14],5:[19,18]},purpose:{0:'穿过两个信标可保留潮门通行权。',2:'外堤公路较宽；穿柜捷径必须绕过右侧的窄门立柱。',5:'从 B2 码头换艇，潮门限制内港通行。'}},
- // The parked aircraft, road obstacles and pickup are real. Offer the
- // shared temporary rear observation only to formal Tide Port pickups.
- rearCheck:r=>r.stage==="land"&&!r.practiceMode&&r.options.freeTruck===true&&r.landVehicle===PICKUP&&Boolean(r.truck),
+ // Existing pickup and rigid ski rear observation remains unchanged.
+ // An actual ATV can also look behind while stopped or reversing.
+ rearCheck:r=>r.stage==="land"&&!r.practiceMode&&r.options.freeTruck===true&&r.landVehicle===PICKUP&&Boolean(r.truck)||trueSkiRearSeat(r)||atvRearSeat(r),
+ rearHoldFor:r=>trueSkiRearSeat(r)||atvRearSeat(r),
+ rearCheckSpeed:r=>trueSkiRearSeat(r)?trueSkiRearSpeed(r):atvRearSeat(r)?atvRearSpeed(r):rearCheckAvailable(r.v),
  driverView:r=>(r.stage==='air'&&r.options.freeAir===true&&Boolean(r.fly))||(r.stage==='land'&&((r.landVehicle===ATV&&Boolean(r.atv))||
   (r.landVehicle===PICKUP&&Boolean(r.truck)&&r.options.freeTruck)))||
   (r.stage==='sea'&&r.options.freeBoat===true&&Boolean(r.boat)),

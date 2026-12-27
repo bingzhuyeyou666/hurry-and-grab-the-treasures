@@ -57,7 +57,10 @@ export function bindAssist(prefs,{onChange,stage,map,rules,bindings,vehicleBindi
  }
  function updateButtons(){
   for(const [a,b] of buttons){
-   const selected=selectedVehicle(),active=editing===a,key=keyLabel(a,selected||'common');
+   const selected=selectedVehicle(),active=editing===a;
+   // This is the key editor, not the currently active driving guide. Show
+   // saved physical bindings even while full mouse flight is selected.
+   const key=selected?vehicleBindings.label(selected,a):bindings.label(a);
    b.parentElement.hidden=!isVisibleAction(a);
    b.parentElement.firstElementChild.textContent=settingName(a);
    const saved=selected&&vehicleBindings.info(selected).saved.includes(a);
@@ -81,7 +84,7 @@ export function bindAssist(prefs,{onChange,stage,map,rules,bindings,vehicleBindi
   $('pause').title='按 '+kb('pause')+' 或 Esc 暂停/继续';
   updateButtons();
   const selected=selectedVehicle(),info=selected?vehicleBindings.info(selected):null;
-  assign($('binding-scope-note'),selected?'仅设置'+VEHICLE_BINDINGS[selected].label+'的驾驶键；换乘、道具及暂停仍用通用键。':'通用键位用于未单独设置的载具及其他游戏操作。');
+  assign($('binding-scope-note'),selected==='flight'&&rules?.()?.mouseFlight?'这里设置兼容飞机键位；全鼠标驾驶时不用于机头及普通调速。换乘、技能和暂停仍遵循当前游戏键位。':selected?'仅设置'+VEHICLE_BINDINGS[selected].label+'的驾驶键；换乘、道具及暂停仍用通用键。':'通用键位用于未单独设置的载具及其他游戏操作。');
   assign($('binding-reset'),selected?'此载具恢复使用通用键位':'恢复默认通用键位');
   assign($('binding-storage'),!info?readStorage(bindings.storageStatus()):info.disk==='future'||info.disk==='invalid'?'车型键位记录暂不可读；原记录不会被覆盖。':info.conflict?'与通用键位有冲突。此载具临时使用通用键；修改冲突项或恢复通用。':info.persistent?'仅保存在当前浏览器，不影响进度存档。':'浏览器未确认保存；刷新后可能恢复原键。');
  }

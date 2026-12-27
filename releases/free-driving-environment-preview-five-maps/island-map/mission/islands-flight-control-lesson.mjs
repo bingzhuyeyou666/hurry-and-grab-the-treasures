@@ -14,7 +14,7 @@ export function createFlightControlLesson(){
  }
  function observe(before,after,input,energy){
   if(step===0){
-   const correct=input[side]===true&&!input[side==='left'?'right':'left'];
+   const correct=input.airMousePrimary===true?(side==='left'?input.lessonMouseTurn>0:input.lessonMouseTurn<0):input[side]===true&&!input[side==='left'?'right':'left'];
    const actual=Math.hypot(after.x-before.x,after.z-before.z);
    if(!correct||after.boundary){turn=travel=0;return;}
    const delta=(side==='left'?1:-1)*signedAngle(after.h,before.h);
@@ -47,11 +47,11 @@ export function createFlightControlLesson(){
  return {observe,restartPartial,read};
 }
 
-export function flightControlLessonCopy(lesson,energy,keys,modern){
+export function flightControlLessonCopy(lesson,energy,keys,modern,mousePrimary=false){
  const side=lesson.side==='left'?'左':'右',turnKey=keys[lesson.side],switchKey=keys.view?'按 '+keys.view+' 或点视角按钮':'点击视角按钮';
  const pause=keys.pause||'Esc';
- if(lesson.step===0)return {info:'1/3 · 按住 '+turnKey+' 自主向'+side+'转 '+Math.min(20,lesson.turnDegrees)+' / 20°',
-  detail:'左右转向均需实际改变游戏航向并移动。不要同时按两个方向键；不需要拖动鼠标。'+pause+' 暂停或重练。'};
+ if(lesson.step===0)return {info:'1/3 · '+(mousePrimary?'向'+side+'移动鼠标':'按住 '+turnKey)+' 自主向'+side+'转 '+Math.min(20,lesson.turnDegrees)+' / 20°',
+  detail:mousePrimary?'先获取鼠标，左右都需实际改变机头航向并移动；仅观察视角不算。'+pause+' 暂停或重练。':'左右转向均需实际改变游戏航向并移动。不要同时按两个方向键；不需要拖动鼠标。'+pause+' 暂停或重练。'};
  if(lesson.step===1)return {info:'2/3 · '+switchKey+' · 切到'+(lesson.view==='cockpit'?'追尾':'座舱')+'视角（'+lesson.switched+' / 2）',
   detail:'切换后再切回原视角。镜头切换不代替飞行操作；两次都需真正切换。'};
  if(lesson.step===2){
@@ -75,8 +75,11 @@ export class IslandsFlightControlPractice extends IslandsFlightPractice{
  requestAirLanding(){return false;}
  airTick(input){
   const before=this.flight.read();
-  super.airTick({...input,interact:false});
-  this.lesson.observe(before,this.flight.read(),input,this.readAirBoost());
+  let packet=null;
+  const next={...input,interact:false};
+  if(input.airMousePrimary===true&&typeof input.readFlightPointer==='function')next.readFlightPointer=dt=>{packet=input.readFlightPointer(dt);return packet;};
+  super.airTick(next);
+  this.lesson.observe(before,this.flight.read(),input.airMousePrimary===true?{...input,lessonMouseTurn:packet?.mouseSteer??0}:input,this.readAirBoost());
   if(this.lesson.read().done){this.reason='practice-air-controls-complete';this.setStage('won');}
  }
  clearAirBoostRequest(){

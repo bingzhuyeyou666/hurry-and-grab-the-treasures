@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {MOTO_RADII} from './world-bike.mjs';
+import {motoWheelAngle,motoWheelDistance} from './world-bike.mjs';
 const vec=()=>new T.Vector3(),box=()=>new T.Box3();
 const angle=(x,y)=>Math.atan2(Math.sin(y-x),Math.cos(y-x));
 const mix=(x,y,t)=>x+(y-x)*t;
@@ -65,8 +65,8 @@ export function makeMotoRepairContact(motoSource,caseSource){
   if(!near(p,item)||![p.x,p.z,p.visualY,p.h,p.pitch,p.roll,p.wheel,p.signedTravel,item.x,item.z,item.s,item.h,tick].every(Number.isFinite)){metrics.broadRejected++;return null}
   metrics.poses++;
   moto.position.set(p.x,p.visualY,p.z);moto.rotation.set(p.pitch,p.h+Math.PI,p.roll,'YXZ');
-  front.rotation.set(-p.signedTravel/MOTO_RADII[0],p.wheel,front.rotation.z,'YXZ');
-  rear.rotation.set(-p.signedTravel/MOTO_RADII[1],0,rear.rotation.z,'YXZ');moto.updateMatrixWorld(true);
+  front.rotation.set(motoWheelAngle(p,0),p.wheel,front.rotation.z,'YXZ');
+  rear.rotation.set(motoWheelAngle(p,1),0,rear.rotation.z,'YXZ');moto.updateMatrixWorld(true);
   const q=repairCasePose(item,tick);itemRoot.position.set(item.x,3.041,item.z);itemRoot.rotation.y=item.h+Math.PI;
   piece.rotation.y=q.yaw;piece.position.y=q.y;itemRoot.updateMatrixWorld(true);
   const counters={nodes:0},itemBounds=worldBounds(caseRows),bikeBounds=worldBounds(bikeRows);
@@ -98,7 +98,7 @@ export function makeMotoRepairContact(motoSource,caseSource){
   if(d>.4||Math.abs(yaw)>.35)return at(b,item,tick);
   const parts=Math.max(1,Math.ceil(d/.018),Math.ceil(Math.abs(yaw)/.035),Math.ceil(Math.abs(b.roll-a.roll)/.035),Math.ceil(Math.abs(b.wheel-a.wheel)/.035));
   for(let j=0;j<=parts;j++){
-   const t=j/parts,p={x:mix(a.x,b.x,t),z:mix(a.z,b.z,t),h:a.h+yaw*t,visualY:mix(a.visualY,b.visualY,t),pitch:mix(a.pitch,b.pitch,t),roll:mix(a.roll,b.roll,t),wheel:mix(a.wheel,b.wheel,t),signedTravel:mix(a.signedTravel,b.signedTravel,t)};
+   const t=j/parts,p={x:mix(a.x,b.x,t),z:mix(a.z,b.z,t),h:a.h+yaw*t,visualY:mix(a.visualY,b.visualY,t),pitch:mix(a.pitch,b.pitch,t),roll:mix(a.roll,b.roll,t),wheel:mix(a.wheel,b.wheel,t),signedTravel:mix(a.signedTravel,b.signedTravel,t),wheelTravel:[0,1].map(i=>mix(motoWheelDistance(a,i),motoWheelDistance(b,i),t))};
    const hit=at(p,item,tick-1+t);if(hit)return {...hit,tick:tick-1+t,pose:p};
   }return null
  }

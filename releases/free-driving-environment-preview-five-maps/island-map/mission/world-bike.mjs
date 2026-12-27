@@ -8,6 +8,14 @@ export const MOTO_SHAPE=Object.freeze({w:.522*MOTO_SCALE,l:.858,pads:[[0,MOTO_FR
 // Original tire meshes at individual wheel pivots, including tread:
 // front R=.34267m; rear R=.36592m. Inner rim parts never define the contact.
 export const MOTO_RADII=Object.freeze([.342667*MOTO_SCALE,.365916*MOTO_SCALE]);
+// Unified displayed wheel phase for the existing game model and exact
+// mesh-contact probes. The old signed path remains the rear-axle arc;
+// mechanical practice / historical frames may still use their old travel.
+export function motoWheelDistance(p,index){
+ const w=p?.wheelTravel?.[index];
+ return Number.isFinite(w)?w:Number.isFinite(p?.signedTravel)?p.signedTravel:Number.isFinite(p?.travel)?p.travel:0;
+}
+export const motoWheelAngle=(p,index)=>-motoWheelDistance(p,index)/MOTO_RADII[index];
 const AXLE_YS=Object.freeze([.348*MOTO_SCALE,.371*MOTO_SCALE]);
 const TREADS=Object.freeze([.10252*MOTO_SCALE,.12656*MOTO_SCALE]);
 const turnReference=(p,d,w)=>{
@@ -28,7 +36,7 @@ export function createWorldMoto(seed,contact){
  if(![seed.x,seed.z,seed.h,seed.y].every(Number.isFinite)||typeof contact!=='function')throw Error('moto world requires actual finite pose/contacts');
  const p={...seed,h:rad(seed.h),speed:0,wheel:0,roll:0,pitch:0,blocked:null,stalled:null,walking:false,
   front:seed.y,back:seed.y,visualY:seed.y,travel:0,signedTravel:0};
- let nudge=0,steer=0,heldHit=null;
+ let nudge=0,steer=0,heldHit=null,frontTravel=0;
  const probe=o=>contact({...o,y:p.y,roll:p.roll});
  function apply(q){
   p.y=q.y;p.front=q.front;p.back=q.back;
@@ -38,7 +46,7 @@ export function createWorldMoto(seed,contact){
  if(at.id)throw Error('moto world spawn obstructed: '+at.id);
  apply(at);
  const resetInputs=()=>{nudge=0;steer=0;};
- return {read:()=>({...p}),release:resetInputs,releaseParkingChord(){nudge=0;},step(input,dt,{interact=false,health=100}={}){
+ return {read:()=>({...p}),readWheelTravel:()=>[frontTravel,p.signedTravel],release:resetInputs,releaseParkingChord(){nudge=0;},step(input,dt,{interact=false,health=100}={}){
   if(!(dt>0)||dt>1/30)throw RangeError('moto fixed step required');
   p.blocked=null;p.walking=false;
   if(p.stalled){
@@ -77,6 +85,12 @@ export function createWorldMoto(seed,contact){
   }
   if(traveled&&!p.blocked)heldHit=null;
   p.travel+=Math.abs(traveled);p.signedTravel+=traveled;
+  // turnReference already advances the *rear* axle along each accepted
+  // signed arc. A turned front axle travels its own longer arc along its
+  // heading. Only accumulate accepted motion (including partial stops
+  // and backwards parking); neither steering in place nor a rejected pose
+  // contributes. This is a visual path measure, not a drive force.
+  frontTravel+=traveled/Math.cos(p.wheel);
   // Opposite of fixed side-slip: body roll uses actual forward arc and
   // signed lateral acceleration, laid over front/back contact heights.
   const moving=traveled>0?p.speed:0;

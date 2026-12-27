@@ -121,10 +121,13 @@ export function stepATV(r,gas,brake,direction){
  const freshGas=gas&&!a.gasHeld;a.gasHeld=!!gas;
  if(freshGas&&!brake&&a.drive<0&&a.clearance&&a.planarSpeed<.025)a.drive=0;
  // A brake used while rolling forward is a service stop, even if
- // the driver still holds the accelerator. Releasing throttle is not
- // a new brake press. The deliberate combination from true rest remains.
+ // the driver still holds the accelerator. A fresh depression while
+ // coasting astern, or both pedals interrupting active reverse, is also
+ // a service stop. An already armed, uninterrupted reverse is not.
+ // Releasing throttle is not a new brake press; release the brake and
+ // press again from rest to deliberately reverse.
  if(!brake)a.brakeStop=false;
- else if(r.v>.035)a.brakeStop=true;
+ else if(r.v>.035||(r.v<-.035&&(!a.reversing||gas)))a.brakeStop=true;
  if(!brake||gas||a.brakeStop){a.reverseHeld=0;a.reversing=false;}
  else if(a.drive<=.12){a.reverseHeld+=DT;if(a.reverseHeld>.23)a.reversing=true;}
  else a.reverseHeld=0;

@@ -1,16 +1,16 @@
 # 群岛追缉
 
-**当前试玩：五图自由驾驶、真实接触与换乘更新。** [完整启动及操作说明](releases/free-driving-environment-preview-five-maps/README.md#启动最新版)。原位更新原有发布目录，保留全部历史。
+**当前试玩：五图全鼠标飞机驾驶、独立车辆键位与实际驾驶体验更新。** [完整启动及操作说明](releases/free-driving-environment-preview-five-maps/README.md#启动最新版)。原位更新原有发布目录，保留历史。
 
-下载完整仓库，安装 **Node.js 24**，进入 `releases/free-driving-environment-preview-five-maps`，依次运行 `npm ci --ignore-scripts`、`npm run prepare:terrain`、`npm run build:mission`（Windows PowerShell 使用 `npm.cmd`）。用桌面 Chrome/Edge 打开该目录内 `island-map/群岛追缉-五图联航.html`。不使用旧分离入口。
+下载完整仓库，安装 **Node.js 24**，进入 `releases/free-driving-environment-preview-five-maps`，依次运行 `npm ci --ignore-scripts`、`npm run prepare:terrain`、`npm run build:mission`（Windows PowerShell 使用 `npm.cmd`）。用桌面 Chrome/Edge 打开该目录内 `island-map/群岛追缉-五图联航.html`；不使用旧分离入口。
 
-启动热修：修复点击“开始追缉”后首次显示 HUD 时读取尚未初始化的飞行状态所致的卡死；保留上一版飞机手感。
+**飞机默认全鼠标驾驶**：横移真实转向，上移抬游戏机头、下移低头，可设置反转；松手默认保持姿态，滚轮选择加速/巡航/减速。键盘保留技能、视角、合格交互、暂停等；旧键盘主控与原鼠标兼容可选。若普通电脑的浏览器不授予相对鼠标锁或驾驶中失锁，默认全鼠标飞机与任务计时等待，玩家明确点击重新获得鼠标锁后恢复。此前点击开始时的HUD卡死热修仍保留。
 
-本版保留 A/D 默认转向提升、鼠标纵向连续机头俯仰与停手保持、主动回平、原可选自动回平和左 Shift 独立观察；新增云脊/极夜真艇实际贴岸脱困、多个地图的真实接触/仪表/道具和停车换乘改进，原三岛换艇后原停放实体连续保留、潮港训练统计与实体倒车方向、极夜尾灯及已验后望。五图与原默认正式规则仍保留。赛车参考视频对应的下一地面车辆/镜头样板尚未纳入。
+加入四类陆海载具独立上下方向键重绑、潮港可选真实皮卡追尾镜头与真艇/ATV实际后望、原三岛摩托轮滚动反馈、若干真实刹停主动倒离与终局连续改进。先前已验五图、任务规则、收藏、资源与练习保存。后望是摄像机观察而非实体反射镜；不称整图完全自由驾驶。未纳入未验坡台、潮港普通皮卡新肩道路研究及下一轮三图停车文案。
 
-两份独立官方离线构建均为 **117,500,531 字节**，SHA-256 `c504febfafcea74e6b52e7f52169c651f10dc2713ee4ff816b1907b43e0729f3`。**751 项测试 / 731 通过 / 20 项原同名历史失败 / 0 跳过**；68 条正式正负回放（27 胜 / 41 负）、真实正常菜单 CPU/DOM 生产入口 5 图 / 15 练习 / 3 旧档均经验证。普通真人原速整局、原生相对鼠标及普通 GPU/WebGL 仍需试玩；**未测帧率**。正式原三岛完整自主降落及等身连续换乘尚未验，已有模型/贴图、许可与依赖未改。
+两份独立官方离线构建均为 **117,515,362 字节**，SHA-256 `42a2805c5931b326fcceddc6e6b4afa2fe2d9b7e9c48163ccf8a1b069e24b6e5`。**797 项测试 / 777 通过 / 20 项原同名历史失败 / 0 跳过**；68 条正式正负固定步回放（27 胜 / 41 负）、普通菜单真实生产CPU/DOM入口5图 / 15练习 / 3旧档均验，另4条正式ATV和2条驾驶/换乘回放逐字不变。普通真人浏览器原生鼠标和普通GPU/WebGL仍需试玩；**未测帧率**。正式原三岛完整自主降落、真实成人连续换乘、真实镜片反射尚未验。
 
-上一期五图操控入门及启动说明可从固定 [0284b20 发布历史](https://github.com/bingzhuyeyou666/hurry-and-grab-the-treasures/blob/0284b20fd7170d9eda7ff72076bf702e651e71cb/releases/free-driving-environment-preview-five-maps/README.md) 回看。
+上一期说明见固定 [048c44e 发布历史](https://github.com/bingzhuyeyou666/hurry-and-grab-the-treasures/blob/048c44e1a4c2ad887982f8a056d554ab31968a42/releases/free-driving-environment-preview-five-maps/README.md)。
 
 ## 历史说明
 

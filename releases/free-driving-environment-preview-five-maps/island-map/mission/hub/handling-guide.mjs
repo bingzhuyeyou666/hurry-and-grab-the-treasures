@@ -5,7 +5,7 @@ import {LIMIT,ASSISTED_LIMIT,TIDE} from '../tidal/time-budget.mjs';
 export function trueTidalSkiControls(mapId,rules={}){
  return mapId==='tidal-port'&&(rules.formalRapierSki===true||rules.physicalSkiPractice===true);
 }
-export function handlingGuide(mapId,label,{physicalFinish=false,tidalAssisted=false,tidalManualDock=false,activeRun=false,keyboardFlight=false,formalRapierSki=false,physicalSkiPractice=false,skiControlLesson=false}={}){
+export function handlingGuide(mapId,label,{physicalFinish=false,tidalAssisted=false,tidalManualDock=false,activeRun=false,keyboardFlight=false,mouseFlight=false,formalRapierSki=false,physicalSkiPractice=false,skiControlLesson=false}={}){
  const id=mapFor(mapId).id;
  const k=(id,scope='common')=>String(label?.(id,scope)||'未绑定'),pair=(a,b,scope)=>k(a,scope)+' / '+k(b,scope),
   pedals=pair('gas','brake'), turn=pair('left','right'),height=pair('up','down','flight'),
@@ -13,7 +13,8 @@ export function handlingGuide(mapId,label,{physicalFinish=false,tidalAssisted=fa
   waterPedals=pair('gas','brake','boat'),
   confirm=k('interact'),airConfirm=keyboardFlight?k('interact','flight'):confirm,
   roll=pair('rollLeft','rollRight','flight'),boost=k('boost','flight'),
-  airControls=pair('gas','brake','flight')+' 控速 · '+airTurn+' 转向 · '+height+' 升降'+
+  airControls=mouseFlight?'鼠标左右实际转向／上下实际俯仰 · 滚轮控速（加速／巡航／减速） · 停手默认保持机头；按住左 Shift 单独观察。按住 '+boost+' 加力'+(id==='islands'?'（仅返航段）':''):
+   pair('gas','brake','flight')+' 控速 · '+airTurn+' 转向 · '+height+' 升降'+
    (keyboardFlight?' · '+roll+' 滚转；鼠标前推下降、后拉上仰，横向小幅压翼；按住左 Shift 单独观察。按住 '+boost+' 加力'+(id==='islands'?'（仅返航段）':''):'');
  const trueSki=trueTidalSkiControls(id,{formalRapierSki,physicalSkiPractice}),boatBrake=k('brake','boat');
  const reverse=boatBrake+' 刹停；停稳后先完全松开，再长按 '+boatBrake+' 倒艇，松开取消反向推力。';
@@ -83,7 +84,7 @@ export function handlingGuide(mapId,label,{physicalFinish=false,tidalAssisted=fa
   routeRow='1 / 2 选择摩托或皮卡；公路岔口和水面航标只是指路。';
  }
  const keys=[
-  [pair('gas','brake','flight')+' · '+airTurn,'飞机：油门／刹车和转向。'],
+  [mouseFlight?'鼠标横纵移动 · 滚轮':pair('gas','brake','flight')+' · '+airTurn,mouseFlight?'飞机：真实机头转向／俯仰、滚轮控速。':'飞机：油门／刹车和转向。'],
   [pair('gas','brake','pickup')+' · '+landTurn,'皮卡：踏板和前轮转向。'],
   ...(id==='islands'?[[pair('gas','brake','bike')+' · '+pair('left','right','bike'),'摩托：油门、刹停和转向。']]:[]),
   ...(id==='tidal-port'?[[pair('gas','brake','atv')+' · '+pair('left','right','atv'),'ATV：踏板和转向。']]:[]),
@@ -97,7 +98,7 @@ export function handlingGuide(mapId,label,{physicalFinish=false,tidalAssisted=fa
  ];
  if(id==='islands')keys.push([k('use'),'使用已拾取的道具。'],[k('skip'),'跳过当前换乘动画，不改变胜负。']);
  keys.push([pair('weather','pause'),'切换天气／暂停或继续（Esc 也可暂停）。'],[k('help'),'打开或关闭操作指南。']);
- return {air,land,sea,keys,quick:pair('gas','brake','flight')+' 飞机控速 · '+airTurn+' 转向 · '+height+' 升降'};
+ return {air,land,sea,keys,quick:mouseFlight?'鼠标全向飞行 · 滚轮控速':pair('gas','brake','flight')+' 飞机控速 · '+airTurn+' 转向 · '+height+' 升降'};
 }
 
 // Positive is player-left when looking along a boat traveling toward -Z.

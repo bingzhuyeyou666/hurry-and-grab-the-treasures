@@ -38,7 +38,12 @@ export class WorldBikeMission extends WorldPickupMission {
     ?this.motoValleyCargoContact(p,g,o,this.bike?.read().wheel??0):null;
    if(fitted??motoOverlap(p,o))return {id:o.id,y:p.y};
   }
-  const parked=this.parkedAirframeContact?.(p,1,g,this.bike?.read()??p);
+  let parked=null;
+  if(this.parkedAirframeContact){
+   const actual=this.bike?.read();
+   if(actual&&this.bike.readWheelTravel)actual.wheelTravel=this.bike.readWheelTravel();
+   parked=this.parkedAirframeContact(p,1,g,actual??p);
+  }
   if(parked)return {id:parked.id,y:p.y,airframe:parked};
   const b=playerFromActor(this.enemy);
   if(Math.abs(b.y-g.y)<.88&&near(b,p)<3.6&&motoOverlap(p,targetRect(b)))return {id:'rival-body',y:p.y};
@@ -49,7 +54,7 @@ export class WorldBikeMission extends WorldPickupMission {
  applyMoto(){
   const a=this.player,p=this.bike.read(),n=this.roadGuide.find(p,a.road);
   a.p.set(p.x,p.y+.013,p.z);a.heading=p.h;a.speed=p.speed;a.roll=p.roll;a.frontSteer=p.wheel;
-  a.bikeVisual={y:p.visualY,pitch:p.pitch,travel:p.signedTravel,walking:p.walking};
+  a.bikeVisual={y:p.visualY,pitch:p.pitch,travel:p.signedTravel,wheelTravel:this.bike.readWheelTravel(),walking:p.walking};
   if(n){a.road=n.road;a.reverse=n.reverse;a.cursor=n.reverse?n.len-n.s:n.s;a.lateral=n.reverse?-n.lateral:n.lateral;}
   this.worldNav=n;this.stalled=p.stalled;this.bikePose=p;return p;
  }
@@ -72,6 +77,7 @@ export class WorldBikeMission extends WorldPickupMission {
  landTick(input,edge){
   if(!this.worldBike){super.landTick(input,edge);return;}
   const a=this.player,b=this.enemy,prior=this.bike.read();
+  prior.wheelTravel=a.bikeVisual?.wheelTravel??this.bike.readWheelTravel?.();
   if(edge('jam')&&!this.signal){this.signal=1;this.jam=360;this.emit('jam');}
   const {p,stopped}=this.moveBike(input,edge);
   // One notice per actual repair-case approach. No additional item
@@ -84,7 +90,7 @@ export class WorldBikeMission extends WorldPickupMission {
   if(Math.abs(p.y-3)<.42){
    const o=streetKits.find(o=>!this.taken.has(o.id)&&(!this.carried||o.type==='repair'&&contact)&&
     !(this.carried&&this.fullNotice===o.id)&&
-    (touchingItem(prior,p,o)||o.type==='repair'&&contact?.sweep(prior,p,o,this.tickNo)));
+    (touchingItem(prior,p,o)||o.type==='repair'&&contact?.sweep(prior,{...p,wheelTravel:a.bikeVisual?.wheelTravel},o,this.tickNo)));
    if(o&&!this.carried){this.carried=o.type;this.taken.add(o.id);this.counts.picked++;this.fullNotice='';this.emit('item-pick',{item:o.type,id:o.id});}
    else if(o?.type==='repair'){this.fullNotice=o.id;this.emit('item-refused',{cause:'occupied'});}
   }

@@ -174,7 +174,7 @@ export async function assemble(scene,options={}){
    if(r.polarSki)jet.rotation.x=r.polarSki.pitch*(reduce?.56:1);
    sit(mariner,seat(jet))
   }
-  let physicalRivalDraw=null;
+  let physicalRivalDraw=null,retainedLegacyCargo=false;
   const realContact=r.collisionRecoveryRead?.();
   if(realContact?.contact&&!rivalWreckVisual)rivalWreckVisual=createRivalWreckVisual(scene,foe);
   const wreck=rivalWreckVisual?.(mode==='sea'?realContact:null,reduce);
@@ -202,6 +202,12 @@ export async function assemble(scene,options={}){
     if(!cargoCarrier?.place(treasure,selected)){
      const owner=foe,a=owner.getObjectByName('cargo_anchor');treasure.scale.setScalar(.46);treasure.position.copy(a.getWorldPosition(vec()));treasure.quaternion.copy(owner.quaternion);treasure.updateMatrixWorld(true);
     }
+   }else if(!r.physicalFinish&&r.confirmed&&cargoCarrier?.place(treasure,selected)){
+    // Only an already-identified genuine Polar carrier has this cargo.
+    // The ordinary automatic result registers collection, not a physical
+    // handover. Keep the same measured stock tray, boat and seated actor
+    // before and after settlement. Never expose a load on the decoy.
+    retainedLegacyCargo=true;
    }else place(treasure,f.x,1.95+.1*Math.sin(clock*3),f.s,clock*.95)
   }
   const inFlightSeat=Boolean(mode==='air'&&r.polarPlane&&!r.done&&driverEye==='rider'&&(view==='run'||view==='paused'));
@@ -284,7 +290,12 @@ export async function assemble(scene,options={}){
   // A live contact does not change the selected seat. Frame both hulls
   // only from chase or the existing results view, never from the bow eye.
   if(!skiEye&&realContact?.contact&&(view==='run'||view==='paused'||view==='won')&&!reduce)frameWaterRecovery(eye,aim,player,foe.position,loc.yaw,realContact.ticks);
-  if(view==='won'&&!realContact?.contact){
+  if(view==='won'&&retainedLegacyCargo){
+   // The original automatic qualification uses a standoff envelope:
+   // compose the actual two boats without making either jump or docking.
+   frameWaterRecovery(eye,aim,player,foe.position,loc.yaw,45);camera.fov=59;
+  }
+  if(view==='won'&&!realContact?.contact&&!retainedLegacyCargo){
    const a=.55+.14*Math.sin(clock*.6);
    eye.copy(player).add(vec(-3.6*Math.cos(a),1.53,-3.3*Math.sin(a)));
    aim.copy(player).add(vec(0,.82,0));camera.fov=47;
@@ -307,7 +318,7 @@ export async function assemble(scene,options={}){
    frontSteer:r.polarTruck.steer,grade:loc.pitch,cab:cab?.read()
   }:r.polarSki&&mode==='sea'?{view:skiEye?'bow':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,
    yaw:r.polarSki.yaw,rudder:r.polarSki.rud,groundKmH:polarDisplayedGroundSpeed(r)*3.6
-  }:null,opticalExclusions:[foe,falseBoat,guard,glance,treasure],motion:actor.visible?actor.motion:mode,clear:apron.clearance,cargo:{id:selected,sha256:fingerprints[selected],visible:treasure.visible,where:view==='won'?'recovered':mode==='sea'?'enemy-boat':'in-transit'}}
+  }:null,opticalExclusions:[foe,falseBoat,guard,glance,treasure],motion:actor.visible?actor.motion:mode,clear:apron.clearance,cargo:{id:selected,sha256:fingerprints[selected],visible:treasure.visible,where:view==='won'?'recovered':mode==='sea'?'enemy-boat':'in-transit',...(retainedLegacyCargo?{visualCustody:'target-stern'}:{})}}
  }
  // Obtain the exact stock hull the Polar fleet actually drew at .64.
  update.polarAirTerrainModel=plane;

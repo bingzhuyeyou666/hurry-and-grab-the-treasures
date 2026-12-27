@@ -3,7 +3,7 @@
 // Static and vehicle-local triangle trees are prepared lazily for close contact;
 // the existing world driver's fixed-step movement and collision response remain.
 import * as T from 'three';
-import {MOTO_RADII,motoVisualFit} from './world-bike.mjs';
+import {motoWheelAngle,motoVisualFit} from './world-bike.mjs';
 import {canopyAngle} from './transfer.mjs';
 const vec=()=>new T.Vector3(),box=()=>new T.Box3();
 const wheels=['FrontWheel','RearWheel','frontL','frontR','rearL','rearR'];
@@ -52,7 +52,7 @@ function placeBike(v,p,g,c){
  root.position.set(p.x,fit.y,p.z);root.rotation.set(fit.pitch,p.h+Math.PI,roll,'YXZ');
  for(const w of steer){
   w.rotation.order='YXZ';const front=w.name==='FrontWheel';
-  w.rotation.y=front?wheel:0;w.rotation.x=-(c.signedTravel??0)/MOTO_RADII[front?0:1];
+  w.rotation.y=front?wheel:0;w.rotation.x=motoWheelAngle(c,front?0:1);
  }
 }
 function parkedProbe(source,pose){

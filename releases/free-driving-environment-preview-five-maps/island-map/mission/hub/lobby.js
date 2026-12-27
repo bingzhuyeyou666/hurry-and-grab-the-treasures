@@ -64,7 +64,7 @@ export function saveMessage(q){
  if(q.disk==='empty')return '此浏览器还没有存档，首次成功写入后才会保留成绩。';
  return '成绩、涂装与藏品保存在本浏览器；换设备前可导出。';
 }
-export function makeLobby({onLaunch,prepareOriginalContact,onPractice,onFreePractice,onBikePractice,onPhysicalBikePractice,onAirPractice,onAirControlPractice,onManualAirPractice,onMarkedAirPractice,onSkiPractice,onSeaContactPractice,onATVPractice,onATVGatePractice,onPhysicalPickupPractice,onPhysicalSkiPractice,onSkiControlPractice,onLook,showGuide,hideGuide,guideEnabled,keyLabel,showBindings,onMap,onRulesChange,mapSpec,keyboardFlight}){
+export function makeLobby({onLaunch,prepareOriginalContact,onPractice,onFreePractice,onBikePractice,onPhysicalBikePractice,onAirPractice,onAirControlPractice,onManualAirPractice,onMarkedAirPractice,onSkiPractice,onSeaContactPractice,onATVPractice,onATVGatePractice,onPhysicalPickupPractice,onPhysicalSkiPractice,onSkiControlPractice,onLook,showGuide,hideGuide,guideEnabled,keyLabel,showBindings,onMap,onRulesChange,mapSpec,keyboardFlight,mouseFlight}){
  stamp();
  const mapFleet=createMapFleet();
  let skiDisk=null;try{skiDisk=globalThis.localStorage}catch{}
@@ -84,7 +84,7 @@ export function makeLobby({onLaunch,prepareOriginalContact,onPractice,onFreePrac
  const selectedATVConnected=()=>selectedMap==='tidal-port'&&mapFleet.selected(selectedMap)===ATV&&atvConnectedPreference.read();
  const selectedPhysicalFinish=()=>selectedMap==='tidal-port'?!interceptTrial&&(contactTrial||selectedRapierSki()):
   selectedMap==='islands'?originalContact==='on':physicalTrialLabels.has(selectedMap)&&otherPhysicalTrials.has(selectedMap);
- const launchRules=()=>({physicalFinish:selectedPhysicalFinish(),...(selectedRapierSki()?{formalRapierSki:true}:{}),...(selectedManualDock()?{tidalManualDock:true}:{}),...(keyboardFlight?.()?{keyboardFlight:true}:{})});
+ const launchRules=()=>({physicalFinish:selectedPhysicalFinish(),...(selectedRapierSki()?{formalRapierSki:true}:{}),...(selectedManualDock()?{tidalManualDock:true}:{}),...(keyboardFlight?.()?{keyboardFlight:true}:{}),...(mouseFlight?.()?{mouseFlight:true}:{})});
  const dispatch=(event,assisted=false)=>{
   if(selectedMap==="islands"&&originalContact==="loading")return;
   const land=mapFleet.selected(selectedMap);

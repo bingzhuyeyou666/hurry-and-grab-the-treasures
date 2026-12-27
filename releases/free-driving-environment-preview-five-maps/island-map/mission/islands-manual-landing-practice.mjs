@@ -124,7 +124,9 @@ export class IslandsManualLandingPractice extends IslandsFlightPractice{
    this.manualGrounded=true;s.phase='roll';s.pose=hit.pose;s.rollTicks=0;
    this.emit('training-touch',{x:s.pose.x,z:s.pose.z,speed:s.pose.speed});this.publishManualPose(s.pose);return;
   }
-  const p=s.pose,steering=(+!!input.left)-(+!!input.right),brake=!!input.brake,
+  const packet=input.airMousePrimary===true?input.readFlightPointer?.(DT):null;
+  const mouseTurn=Number.isFinite(packet?.mouseSteer)?Math.max(-1,Math.min(1,packet.mouseSteer)):0;
+  const p=s.pose,steering=input.airMousePrimary===true?mouseTurn:(+!!input.left)-(+!!input.right),brake=!!input.brake,
    speed=brake?Math.max(0,p.speed-5.6*DT):input.gas?(p.speed<=5?Math.min(5,p.speed+1.9*DT):Math.max(5,p.speed-.58*DT)):Math.max(0,p.speed-.58*DT);
   const yaw=steering*Math.min(p.speed/3.3,1)*.32*DT,mid=p.h+yaw*.5,d=(p.speed+speed)*.5*DT;
   const next={...p,speed,h:signedAngle(p.h+yaw,0),x:p.x+Math.sin(mid)*d,z:p.z+Math.cos(mid)*d,
@@ -139,7 +141,7 @@ export class IslandsManualLandingPractice extends IslandsFlightPractice{
   if(shellHit){this.failManual(shellHit.pose,'body-contact',shellHit.witness);return;}
   s.rollTicks++;s.pose=next;
   const supports=whiteTowerSupport(next,this.sampleGround);
-  const rest=s.rollTicks>=12&&canConfirmManualPark(input)&&next.speed===0&&supports.every(w=>w.gap<=.025);
+  const rest=s.rollTicks>=12&&canConfirmManualPark(input.airMousePrimary===true?{...input,left:steering>.015,right:steering<-.015}:input)&&next.speed===0&&supports.every(w=>w.gap<=.025);
   const parked=rest&&(this.parkingPractice?manualParkRead(next,supports,true).ready:brake||s.phase==='parked');
   if(parked&&s.phase!=='parked')this.emit('training-stopped',{x:next.x,z:next.z});
   s.phase=parked?'parked':'roll';this.publishManualPose(next);

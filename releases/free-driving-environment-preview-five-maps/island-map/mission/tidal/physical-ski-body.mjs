@@ -1,6 +1,20 @@
 
 export const STEP=1/120, VISUAL_SCALE=.64;
 export const STILL_WATER_Y=0; // Same datum as the original Tide Port water plane.
+// The existing stopped indicator and genuine reverse admission share the
+// actual planar (world) stop threshold. Signed forward motion alone is
+// not a stop; a collision can leave significant sideways/astern motion.
+export const TRUE_SKI_REVERSE_REST=.086;
+export function trueSkiReversePressAllowed(api,state,brake,gas,longitudinal,planar){
+ if(brake&&((!state.held&&planar>TRUE_SKI_REVERSE_REST)||gas))state.stopOnly=true;
+ // Keep the existing per-press priority and forward-velocity guard.
+ return api.reversePressAllowed(state,brake,gas,longitudinal,.09);
+}
+export function trueSkiReverseDwell(allow,wasReverse,longitudinal,planar,hold,dt){
+ const ready=wasReverse?(Math.abs(longitudinal)<.09||longitudinal<-.07):planar<=TRUE_SKI_REVERSE_REST;
+ return allow&&ready?hold+dt:0;
+}
+
 const point=(x=0,y=0,z=0)=>({x,y,z});
 const rotate=({x,y,z},q)=>{
  const i=2*(q.y*z-q.z*y),j=2*(q.z*x-q.x*z),k=2*(q.x*y-q.y*x);
@@ -105,7 +119,7 @@ export function makePhysicalSki({R,practiceWorld:r,start,geometry,banks,terminal
  function read(){
   const p=body.translation(),rot=body.rotation(),vel=body.linvel(),f=face(),up=rotate(point(0,1,0),rot),dir=yaw();
   return {tick,t:tick*STEP,pos:p,rot,station:-p.z,yaw:dir,pitch:Math.asin(clamp(f.y,-1,1)),bank:Math.atan2(dot(up,point(Math.cos(dir),0,-Math.sin(dir))),up.y),forward:f,velocity:vel,angular:body.angvel(),
-   signed:(vel.x*f.x+vel.z*f.z)/Math.max(.015,Math.hypot(f.x,f.z)),speed:Math.hypot(vel.x,vel.z),reverseReady:Math.hypot(vel.x,vel.z)<=.086&&applied.wetCells>0,mass,reverse,helm,...applied,forces:reports,contacts:contacts(),maximumOverlap:maxPenetration};
+   signed:(vel.x*f.x+vel.z*f.z)/Math.max(.015,Math.hypot(f.x,f.z)),speed:Math.hypot(vel.x,vel.z),reverseReady:Math.hypot(vel.x,vel.z)<=TRUE_SKI_REVERSE_REST&&applied.wetCells>0,mass,reverse,helm,...applied,forces:reports,contacts:contacts(),maximumOverlap:maxPenetration};
  }
  function advance(input={}){
   const p=body.translation(),q=body.rotation(),vel=body.linvel(),at=local=>add(p,rotate(local,q));
@@ -114,8 +128,9 @@ export function makePhysicalSki({R,practiceWorld:r,start,geometry,banks,terminal
   const longitudinal=dot(vel,front),lateral=dot(vel,side);
   const gas=!!input.gas,brake=!!input.brake;
   const left=(+!!input.left)-(+!!input.right);
-  const allow=brakeAPI.reversePressAllowed(brakeIntent,brake,gas,longitudinal,.09);
-  reverseHold=allow&&(Math.abs(longitudinal)<.09||reverse&&longitudinal<-.07)?reverseHold+STEP:0;
+  const planar=Math.hypot(vel.x,vel.z);
+  const allow=trueSkiReversePressAllowed(brakeAPI,brakeIntent,brake,gas,longitudinal,planar);
+  reverseHold=trueSkiReverseDwell(allow,reverse,longitudinal,planar,reverseHold,STEP);
   reverse=allow&&reverseHold>=.33;
   const braking=brake&&!reverse||gas&&longitudinal<-.09;
   const steeringCap=.48-.24*clamp(Math.abs(longitudinal)/16,0,1);

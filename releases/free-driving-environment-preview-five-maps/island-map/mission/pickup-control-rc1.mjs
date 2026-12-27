@@ -23,8 +23,12 @@ export function commandPickup(s,{speed,cap,gas,brake,steer,dt,startLocked=false,
  // pickup is still rolling forward also establishes a service stop.
  // Holding both all the way to rest keeps the deliberate reverse gesture.
  // Once owned, the service stop lasts until the brake pedal is released.
+ // A new depression in actual free-world reverse motion is likewise a
+ // service stop; a continued deliberately armed reverse hold is not new.
+ // Keep the historic route-driven pedal and dual-pedal gesture unchanged.
+ const newAsternStop=keepServiceBrake&&!s.brakeHeld&&speed<-PICKUP_REST_EPS;
  if(!brake||gas&&!keepServiceBrake)s.holdStop=false;
- else if((!s.brakeHeld||keepServiceBrake)&&!gas&&!startLocked&&speed>PICKUP_REST_EPS)s.holdStop=true;
+ else if((!s.brakeHeld||keepServiceBrake)&&!gas&&!startLocked&&(speed>PICKUP_REST_EPS||newAsternStop))s.holdStop=true;
  s.brakeHeld=!!brake;
  if(startLocked||gas||!brake||s.holdStop||speed>PICKUP_REST_EPS)s.reverseSteps=0;
  else s.reverseSteps=Math.min(PICKUP_REVERSE_STEPS+1,s.reverseSteps+1);

@@ -38,7 +38,7 @@ export function createScenarioRearHold(){
  let held=null;
  return {
   begin(owner,code){
-   if(held||!code||!owner?.definition?.rearHold||!owner.holdRearCheck?.(true))return false;
+   if(held||!code||!(owner?.rearHoldMode?.()??owner?.definition?.rearHold===true)||!owner.holdRearCheck?.(true))return false;
    held={owner,code};return true;
   },
   end(code=null){

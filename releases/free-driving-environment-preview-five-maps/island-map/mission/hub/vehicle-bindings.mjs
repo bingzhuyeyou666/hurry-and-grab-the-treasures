@@ -16,6 +16,11 @@ const exact=(o,names)=>record(o)&&Object.keys(o).every(k=>names.includes(k));
 const actions=id=>owns(VEHICLE_BINDINGS,id)?VEHICLE_BINDINGS[id].actions:[];
 const protectedKeys=new Set(['KeyC','KeyV']); // Existing view shortcut fallbacks.
 const motion=new Set([...DRIVE,'up','down']);
+// Only the aircraft has a vertical movement command. All other known
+// vehicle seats can use that physical key for their own driving action.
+// Common/menu scope and every genuinely shared command stay reserved.
+const nonFlightSeats=new Set(['pickup','bike','atv','boat']);
+const activeCommon=(profile,a)=>!nonFlightSeats.has(profile)||a!=='up'&&a!=='down';
 const blank=()=>({kind:VEHICLE_KEYS_STORAGE,version:LEGACY_VERSION,profiles:{}});
 const validEntry=e=>exact(e,['code','label'])&&isBindingCode(e.code)&&!protectedKeys.has(e.code)&&
  (!owns(e,'label')||typeof e.label==='string'&&Array.from(e.label).length===1&&!/[\p{C}\p{Z}]/u.test(e.label));
@@ -69,6 +74,7 @@ export function createVehicleBindings(global,opts={}){
  function clash(profile,entries=config(profile),common=global.snapshot().bindings){
   const mapped=new Map;
   for(const [a,key] of Object.entries(common)){
+   if(!activeCommon(profile,a))continue;
    const e=entries[a],physical=e?.code??key;
    if(mapped.has(physical)){
     const previous=mapped.get(physical);
@@ -90,6 +96,7 @@ export function createVehicleBindings(global,opts={}){
   const c=activeConfig(id);
   if(c)for(const [a,e] of Object.entries(c))if(e.code===key)return a;
   const a=global.actionFor(key);
+  if(!activeCommon(id,a))return null;
   return c?.[a]&&c[a].code!==key?null:a;
  }
  // Report only newly disabled profiles. Existing legacy conflicts remain
@@ -141,6 +148,12 @@ export function createVehicleBindings(global,opts={}){
  function sameMotion(a,b){return [...motion].every(k=>code(a,k)===code(b,k));}
  function discardSwitch(keys,previous,next){
   if(previous===next)return false;
+  // Flight-only vertical keys never cross a flight/non-flight seat
+  // boundary, even when the other inherited motion codes are identical.
+  // The main host already ignores key-repeat events after this discard.
+  if((previous==='flight')!==(next==='flight')){
+   keys.delete(code('flight','up'));keys.delete(code('flight','down'));
+  }
   // The motorcycle's stopped parking chord is its own command. Neither its
   // override nor the global X-equivalent may leak across that seat boundary.
   // The result still reports shared-motion differences, so bike-only

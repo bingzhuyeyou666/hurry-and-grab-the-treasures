@@ -5,9 +5,11 @@ const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
 export const FLIGHT_FEEL_KEY='archipelago.flight-feel.v1';
 const isFlightBoostCode=k=>k==='Space'||!['KeyC','KeyV'].includes(k)&&/^(?:Key[A-Z]|Digit[056789]|Numpad[0-9]|Period|Comma|BracketLeft|BracketRight|Semicolon|Quote|Backslash|Minus|Equal|Slash)$/.test(k??'');
 export const DEFAULT_FLIGHT_FEEL=Object.freeze({mode:'keyboard',vertical:1,horizontal:1,turn:1.35,invertY:false,autoLevel:false,followRoll:false});
+// Keep the old explicit compatibility profile API; the live game's new default is mouse.
+export const DEFAULT_MOUSE_FLIGHT_FEEL=Object.freeze({...DEFAULT_FLIGHT_FEEL,mode:'mouse'});
 export function normalizeFlightFeel(x={}){
  const sensitivity=(n)=>Number.isFinite(n)?Math.round(clamp(n,.45,2)*100)/100:1;
- return {mode:x?.mode==='legacy'?'legacy':'keyboard',vertical:sensitivity(x?.vertical),horizontal:sensitivity(x?.horizontal),turn:Number.isFinite(x?.turn)?Math.round(clamp(x.turn,.75,1.8)*100)/100:1.35,invertY:x?.invertY===true,autoLevel:x?.autoLevel===true,followRoll:x?.followRoll===true,boost:isFlightBoostCode(x?.boost)?x.boost:'Space'};
+ return {mode:x?.mode==='mouse'?'mouse':x?.mode==='legacy'?'legacy':'keyboard',vertical:sensitivity(x?.vertical),horizontal:sensitivity(x?.horizontal),turn:Number.isFinite(x?.turn)?Math.round(clamp(x.turn,.75,1.8)*100)/100:1.35,invertY:x?.invertY===true,autoLevel:x?.autoLevel===true,followRoll:x?.followRoll===true,boost:isFlightBoostCode(x?.boost)?x.boost:'Space'};
 }
 export function resolveFlightSpecials(base,stored={}){
  const entries=Object.fromEntries(Object.keys(base).filter(k=>k!=='interact').map(k=>[k,base[k]]));
@@ -25,11 +27,12 @@ export function resolveFlightSpecials(base,stored={}){
 }
 export function keyboardFlightAxes(input,airborne,dt){
  const mouse=airborne&&typeof input.readFlightPointer==='function'?input.readFlightPointer(dt):null;
- const rollHeld=!!(input.airRollLeft||input.airRollRight),explicitLift=!!(input.climb||input.descend),pitchCaptured=mouse?.pitchCaptured===true;
- return {turn:(+!!input.right)-(+!!input.left),turnScale:airborne&&Number.isFinite(input.airTurnScale)?clamp(input.airTurnScale,.75,1.8):1,
-  lift:explicitLift?(+!!input.climb)-(+!!input.descend):pitchCaptured?0:axis(mouse?.mouseLift),
-  pitchCaptured,pitchAutoLevel:mouse?.pitchAutoLevel===true,pitchDelta:pitchCaptured&&Number.isFinite(mouse.pitchDelta)?mouse.pitchDelta:0,explicitLift,levelHeld:!!(input.climb&&input.descend),
-  roll:airborne?(rollHeld?(+!!input.airRollRight)-(+!!input.airRollLeft):axis(mouse?.mouseRoll)*.24):0};
+ const primary=input.airMousePrimary===true||mouse?.mousePrimary===true;
+ const rollHeld=!!(input.airRollLeft||input.airRollRight),explicitLift=!primary&&!!(input.climb||input.descend),pitchCaptured=mouse?.pitchCaptured===true;
+ return {turn:primary?(-axis(mouse?.mouseSteer)||0):(+!!input.right)-(+!!input.left),turnScale:airborne&&Number.isFinite(input.airTurnScale)?clamp(input.airTurnScale,.75,1.8):1,
+  lift:explicitLift?(+!!input.climb)-(+!!input.descend):pitchCaptured||primary?0:axis(mouse?.mouseLift),
+  pitchCaptured,pitchAutoLevel:mouse?.pitchAutoLevel===true,pitchDelta:pitchCaptured&&Number.isFinite(mouse.pitchDelta)?mouse.pitchDelta:0,explicitLift,levelHeld:!primary&&!!(input.climb&&input.descend),
+  roll:airborne&&!primary?(rollHeld?(+!!input.airRollRight)-(+!!input.airRollLeft):axis(mouse?.mouseRoll)*.24):0};
 }
 // Both old and new profiles use the existing map speed upper envelope;
 // this multiplier only changes how the keyboard reaches a turn. Taxi laws remain stock.
@@ -95,13 +98,19 @@ export function createHeldFlightEnergy(profile){
  return {step,read,normalSpeed:current=>normal??current,clearPending,release};
 }
 
-export function createFlightFeelStorage(storage){
- let state=normalizeFlightFeel(),versionOk=true,known=null;
+export function createFlightFeelStorage(storage,{mouseDefault=false}={}){
+ let state=normalizeFlightFeel(mouseDefault?DEFAULT_MOUSE_FLIGHT_FEEL:DEFAULT_FLIGHT_FEEL),versionOk=true,known=null;
  try{
   known=storage?.getItem(FLIGHT_FEEL_KEY)??null;
   if(known!==null){
    const parsed=JSON.parse(known);
-   if(parsed?.version===1&&parsed?.feel&&typeof parsed.feel==='object')state=normalizeFlightFeel(parsed.feel);
+   if((parsed?.version===1||parsed?.version===2)&&parsed?.feel&&typeof parsed.feel==='object'){
+    // A v1 profile predates the requested full-mouse default. Migrate only
+    // the control mode and the new requested up/hold defaults; preserve
+    // the previous sensitivity, turn strength and skill/view preferences.
+    // Explicit choices subsequently saved in v2 remain chosen.
+    state=normalizeFlightFeel(mouseDefault&&parsed.version===1?{...parsed.feel,mode:'mouse',invertY:false,autoLevel:false}:parsed.feel);
+   }
    else versionOk=false;
   }
  }catch{versionOk=false;}
@@ -110,7 +119,7 @@ export function createFlightFeelStorage(storage){
   if(!storage||!versionOk&&!reset)return false;
   try{
    if(storage.getItem(FLIGHT_FEEL_KEY)!==known)return false;
-   const body=JSON.stringify({version:1,feel:state});storage.setItem(FLIGHT_FEEL_KEY,body);
+   const body=JSON.stringify({version:mouseDefault?2:1,feel:state});storage.setItem(FLIGHT_FEEL_KEY,body);
    known=body;versionOk=true;return true;
   }catch{return false;}
  }};

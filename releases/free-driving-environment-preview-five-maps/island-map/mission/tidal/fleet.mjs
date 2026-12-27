@@ -1,3 +1,5 @@
+import {createATVRearObservation} from './atv-rear-view.mjs';
+import {createTidalTrueSkiRearView} from './true-ski-rear-view.mjs';
 import {bindMeasuredStockSternCarrier} from './stock-stern-cargo-carrier.mjs'
 import {tidalOrdinaryBoatGroundSpeed} from './tidal-ski-motion.mjs'
 import {tideWingMayContact,tideWaterMayContact} from './flight-world.mjs'
@@ -10,6 +12,8 @@ import {cabGlassOnly} from '../truck-view.mjs'
 import {observeFlightChase,alignFlightChase} from '../game-flight-pointer.mjs'
 import {ATV_DOCK,atvDockStripes} from './atv-dock-feedback.mjs'
 import {freeATVCameraDistance} from './atv-physics.mjs'
+import {createATVOverheadChase} from './atv-overhead-chase.mjs'
+import {createPickupPracticeChase,measuredPickupChaseOwner} from './pickup-practice-chase.mjs'
 import {interceptRead,seatPoint,MOTION} from './intercept-presentation.mjs'
 import {previewTag} from './rival-inset.mjs'
 import {createRivalWreckVisual,frameWaterRecovery} from './rival-wreck-visual.mjs'
@@ -173,6 +177,9 @@ export async function assemble(scene,options={}){
  const parked=seat(truck),carExit=standBefore(parked),waterSeat=seat(jet),jetStep=atSeat(waterSeat,startFor.SkiDockMount);
  const dockWalk={pts:[carExit,vec(-1.02,V,-240.49),vec(-1.03,V,-241.4),vec(0,V,-242.87),jetStep]};
  dockWalk.lens=dockWalk.pts.slice(1).map((p,i)=>p.distanceTo(dockWalk.pts[i]));dockWalk.length=dockWalk.lens.reduce((a,b)=>a+b,0);
+ const pickupPracticeChase=createPickupPracticeChase();
+ const atvOverheadChase=createATVOverheadChase(),atvRearObservation=createATVRearObservation();
+ const trueSkiRearView=createTidalTrueSkiRearView(scene);
  const player=vec(),quadStart={x:0,y:V+.001,z:0,yaw:0};
  if(quad)quad.place(quadStart);
  const atvStart=quad?.seat(),quadBoot=vec(-.84,V,.16);
@@ -348,7 +355,9 @@ export async function assemble(scene,options={}){
   pickupCab?.update(pickupEye,r.pickupPose?.planar??r.truck?.v,r.truck?.steer,r.v);
   const airEye=Boolean(mode==='air'&&r.fly&&!r.done&&driverEye==='rider'&&(view==='run'||view==='paused'));
   canopyInView.set(airEye);camera.up.set(0,1,0);
-  let eye=vec(),aim=vec(),airBank=0;
+  const actualPickupChase=measuredPickupChaseOwner(r,mode,view,rearPickup,pickupEye);
+  if(!actualPickupChase)pickupPracticeChase.reset();
+  let eye=vec(),aim=vec(),airBank=0,rearSkiView=false,rearATVView=false;
   const follow=(dist,high,look,lift)=>{
    const ahead=point(r.branch,Math.min(520,s+look));
    const fwd=vec(-Math.sin(loc.yaw),0,-Math.cos(loc.yaw));
@@ -398,20 +407,26 @@ export async function assemble(scene,options={}){
     camera.fov=64;camera.near=.035;
    }else if(pickupEye){
     pickupCab.pose(eye,aim,camera,driverLensChoice);
+   }else if(rear&&atv&&view==='run'&&(rearATVView=atvRearObservation.place(r,quad,eye,aim,camera))){
+    // Bounded external observation above the original rear rack; not a mirror.
    }else if(riderEye){
     atvEyes(eye,aim,quad.machine,atvInspect&&view==='run');
     camera.fov=driverLensFov('atv',ATV_LENS.fov,driverLensChoice);camera.near=ATV_LENS.near;
    }else if(atv){
     const fwd=vec(-Math.sin(loc.yaw),0,-Math.cos(loc.yaw)),base=player.clone().add(vec(0,.75,0));
     eye.copy(player).addScaledVector(fwd,-3.31);eye.y+=1.76;
-    eye.lerp(base,1-freeATVCameraDistance(r,base,eye));
+    if(!r.atv||!atvOverheadChase.adjust(r,base,eye))eye.lerp(base,1-freeATVCameraDistance(r,base,eye));
     aim.copy(player).addScaledVector(fwd,6);aim.y+=.44;
+   }else if(actualPickupChase){
+    pickupPracticeChase.draw(r,player,camera,eye,aim,reduce,actualPickupChase);
    }else if(r.truck){
     const fwd=vec(-Math.sin(loc.yaw),0,-Math.cos(loc.yaw)),base=player.clone().add(vec(0,.73,0));
     eye.copy(player).addScaledVector(fwd,-4.16);eye.y+=2.01;
     eye.lerp(base,1-freeATVCameraDistance(r,base,eye));
     aim.copy(player).addScaledVector(fwd,6);aim.y+=.44;
    }else follow(4.16,2.01,6,.44)
+  }else if(rear&&view==='run'&&mode==='sea'&&r.skiPose&&(rearSkiView=trueSkiRearView.place(r,jet,mariner,eye,aim,camera))){
+   // Explicit observation only; no model/vehicle input writes.
   }else if(skiEye){
    tidalSkiEyes(eye,aim,camera,mariner,r.boat,reduce,driverLensChoice,TIDAL_SEATED_SKI_PROFILE);
   }else {
@@ -435,9 +450,9 @@ export async function assemble(scene,options={}){
    foe.visible=guard.visible=rivalGesture.visible=false;
    treasure.scale.setScalar(.92);treasure.position.copy(player).add(vec(-.19,1.32,-.62));treasure.lookAt(eye);treasure.rotateY(.3*Math.sin(clock*1.5))
   }
-  if(camera.aspect<1.22)camera.fov+=Math.min(airEye||riderEye||pickupEye||rearPickup||skiEye?13:23,(1.22-camera.aspect)*35);
+  if(camera.aspect<1.22)camera.fov+=Math.min(airEye||riderEye||pickupEye||rearPickup||skiEye||rearSkiView||rearATVView?13:23,(1.22-camera.aspect)*35);
   camera.position.copy(eye);camera.lookAt(aim);camera.updateProjectionMatrix();camera.updateMatrixWorld();
-  return {player,rivalTurn,rivalAct,counterMotion,physicalRivalDraw,wreck,driverShot:r.fly&&mode==='air'?{view:airEye?'cockpit':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,bank:airBank,glass:canopyInView.count,body:plane.visible,pilot:pilot.visible,model:plane.position.toArray(),pitch:r.fly.pitch,heading:r.fly.yaw}:atv&&mode==='land'?{view:riderEye?'rider':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,roll:0,steer:r.atv?.turn??0,instrument:quad.instrument?.read(),inspecting:!!(riderEye&&atvInspect&&view==='run')}:r.truck&&mode==='land'?{view:rearPickup?'rear':pickupEye?'cab':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,frontSteer:r.truck.steer,cab:pickupCab?.read()}:r.boat&&mode==='sea'?{view:skiEye?'bow':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,yaw:r.boat.yaw,rudder:r.boat.rudder,speedKmH:(tidalRecoveryGroundSpeed(r)??tidalOrdinaryBoatGroundSpeed(r)??Math.hypot(r.boat.vx,r.boat.vz))*3.6,...(r.skiPose?{model:jet.position.toArray(),quaternion:jet.quaternion.toArray()}:null)}:null,motion:actor.visible?actor.motion:quad?.rider.visible?'ATVSeat':mode,clear:atv?(showClimb?clipWalk:quadApron).clearance:apron.clearance,atvMount:climbTime,quad:!!quad?.machine.visible,seat:!!quad?.rider.visible,cargo:unscoredLand||unscoredSki?null:{id:selected,sha256:fingerprints[selected],visible:treasure.visible,...(retainedLegacyCargo?{visualCustody:'target-stern'}:{}),where:view==='won'?'recovered':mode==='sea'?'enemy-boat':'in-transit'}}
+  return {player,rivalTurn,rivalAct,counterMotion,physicalRivalDraw,wreck,driverShot:r.fly&&mode==='air'?{view:airEye?'cockpit':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,bank:airBank,glass:canopyInView.count,body:plane.visible,pilot:pilot.visible,model:plane.position.toArray(),pitch:r.fly.pitch,heading:r.fly.yaw}:atv&&mode==='land'?{view:rearATVView?'rear':riderEye?'rider':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,roll:0,steer:r.atv?.turn??0,instrument:quad.instrument?.read(),inspecting:!!(riderEye&&atvInspect&&view==='run')}:r.truck&&mode==='land'?{view:rearPickup?'rear':pickupEye?'cab':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,frontSteer:r.truck.steer,cab:pickupCab?.read()}:r.boat&&mode==='sea'?{view:rearSkiView?'rear':skiEye?'bow':'chase',eye:eye.toArray(),aim:aim.toArray(),near:camera.near,fov:camera.fov,yaw:r.boat.yaw,rudder:r.boat.rudder,speedKmH:(tidalRecoveryGroundSpeed(r)??tidalOrdinaryBoatGroundSpeed(r)??Math.hypot(r.boat.vx,r.boat.vz))*3.6,...(r.skiPose?{model:jet.position.toArray(),quaternion:jet.quaternion.toArray()}:null)}:null,motion:actor.visible?actor.motion:quad?.rider.visible?'ATVSeat':mode,clear:atv?(showClimb?clipWalk:quadApron).clearance:apron.clearance,atvMount:climbTime,quad:!!quad?.machine.visible,seat:!!quad?.rider.visible,cargo:unscoredLand||unscoredSki?null:{id:selected,sha256:fingerprints[selected],visible:treasure.visible,...(retainedLegacyCargo?{visualCustody:'target-stern'}:{}),where:view==='won'?'recovered':mode==='sea'?'enemy-boat':'in-transit'}}
  }
  update.practiceSkiHull=()=>originalSkiHull(embeddedBytes(jetSrc));
  return bindPaint(update,{'air-A':plane,'pickup-v04':truck,'water-ski':jet})
