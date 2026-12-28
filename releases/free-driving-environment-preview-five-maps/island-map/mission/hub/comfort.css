@@ -91,6 +91,13 @@ body[data-stage=paused] #pause{display:none}
 .assist-field input[type=checkbox]{width:1.34em;height:1.34em;flex-shrink:0}
 .assist-field select{margin-left:auto;background:#212c2d;border-bottom:1px solid var(--hair)}
 .assist-field input[type=range]{width:44%;min-width:72px;margin-left:auto}
+.flight-sensitivity-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(9rem,48%);align-items:center}
+.flight-sensitivity-controls{display:flex;align-items:center;gap:.45em;min-width:0}
+.flight-sensitivity-controls input[type=range]{flex:1;min-width:0;width:100%;margin:0;cursor:ew-resize}
+.flight-sensitivity-controls input[type=number]{width:4.2em;min-width:3em;flex-shrink:0;padding:.35em .3em;background:#212c2d;border:1px solid var(--hair);color:var(--paper);font:700 .94em var(--numeral),sans-serif;cursor:text}
+.flight-calm-button{display:block;margin:.6em 0 .4em;padding:.5em .7em;border:1px solid var(--hair);color:var(--sun);background:#ffae6019;text-align:left;max-width:100%}
+.flight-calm-button:disabled{opacity:.5;cursor:default}
+#flight-feel-live-note{color:var(--sun)}
 #assist-settings>.assist-field{padding:.38em 0}
 #assist-settings>.assist-field small{line-height:1.39}
 .assist-sea{min-width:0;margin:.64em 0 .25em;padding:0 .68em;border:1px solid #fffcf235;border-top-color:#fffcf260}

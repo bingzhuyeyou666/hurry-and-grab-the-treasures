@@ -137,6 +137,7 @@ export function bindAssist(prefs,{onChange,stage,map,rules,bindings,vehicleBindi
   pauseForPanel?.();
   if(mode!==next){cancelCapture(false);trigger=from||document.activeElement;triggerId=trigger?.id;mode=next};
   panel.hidden=false;g.hidden=next!=='guide';s.hidden=next!=='settings';
+  if(next==='settings'){$('flight-feel-box').open=true;panel.scrollTop=0;}
   $('assistHelp').setAttribute('aria-expanded',String(next==='guide'));
   $('assistSettings').setAttribute('aria-expanded',String(next==='settings'));
   $('assist-title').textContent=next==='guide'?'操作指南':'游戏设置';

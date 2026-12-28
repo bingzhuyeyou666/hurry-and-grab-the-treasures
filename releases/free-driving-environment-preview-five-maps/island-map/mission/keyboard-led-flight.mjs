@@ -5,11 +5,22 @@ const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
 export const FLIGHT_FEEL_KEY='archipelago.flight-feel.v1';
 const isFlightBoostCode=k=>k==='Space'||!['KeyC','KeyV'].includes(k)&&/^(?:Key[A-Z]|Digit[056789]|Numpad[0-9]|Period|Comma|BracketLeft|BracketRight|Semicolon|Quote|Backslash|Minus|Equal|Slash)$/.test(k??'');
 export const DEFAULT_FLIGHT_FEEL=Object.freeze({mode:'keyboard',vertical:1,horizontal:1,turn:1.35,invertY:false,autoLevel:false,followRoll:false});
-// Keep the old explicit compatibility profile API; the live game's new default is mouse.
+// Explicit 100% mouse reference preserved for compatibility, deterministic
+// game route replays and players who choose the former sensitivity.
+// New ordinary settings and the reset/preset use the calmer recommendation.
 export const DEFAULT_MOUSE_FLIGHT_FEEL=Object.freeze({...DEFAULT_FLIGHT_FEEL,mode:'mouse'});
+export const RECOMMENDED_MOUSE_FLIGHT_FEEL=Object.freeze({...DEFAULT_MOUSE_FLIGHT_FEEL,vertical:.35,horizontal:.40});
 export function normalizeFlightFeel(x={}){
- const sensitivity=(n)=>Number.isFinite(n)?Math.round(clamp(n,.45,2)*100)/100:1;
+ const sensitivity=(n)=>Number.isFinite(n)?Math.round(clamp(n,.05,2)*100)/100:1;
  return {mode:x?.mode==='mouse'?'mouse':x?.mode==='legacy'?'legacy':'keyboard',vertical:sensitivity(x?.vertical),horizontal:sensitivity(x?.horizontal),turn:Number.isFinite(x?.turn)?Math.round(clamp(x.turn,.75,1.8)*100)/100:1.35,invertY:x?.invertY===true,autoLevel:x?.autoLevel===true,followRoll:x?.followRoll===true,boost:isFlightBoostCode(x?.boost)?x.boost:'Space'};
+}
+// Only mouse input gains may follow a same-mode live settings edit. The
+// attempt's mode, skill bindings, camera options and movement constants
+// remain exactly its original snapshot; no queued cross-mode change.
+export function withLiveFlightSensitivity(current,saved){
+ if(!current||!saved||current.mode!==saved.mode||!['mouse','keyboard'].includes(current.mode))return null;
+ const f=normalizeFlightFeel(saved);
+ return {...current,vertical:f.vertical,horizontal:f.horizontal};
 }
 export function resolveFlightSpecials(base,stored={}){
  const entries=Object.fromEntries(Object.keys(base).filter(k=>k!=='interact').map(k=>[k,base[k]]));
@@ -99,7 +110,7 @@ export function createHeldFlightEnergy(profile){
 }
 
 export function createFlightFeelStorage(storage,{mouseDefault=false}={}){
- let state=normalizeFlightFeel(mouseDefault?DEFAULT_MOUSE_FLIGHT_FEEL:DEFAULT_FLIGHT_FEEL),versionOk=true,known=null;
+ let state=normalizeFlightFeel(mouseDefault?RECOMMENDED_MOUSE_FLIGHT_FEEL:DEFAULT_FLIGHT_FEEL),versionOk=true,known=null;
  try{
   known=storage?.getItem(FLIGHT_FEEL_KEY)??null;
   if(known!==null){

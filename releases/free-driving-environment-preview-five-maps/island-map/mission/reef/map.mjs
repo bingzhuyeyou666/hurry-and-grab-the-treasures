@@ -1,6 +1,7 @@
 import {reefWaterHud} from './reef-water-hud.mjs';
 import {displayedGameNoseSpeed} from '../game-nose-motion.mjs';
 import {airBoostText} from '../arcade-air-boost.mjs'
+import {parkedFlightHandoffCue} from '../game-flight-pointer.mjs';
 import {buildWorld} from './art.mjs'
 import {assemble,reefDisplayedGroundSpeed} from './fleet.mjs'
 import {initPhysics,Race} from './sim.mjs'
@@ -60,7 +61,7 @@ export const reef=Object.freeze({
    choice,preferAir:r.preferAir,airline:r.airline,depth:r.depth,wet:r.wetness,groundings:r.groundings,queued:r.esc,divert:r.divert,hitType:r.hit?.type||null,caution:r.caution,
    fraction:phase==='air'?clamp((r.s+278)/268):phase==='land'?clamp(r.s/215):phase==='sea'?clamp((r.s-226)/(f.s-226)):1}
  },
- describe:(a,key)=>{
+ describe:(a,key,{flightControl}={})=>{
   const ph=a.phase,sea=ph==='sea';
   let status=ph==='air'&&a.flight?'高度 '+Math.round(a.flight.height)+' u · 航向 '+String(a.flight.heading).padStart(3,'0')+'° · 信标 '+a.passes+'/3':ph==='air'?(a.airline?(a.airline==='airReef'?'○ ':'◇ ')+label[a.airline]:'选择进场线')+' · 信标 '+a.passes+'/3':sea?'水深 '+a.depth.toFixed(2)+' · 托底 '+a.groundings+' 次':a.truck&&a.v<-.04?'倒车 · 观察后方':a.branch==='sand'?(a.wet>.06?'湿沙 · 提前减速':'潮滩 · 蓝标可上高架'):'可用航线';
   const boostMenu=airBoostText(a.flight?.boost,key('boost'));if(boostMenu)status+=' · '+boostMenu;
@@ -87,7 +88,7 @@ export const reef=Object.freeze({
    routes=['◇ 窄礁口','○ 外圈深渠'];notes=['绕红菱形标和三道浅脊，出礁更近。','路更长，水更深；沿圆环指示走。'];choice=a.preferSea==='reef'?1:2;hint=a.craft?'选水道仅导航 · '+key('left')+'/'+key('right')+' 转艇艏':'按航标选择水道';
   }else if(ph==='air'&&a.flight){
    const f=a.flight;
-   hint=f.park?'青框就位 · 松开 '+key('gas')+'，按 '+key('interact')+' 离机换乘':f.ground?'青框在前 · '+key('brake')+' 刹停':f.near?'跑道在前 · '+key('down')+' 缓降 · '+key('brake')+' 减速':
+   hint=f.park?parkedFlightHandoffCue(key,flightControl):f.ground?'青框在前 · '+key('brake')+' 刹停':f.near?'跑道在前 · '+key('down')+' 缓降 · '+key('brake')+' 减速':
     f.index>=0?'按 '+key('left')+'/'+key('right')+' 对准第 '+(f.index+1)+' 标 · 参考高度 '+Math.round(f.desiredY)+' u':'转向寻找跑道';
   }else if(ph==='air'){
    const mark=rings[a.nextRing],dx=(mark?.lane??0)-a.side;

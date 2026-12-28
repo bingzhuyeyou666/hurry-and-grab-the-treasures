@@ -33,9 +33,9 @@ function initRouteTips(){
   b.addEventListener('blur',()=>{focusedTip=null;showRouteTip()})
  }
 }
-export function renderScenarioHud(a,{target,key,guide,describe}){
+export function renderScenarioHud(a,{target,key,guide,describe,flightControl}){
  const ph=a.phase,air=ph==='air',land=ph==='land',sea=ph==='sea',dock=ph==='dock',apron=ph==='apron';
- const ui=describe(a,key,{guide});initRouteTips();
+ const ui=describe(a,key,{guide,flightControl});initRouteTips();
  const practice=a.practice==='atv'||a.practice==='physical-pickup'||a.practice==='physical-ski';
  put('leg',air?'01':land||apron?'02':'03');put('phase',a.atvLesson?'ATV 窄门与停车训练':a.skiLesson?'真艇操控入门训练':a.practice==='physical-ski'?'真实物理摩托艇练习':a.practice==='physical-pickup'?'真实物理皮卡练习':practice?'ATV 自由练习':a.name);put('lap',ui.status);
  put('tidal-clock',a.atvLesson?'路线训练 · 不计正式成绩':a.skiLesson?'分步训练 · 不计正式成绩':practice?'自由练习 · 不计正式成绩':a.physicalRecovery?.contact?'已接触 · 等两艇停稳':(a.assistedClock?'新手限时 ':'行动限时 ')+a.left.toFixed(1)+' 秒');

@@ -1,6 +1,7 @@
 import {makeRidgeTerrainField,makeRidgeAirTerrainShell} from './actual-air-terrain-contact.mjs';
 import {displayedGameNoseSpeed} from '../game-nose-motion.mjs';
 import {airBoostText} from '../arcade-air-boost.mjs'
+import {parkedFlightHandoffCue} from '../game-flight-pointer.mjs';
 import {buildWorld} from './art.mjs'
 import {assemble,ridgeDisplayedGroundSpeed} from './fleet.mjs'
 import {initPhysics,Race} from './sim.mjs'
@@ -68,7 +69,7 @@ export const ridge=Object.freeze({
    waterSteering:hull?{yaw:r.location.yaw,groundSpeed:ridgeDisplayedGroundSpeed(r),flow:r.wind.zone,hit:fixture,drift,bridgeEscape:hull.bridgeEscape?.mode??null,...(hull.bridgeEscape?.obstacle==='bank'?{escapeObstacle:'bank'}:{})}:null,
    fraction:clamp(r.d/course[r.branch][1])}
  },
- describe:(a,key,{guide=true}={})=>{
+ describe:(a,key,{guide=true,flightControl}={})=>{
   const ph=a.phase,air=ph==='air',land=ph==='land',sea=ph==='sea',dock=ph==='dock',apron=ph==='apron';
   let status=air?'高度 '+Math.round(a.targetHeight)+(a.flight?' u · 航向 '+String(a.flight.heading).padStart(3,'0')+'°':'')+' · 信标 '+a.passes+'/3':land?'下行高度 '+Math.round(a.targetHeight):
    sea&&a.waterSteering?(a.waterSteering.flow==='rapid'?'顺流 · '+(Math.abs(a.wind.across)<.55?'横流较弱':'注意横流'):a.waterSteering.flow==='quiet'?'逆流 · 注意艇速':'开阔水面'):sea&&a.sea==='rapid'?'顺流':'坡道衔接';
@@ -88,7 +89,7 @@ export const ridge=Object.freeze({
   if(dock||sea&&!a.sea&&(!a.waterSteering||a.s<195)){routes=['逆流稳线','顺流远线'];notes=['左侧青浮标，逆流较慢。此项只提示航线，不会替你转向。','右侧黄浮标，水流更强。自行驶入，可随时转向。'];choice=a.preferSea==='quiet'?1:2}
   if(air&&a.flight){
    const f=a.flight;
-   if(f.park)hint='青框就位 · 松开 '+key('gas')+'，按 '+key('interact')+' 离机换乘';
+   if(f.park)hint=parkedFlightHandoffCue(key,flightControl);
    else if(f.runwayRetry)hint='已停稳，青框在机尾方向 · 暂停后可重试同一目标';
    else if(f.ground)hint=f.brakeSpace>f.remaining-.15?'青框在前 · '+key('brake')+' 刹停':'低速对正青框 · '+key('left')+'/'+key('right')+' 调头，随后停车';
    else if(f.near){

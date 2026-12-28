@@ -3,6 +3,7 @@ import {displayedGameNoseSpeed} from '../game-nose-motion.mjs';
 import {pursuitCandidate} from '../maps/sea-pursuit.mjs'
 import {polarDisplayedGroundSpeed,polarKnownTargetReadout} from './actual-water-readout.mjs'
 import {airBoostText} from '../arcade-air-boost.mjs'
+import {parkedFlightHandoffCue} from '../game-flight-pointer.mjs';
 import {buildWorld} from './art.mjs'
 import {assemble} from './fleet.mjs'
 import {initPhysics,Race} from './sim.mjs'
@@ -66,7 +67,7 @@ export const polar=Object.freeze({
    caution:r.caution,bonus:r.bonus,anchorLit:r.anchorLit,anchorPassed:r.anchorPassed,wind:r.wind,altitude:r.location.y,
    fraction:clamp(r.d/course[r.branch][1])}
  },
- describe:(a,key)=>{
+ describe:(a,key,{flightControl}={})=>{
   const ph=a.phase,air=ph==='air',land=ph==='land',sea=ph==='sea',dock=ph==='dock',apron=ph==='apron';
   const code=a.confirmed?'真目标 '+a.symbol+' '+a.code:'未锁定 · 海上可补扫';
   let statusNote=null;
@@ -77,7 +78,7 @@ export const polar=Object.freeze({
   if(sea&&a.contactFinish&&a.pursuit?.ready&&!a.hit&&a.confirmed&&!a.pursuitIdentity?.different&&a.craft?.escapeObstacle!=='bank')return {status,warning:(a.pursuit.hp===0?'目标已失力':'已两次减速')+' · 对准目标艇，在可通航水面缓速贴到艇身',routes,notes,choice,critical:true};
   if(air&&a.flight){
    const f=a.flight;
-   hint=f.park?'青框就位 · 松开 '+key('gas')+'，按 '+key('interact')+' 离机换乘':f.ground?'青框内 '+key('brake')+' 刹停':f.near?polarRunwayCue(f,key):
+   hint=f.park?parkedFlightHandoffCue(key,flightControl):f.ground?'青框内 '+key('brake')+' 刹停':f.near?polarRunwayCue(f,key):
     f.i>=0?rings[f.i].name+' · '+key('left')+'/'+key('right')+' 转向 · 目标高度 '+Math.round(f.aimHeight)+' u · 忽略断线 × 标':'自行对正跑道';
   }else if(air){
    const mark=rings[a.nextRing];

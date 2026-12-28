@@ -7,7 +7,7 @@ import {makeMotoRepairContact} from './moto-repair-contact.mjs';
 import {ASSISTED_LIMIT as TIDAL_ASSISTED_LIMIT} from './tidal/time-budget.mjs';
 import {coastalLookEnabled} from '../coastal-look.mjs';
 import {bindFlightPointer,hasScenarioFlightPointer,observeFlightChase,alignFlightChase,waitsForMouseFlightCapture} from './game-flight-pointer.mjs'
-import {createFlightFeelStorage,resolveFlightSpecials,DEFAULT_FLIGHT_FEEL,DEFAULT_MOUSE_FLIGHT_FEEL} from './keyboard-led-flight.mjs'
+import {createFlightFeelStorage,resolveFlightSpecials,DEFAULT_FLIGHT_FEEL,RECOMMENDED_MOUSE_FLIGHT_FEEL,withLiveFlightSensitivity} from './keyboard-led-flight.mjs'
 import {createVehicleBindings} from './hub/vehicle-bindings.mjs'
 import {skiStartPrompt} from './ski-helm-rc3.mjs'
 import {tidemarkDisplay} from './tidemark-display.mjs'
@@ -927,13 +927,40 @@ assist=bindAssist(preferences,{stage:activeStage,map:()=>liveMap?.id||lobby.peek
  if(next.sound&&(!old.sound||old.soundLevel===0&&next.soundLevel>0))maybeUnlock(e,!old.sound);
  if(old.guide!==next.guide)lobby.refreshState();
 }})
+function activeSensitivityOwner(){
+ // Opening the real settings panel pauses the active game. Apply only the
+ // input gains to this same aircraft seat; never start/advance gameplay.
+ if(liveMap)return liveMap.inputVehicle()==='flight'&&['run','paused'].includes(activeStage())&&run?{owner:run,field:'tideFlightFeel'}:null;
+ const air=mission.stage==='air'||mission.stage==='paused'&&mission.resumeAs==='air';
+ if(!air)return null;
+ return practice?.airDrill?{owner:practice,field:'gameFlightFeel'}:run?{owner:run,field:'tideFlightFeel'}:null;
+}
+function applyLiveSensitivity(f){
+ const seat=activeSensitivityOwner();
+ if(!seat)return false;
+ const next=withLiveFlightSensitivity(seat.owner[seat.field],f);
+ if(!next)return false;
+ seat.owner[seat.field]=next;
+ return true;
+}
+function paintSensitivity(f){
+ for(const a of ['vertical','horizontal']){
+  const value=Math.round(f[a]*100),legacy=f.mode==='legacy';
+  $('flight-feel-'+a).value=value;$('flight-feel-'+a).disabled=legacy;
+  $('flight-feel-'+a+'-number').value=value;$('flight-feel-'+a+'-number').disabled=legacy;
+  $('flight-feel-'+a+'-value').textContent=value+'%';
+ }
+ $('flight-feel-calm').disabled=f.mode==='legacy';
+ const current=tideFlightFeel(),active=activeSensitivityOwner();
+  $('flight-feel-live-note').textContent=f.mode==='legacy'?'原版兼容模式固定输入灵敏度；选鼠标全向驾驶或键盘主转向后可调。':
+  active&&current?.mode!==f.mode?'当前飞行仍使用此前的操控方式；新方式和对应灵敏度下一次出发生效。':
+  active?'横向 / 俯仰可直接修改，本次暂停结束后生效。':'横向 / 俯仰可直接修改，下一次出发使用。';
+}
 function syncFlightSettings(){
  const f=flightFeel.read(),s=modernFlightKeys(f),list=$('flight-feel-boost'),legacy=f.mode==='legacy',mouse=f.mode==='mouse';
- for(const a of ['vertical','horizontal','turn']){
-  $('flight-feel-'+a).value=Math.round(f[a]*100);
-  $('flight-feel-'+a).disabled=legacy;
-  $('flight-feel-'+a+'-value').textContent=Math.round(f[a]*100)+'%';
- }
+ paintSensitivity(f);
+ $('flight-feel-turn').value=Math.round(f.turn*100);$('flight-feel-turn').disabled=legacy;
+ $('flight-feel-turn-value').textContent=Math.round(f.turn*100)+'% · 下一次出发生效';
  $('flight-feel-mode').value=f.mode;$('flight-feel-follow-roll').checked=f.followRoll;
  $('flight-feel-invert-y').checked=f.invertY;$('flight-feel-invert-y').disabled=legacy;
  $('flight-feel-auto-level').checked=f.autoLevel;$('flight-feel-auto-level').disabled=legacy;
@@ -951,19 +978,36 @@ function syncFlightSettings(){
   formatCode(s.boost)+' 按住加力',kb('up','flight')+'+'+kb('down','flight')+' 同按回平','左 Shift 观察'].join(' · ');
 }
 function saveFlightSettings(x,reset=false){
- const ok=flightFeel.save(x,reset);syncFlightSettings();clearHeld();lobby.refreshState();assist.sync();
- writeText($('flight-feel-status'),ok?'已保存 · 下一次出发生效':'本次可用，无法保存到浏览器。');
+ const ok=flightFeel.save(x,reset),live=reset&&applyLiveSensitivity(flightFeel.read());syncFlightSettings();clearHeld();lobby.refreshState();assist.sync();
+ writeText($('flight-feel-status'),(ok?'已保存':'本次可用，无法保存到浏览器')+(live?' · 横纵灵敏度本次继续后生效；其余恢复项下次出发':' · 下一次出发生效'));
+}
+function saveFlightSensitivity(patch){
+ const f=flightFeel.read();if(f.mode==='legacy')return;
+ const ok=flightFeel.save({...f,...patch}),actual=flightFeel.read(),live=applyLiveSensitivity(actual);
+ // Do not rebuild the menu or clear capture on every slider movement. The
+ // real settings panel has already paused the game; each edit is usable
+ // even before a browser happens to dispatch its final change event.
+ paintSensitivity(actual);
+ writeText($('flight-feel-status'),(ok?'已保存':'本次可用，无法保存到浏览器')+(live?' · 关闭设置继续后，本次飞行立即使用':' · 下一次出发使用新的鼠标灵敏度'));
 }
 $('flight-feel-mode').onchange=e=>saveFlightSettings({...flightFeel.read(),mode:e.target.value});
-for(const a of ['vertical','horizontal','turn']){
- $('flight-feel-'+a).oninput=e=>writeText($('flight-feel-'+a+'-value'),e.target.value+'%');
- $('flight-feel-'+a).onchange=e=>saveFlightSettings({...flightFeel.read(),[a]:Number(e.target.value)/100});
+for(const a of ['vertical','horizontal']){
+ const apply=e=>{
+  const raw=String(e.target.value).trim(),n=Number(raw);
+  if(!raw||!Number.isFinite(n)){paintSensitivity(flightFeel.read());return;}
+  saveFlightSensitivity({[a]:n/100});
+ };
+ $('flight-feel-'+a).oninput=apply;$('flight-feel-'+a).onchange=apply;
+ $('flight-feel-'+a+'-number').onchange=apply;
 }
+$('flight-feel-turn').oninput=e=>writeText($('flight-feel-turn-value'),e.target.value+'% · 下一次出发生效');
+$('flight-feel-turn').onchange=e=>saveFlightSettings({...flightFeel.read(),turn:Number(e.target.value)/100});
+$('flight-feel-calm').onclick=()=>saveFlightSensitivity({vertical:RECOMMENDED_MOUSE_FLIGHT_FEEL.vertical,horizontal:RECOMMENDED_MOUSE_FLIGHT_FEEL.horizontal});
 $('flight-feel-auto-level').onchange=e=>saveFlightSettings({...flightFeel.read(),autoLevel:e.target.checked});
 $('flight-feel-invert-y').onchange=e=>saveFlightSettings({...flightFeel.read(),invertY:e.target.checked});
 $('flight-feel-follow-roll').onchange=e=>saveFlightSettings({...flightFeel.read(),followRoll:e.target.checked});
 $('flight-feel-boost').onchange=e=>saveFlightSettings({...flightFeel.read(),boost:e.target.value});
-$('flight-feel-reset').onclick=()=>saveFlightSettings(DEFAULT_MOUSE_FLIGHT_FEEL,true);
+$('flight-feel-reset').onclick=()=>saveFlightSettings(RECOMMENDED_MOUSE_FLIGHT_FEEL,true);
 syncFlightSettings();
 bindNote($('info'),$('guide'));
 $('audio').onclick=e=>assist.apply({sound:!comfort.sound},e);
@@ -3035,7 +3079,11 @@ function scenarioFrame(dt,input=null,options={}){
  if(st==='run'){
   document.body.dataset.stage=a.phase;
   if(focusReturn){focusReturn=false;ensureFocus(resumeFocus?.matches('button')?resumeFocus:$('view'));resumeFocus=null}
-  renderScenarioHud(a,{target:targetName(),key:kb,guide:comfort.guide,describe:liveMap.definition.describe})
+  // Use the same effective wheel state as controls(), not a stale
+  // saved notch from a different seat or an aircraft without ownership.
+  const mousePark=a.phase==='air'&&mouseAir('flight')&&pointerFlightSeat();
+  const flightControl=mousePark?{mouse:true,speedLevel:flightPointer?.held()?flightPointer.speedLevel():0}:null;
+  renderScenarioHud(a,{target:targetName(),key:kb,guide:comfort.guide,describe:liveMap.definition.describe,flightControl})
  }
  paintScenarioAir(a);
  paintFlightEnergy(a.flight?.boost,st==='run'&&eligibleFlightSeat());

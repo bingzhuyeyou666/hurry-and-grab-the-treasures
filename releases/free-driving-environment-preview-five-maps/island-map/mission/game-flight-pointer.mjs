@@ -134,6 +134,17 @@ export function alignFlightChase(eye,target,pos,heading,pitch,framing,view,groun
 export function waitsForMouseFlightCapture({mouse,seat,captured,confirmReady,confirmation}={}){
  return mouse===true&&seat===true&&captured!==true&&!(confirmReady===true&&confirmation===true);
 }
+// A scroll notch selects a persistent ordinary game speed request. It is
+// not a held pedal that can be released. Show the actual effective request
+// without changing either the input or the existing parked eligibility.
+export function parkedFlightHandoffCue(key,control){
+ const action='按 '+key('interact')+' 离机换乘';
+ if(control?.mouse!==true)return '青框就位 · 松开 '+key('gas')+'，'+action;
+ if(control.speedLevel===1)return '青框就位 · 滚轮向下切至巡航/减速档，再'+action;
+ if(control.speedLevel===0)return '青框就位 · 巡航档 · '+action;
+ if(control.speedLevel===-1)return '青框就位 · 减速档 · '+action;
+ return '青框就位 · 滚轮置于巡航/减速档，再'+action;
+}
 export function bindFlightPointer({doc,win,canvas,button,label,panel,allowed,visible,feel,waiting}){
  const route=createFlightPointerRoute({feel});
  const owns=()=>doc.pointerLockElement===canvas;
