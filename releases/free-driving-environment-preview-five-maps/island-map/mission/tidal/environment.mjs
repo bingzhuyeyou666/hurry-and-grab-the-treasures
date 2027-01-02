@@ -1,3 +1,4 @@
+import {cinematicOutput,makePlanarWater,PLANAR_GLSL,FOG_VOLUME_GLSL} from '../../render/cinematic.mjs';
 import * as T from 'three'
 import {bankStart,height} from './coast.mjs'
 import {buildLiveOuterBay,emptyLiveOceanInput,TIDAL_PORT_LIVE,useLiveBay} from '../../live-outer-bay.mjs'
@@ -11,11 +12,11 @@ export function environment(scene){
  const sun=new T.Vector3(-.52,.265,-.82).normalize();
  const uniforms={light:{value:sun},clock:{value:0},mist:{value:0}};
  const sky=new T.Mesh(new T.SphereGeometry(1400,48,24),new T.ShaderMaterial({
-  side:T.BackSide,depthWrite:false,uniforms,vertexShader,fragmentShader:common+skyShader}));
+  side:T.BackSide,depthWrite:false,uniforms,vertexShader,fragmentShader:cinematicOutput(common+skyShader)}));
  scene.add(sky);sky.renderOrder=-100;
  const waterUniforms={...uniforms,berthEdges:{value:contactBoxes().map(bounds=>new T.Vector4(...bounds))},
   shoreContactBounds:{value:new T.Vector4(...contactBounds)},shoreContactWidth:{value:contactWidth},tidePostTops:{value:new T.Vector2(...tidePostTops())}};
- const water=new T.Mesh(new T.PlaneGeometry(2400,2400).rotateX(-Math.PI/2),new T.ShaderMaterial({uniforms:waterUniforms,vertexShader,fragmentShader:common+waterContact+'\n'+waterShader}));
+ const water=new T.Mesh(new T.PlaneGeometry(2400,2400).rotateX(-Math.PI/2),new T.ShaderMaterial({uniforms:waterUniforms,vertexShader,fragmentShader:cinematicOutput(PLANAR_GLSL+FOG_VOLUME_GLSL+common+waterContact+'\n'+waterShader)}));
  scene.add(water);
  const hemi=new T.HemisphereLight(0xd8eaff,0xb49472,1.73);scene.add(hemi);
  const key=new T.DirectionalLight(0xffe1bc,2.18);scene.add(key,key.target);
@@ -36,6 +37,7 @@ export function environment(scene){
   }
   return y;
  }
+ const planar=makePlanarWater(scene,{uniforms:waterUniforms,waters:[water]});
  const liveInput=emptyLiveOceanInput(),live=buildLiveOuterBay(scene,bed,key,liveInput,TIDAL_PORT_LIVE,sun);
  const legacy=new URLSearchParams(globalThis.location?.search||'').get('tidalLiveWater')==='legacy';
  let state=null;
@@ -49,8 +51,12 @@ export function environment(scene){
   key.target.position.set(position.x,0,position.z-5);
   key.position.copy(key.target.position).addScaledVector(sun,92);key.position.y+=30
  }
- paint.drawOcean=(renderer,camera,reduce,wake)=>state&&useLiveBay(state)&&live.draw(renderer,camera,{quality:state.quality,reduced:reduce,weather:state.weather},{outer:water,wake});
- paint.disposeOcean=()=>live.dispose();paint.oceanAudit=()=>live.stats();
+ paint.drawOcean=(renderer,camera,reduce,wake)=>{
+  if(state&&useLiveBay(state)&&live.draw(renderer,camera,{quality:state.quality,reduced:reduce,weather:state.weather},{outer:water,wake}))return true;
+  if(state&&!["air","apron"].includes(state.stage))planar.capture(renderer,camera,state.quality,Array.isArray(wake)?wake:[wake]);else planar.invalidate();
+  return false;
+ };
+ paint.disposeOcean=()=>{planar.dispose();live.dispose();};paint.oceanAudit=()=>({...live.stats(),planar:planar.stats()});
  return paint;
 }
 

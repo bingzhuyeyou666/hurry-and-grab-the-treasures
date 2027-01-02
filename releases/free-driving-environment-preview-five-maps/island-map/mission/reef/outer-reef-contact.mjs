@@ -1,3 +1,4 @@
+import {terrainMaterial} from '../../render/cinematic.mjs';
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -51,7 +52,7 @@ export async function addOuterReefContact(scene, beforeDispose=null){
   if(!g)throw Error('Original read-only CC0 cay source could not be joined');
   g.computeBoundingSphere();return g;
  });
- const mat=source.material.clone();mat.side=T.DoubleSide;mat.metalness=0;mat.roughness=.93;mat.normalScale.set(.62,.62);
+ const mat=terrainMaterial(source.material.clone(),'stone');mat.side=T.DoubleSide;mat.metalness=0;mat.roughness=.93;mat.normalScale.set(.62,.62);
  mat.onBeforeCompile=s=>{
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 wetRock42;')
    .replace('#include <begin_vertex>','#include <begin_vertex>\nwetRock42=position;');

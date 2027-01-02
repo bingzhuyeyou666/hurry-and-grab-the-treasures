@@ -1,3 +1,4 @@
+import {cinematicOutput,makePackedTerrainTexture,PACKED_TERRAIN_GLSL,FOG_VOLUME_GLSL,makePlanarWater,PLANAR_GLSL} from './render/cinematic.mjs';
 import canopyContactGLSL66 from './canopy-contact-r66.glsl'
 import {bridgeWater59,bridgeWaterGain59} from './mission/relief/bridge-irradiance-r59.mjs'
 import {roads,approach} from './routes.js'
@@ -25,6 +26,7 @@ uniform vec3 zen,haze,originalHaze,light,horizon,sunc;
 uniform sampler2D cloudMap;uniform float skyClock,cloudCover;
 varying vec3 p;
 ${valleyAirFragment}
+${FOG_VOLUME_GLSL}
 float hash(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
 float n(vec2 p){vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);}
 float fb(vec2 x){return n(x)*.51+n(x*2.07)*.26+n(x*4.3)*.15+n(x*8.6)*.08;}
@@ -37,11 +39,10 @@ vec3 airColor(vec3 v,float y){
  return mix(haze,zen,g)+sunc*glow;
 }
 float airAmount(vec3 world,float d){
- float y0=max(0.,cameraPosition.y),y1=max(0.,world.y);
- float wet=(exp(-y0*.022)+4.*exp(-(y0+y1)*.011)+exp(-y1*.022))*.166667;
- float range=max(0.,d-28.);
- float density=.00078+evening*.00022+(.00053+mist*.00304)*wet+rain*.00068+snow*.00073;
- return 1.-exp(-range*density);
+ float density=.00135+evening*.00022+mist*.00304+rain*.00068+snow*.00073;
+ // Height-conditioned optical depth through the real view segment; near
+ // contact detail remains available and distant peaks rise out of the mist.
+ return cineFogAmount(cameraPosition,world,density,68.)*smoothstep(0.,36.,d);
 }
 vec3 sky(vec3 v){
  float h=max(0.,v.y),sunCos=max(0.,dot(v,light));
@@ -91,7 +92,7 @@ export function atmosphere(scene,{sun=null,ambient=null,terrain=null,surface=nul
   tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.anisotropy=4;
   uniforms.cargo54Diffuse.value=tex;uniforms.cargo54Ready.value=1;
  }).catch(()=>false);
- const shader=(vertexShader,fragmentShader)=>new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:lib+coastVolume61+fragmentShader,side:T.DoubleSide})
+ const shader=(vertexShader,fragmentShader)=>new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:cinematicOutput(lib+coastVolume61+fragmentShader,true),side:T.DoubleSide})
  uniforms.ravineQuality={value:1};
  uniforms.pavement45Atlas={value:null};uniforms.pavement45Active={value:0};
  const pavementReady=new T.TextureLoader().loadAsync(pavement45Image).then(tex=>{
@@ -114,9 +115,12 @@ export function atmosphere(scene,{sun=null,ambient=null,terrain=null,surface=nul
  const atlas=new T.DataTexture(cloudAtlas(),256,256,T.RGBAFormat);
  atlas.wrapS=atlas.wrapT=T.RepeatWrapping;atlas.minFilter=T.LinearMipmapLinearFilter;atlas.magFilter=T.LinearFilter;
  atlas.generateMipmaps=true;atlas.needsUpdate=true;uniforms.cloudMap.value=atlas;
+ uniforms.cineTerrainPacked={value:makePackedTerrainTexture("stone")};
+ uniforms.cineShadowRadius={value:1.6};
  uniforms.canopyContact66={value:null};uniforms.canopyContactReady66={value:0};
  const land=shader('attribute vec3 color;attribute float kind;varying float k;varying vec3 rgb;attribute vec2 pavement45;varying vec2 route45;'+vert.replace('p=position;','p=position;k=kind;rgb=color;route45=vec2(pavement45.x/2048.,pavement45.y/64.);\n#ifdef USE_INSTANCING\n p=(instanceMatrix*vec4(position,1.)).xyz;\n#endif\n'),`
- varying float k; varying vec3 rgb;uniform sampler2D cliff,loam,paving,scree;uniform float ravineQuality;
+ varying float k; varying vec3 rgb;uniform sampler2D cliff,loam,paving,scree;uniform float ravineQuality,cineShadowRadius;
+ ${PACKED_TERRAIN_GLSL}
  ${slope40Declarations}
  ${pavement45Declarations}
  ${runway49Declarations}
@@ -126,6 +130,14 @@ export function atmosphere(scene,{sun=null,ambient=null,terrain=null,surface=nul
  ${canopyContactGLSL66}
  void main(){
  vec3 normal=normalize(cross(dFdx(p),dFdy(p)));
+ // Kind 0 also contains real apron yards and concrete top faces.
+ // Apply aggregate only on their upward faces, not vertical labels/props.
+ float cineGround=max(step(.70,k)*step(k,15.8),step(k,.5)*smoothstep(.20,.80,normal.y));
+ float cineScale=k<.5?1.55:k>1.5&&k<2.5?2.1:k>12.05&&k<12.78?1.65:k>7.?1.18:.78;
+ float cineStrength=(k<.5||k>1.5&&k<2.5?.15:.33)*cineGround;
+ float cineClose=(1.-smoothstep(24.,115.,distance(p,cameraPosition)))*mix(.42,1.,ravineQuality);
+ vec4 cineORM=cinePacked(p,normal,cineScale);
+ normal=cinePackedNormal(p,normal,cineScale,cineStrength*cineClose);
  vec3 v=normalize(p-cameraPosition);float d=distance(p,cameraPosition);
  float l=max(0.,dot(normal,normalize(vec3(.47,.89,-.42))));
  vec3 c=sqrt(rgb);
@@ -265,6 +277,17 @@ export function atmosphere(scene,{sun=null,ambient=null,terrain=null,surface=nul
   if(k>.75&&k<1.25)c=mix(c,ridgeGround51(c,p,normal,apertureAt51,d),window51*(1.-.54*snow));
  }
  c=mix(c,vec3(.93,.976,1.)*(.94+grit*.06),snow*cover);
+ // Spatially registered micro-cavity AO, mapped roughness controls the
+ // breadth of the real sun specular lobe. Sand/grass/snow alone receive
+ // diffuse subsurface transmission approximation; stone and asphalt do not.
+ float cineAO=mix(1.,cineORM.a,.48*cineClose*cineGround);
+ c*=cineAO;
+ float cineRough=mix(.95,cineORM.b,cineClose*cineGround);
+ float cineF=pow(1.-clamp(dot(normal,-v),0.,1.),5.);
+ float cineSpec=pow(max(0.,dot(normal,normalize(light-v))),mix(128.,6.,cineRough));
+ float cineThin=step(.75,k)*step(k,1.25)*clamp(snow*cover+.27*cover+.45*(1.-smoothstep(1.1,2.6,p.y)),0.,1.);
+ c+=sunc*(.035*cineF+.085*cineSpec)*cineGround*(1.-rain*.25);
+ c+=c*vec3(.10,.075,.038)*cineThin*max(0.,dot(-normal,light));
  vec3 base51=c;
  c*=mix(vec3(.68,.78,.91),vec3(1.22,1.14,1.01),l);
  if(k>3.5&&k<4.5)c+=vec3(.29,.24,.05)*pow(max(0.,dot(v,light)),3.)*(1.-snow);
@@ -296,14 +319,16 @@ export function atmosphere(scene,{sun=null,ambient=null,terrain=null,surface=nul
  vec3 suv=(sunVP*vec4(p,1.)).xyz*.5+.5;
  float weight=1.-smoothstep(.39,.49,max(abs(suv.x-.5),abs(suv.y-.5)));
  if(weight>0.&&suv.z>0.&&suv.z<1.){
- float contact=0.;
+ float contact=0.,cinePCFTotal=0.;
  // The authored R34 shoulder is near-overlapping native ground. Use physical
  // separation along the actual shadow axis, not a binary comparison against
  // a texel that can sample the nearest adjacent self-occluding facet.
  bool bank60=k>8.60&&k<9.40;
  float shadowDepthToWorld=max(1.,1./(.5*length(vec3(sunVP[0].z,sunVP[1].z,sunVP[2].z))));
- for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
- float depth=texture2D(shadowTex,suv.xy+vec2(float(i),float(j))/2048.).x;
+ for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){
+ if(cineShadowRadius<1.&& (abs(i)>1||abs(j)>1))continue;
+ float weightPCF=exp(-.36*float(i*i+j*j));cinePCFTotal+=weightPCF;
+ float depth=texture2D(shadowTex,suv.xy+vec2(float(i),float(j))*cineShadowRadius/2048.).x;
  float hit=step(depth+.0004+.00054*(1.-l),suv.z);
  if(bank60){
   // Far separated opaque occluders are retained, while small starts at the
@@ -311,9 +336,9 @@ export function atmosphere(scene,{sun=null,ambient=null,terrain=null,surface=nul
   float separation=(suv.z-depth)*shadowDepthToWorld;
   hit=smoothstep(.31,.84,separation);
  }
- contact+=hit/9.;
+ contact+=hit*weightPCF;
  }
- shade=mix(shade,contact,weight);
+ shade=mix(shade,contact/max(.001,cinePCFTotal),weight);
  // Sample light visibility in the air between the eye and the terrain.
  float airLight=0.;
  vec3 ray=(sunVP*vec4(v,0.)).xyz*.5;
@@ -353,6 +378,7 @@ export function atmosphere(scene,{sun=null,ambient=null,terrain=null,surface=nul
  const dome=new T.Mesh(new T.SphereGeometry(4200,48,32),shader(vert,'void main(){vec3 view=normalize(p-cameraPosition);gl_FragColor=vec4(coastCloud61(valleyAir36(sky(view),p),view,distance(p,cameraPosition)),1.);}'));scene.add(dome)
  const water=new T.Mesh(new T.PlaneGeometry(6700,6700).rotateX(-Math.PI/2),shader(vert,`
  ${bridgeWater59}
+ ${PLANAR_GLSL}
  void main(){
  vec3 v=normalize(p-cameraPosition);float d=distance(p,cameraPosition);
  vec2 x=p.xz*vec2(.65,2.9);
@@ -371,6 +397,8 @@ export function atmosphere(scene,{sun=null,ambient=null,terrain=null,surface=nul
  vec3 scatter=airColor(v,.5*cameraPosition.y);
  float horizonFade=pow(1.-abs(v.y),6.);
  c=bridgeWaterIrradiance59(c,p,horizonFade,coast);
+ vec3 cineN=normalize(vec3((f-.5)*.20,1.,(b-.5)*.14));
+ c=cinePlanarDisplayWater(c,p,cineN,-v);
  vec3 nearWater=mix(mix(c,originalHaze,horizonFade*.62),originalHaze,fog(d));
  vec3 farWater=mix(mix(c,scatter,horizonFade*.50),scatter,airAmount(p,d));
  gl_FragColor=vec4(coastCloud61(mix(nearWater,farWater,smoothstep(35.,225.,d)),v,d),1.);
@@ -380,9 +408,14 @@ export function atmosphere(scene,{sun=null,ambient=null,terrain=null,surface=nul
  water.renderOrder=200;dome.renderOrder=201;
  dome.material.side=T.BackSide;dome.material.depthWrite=false;
  scene.add(water)
+ const planarWater=[water],planarExclusions=[];
+ const planar=makePlanarWater(scene,{uniforms,waters:planarWater,exclusions:planarExclusions});
  const gulf=terrain?buildOuterSea(scene,lib,uniforms,terrain,surface,sun,ambient):null;
+ if(gulf)planarWater.push(gulf.mesh);
+ let cineGrade="standard",cinePlanarAllowed=false;
  const entrance61=approach.getLength();
  function setGulf(cam,r,quality,reduced,classic,wetOptics,harborPhoto){
+  cineGrade=quality;cinePlanarAllowed=!["air","landing"].includes(r.stage)&&!wetOptics&&!harborPhoto;uniforms.cineShadowRadius.value=quality==="low"?.85:quality==="high"?1.65:1.3;
   uniforms.coastalGain61.value=cloudGain61(r,cam.position.y,entrance61);
   uniforms.coastalFine61.value=+(quality!=='low');
   uniforms.bridgeWaterGain59.value=bridgeWaterGain59(r.player,r.stage==='paused'?r.resumeAs:r.stage,roads.AS.len);
@@ -396,7 +429,7 @@ export function atmosphere(scene,{sun=null,ambient=null,terrain=null,surface=nul
  vec4 a=viewMatrix*vec4(cameraPosition+q,1.);
  gl_Position=projectionMatrix*a;gl_PointSize=clamp((snow>.5?10.:19.)/max(.25,-a.z),2.,12.);
  }`,fragmentShader:`uniform float snow;void main(){vec2 d=gl_PointCoord-.5;d.x*=mix(6.,1.,snow);gl_FragColor=vec4(.9,.96,1.,(1.-smoothstep(.12,.5,length(d)))*.77);}`}))
- flakes.frustumCulled=false;scene.add(flakes)
+ flakes.frustumCulled=false;scene.add(flakes);planarExclusions.push(flakes);
  function set(i){
  const [z,h,a,s,y,cover]=AIR_STATES[i]||AIR_STATES[0];
  for(let [j,k] of ['evening','mist','rain','snow'].entries())uniforms[k].value=+(i===j+1)
@@ -404,7 +437,8 @@ export function atmosphere(scene,{sun=null,ambient=null,terrain=null,surface=nul
  uniforms.light.value=new T.Vector3(.79,y,-.66).normalize();
  uniforms.originalHaze.value=new T.Color('#'+(['c2d6e1','ffbb84','d6e5e9','8ca6bc','dee8f0'][i]||'c2d6e1')).convertLinearToSRGB();
  uniforms.cloudCover.value=cover;
- if(sun){sun.color.set('#'+s);sun.intensity=[2,1.72,1.46,1.25,1.55][i]??2;sun.position.copy(uniforms.light.value).multiplyScalar(11);}
+ if(scene.fog)scene.fog.color.set("#"+a);else scene.fog=new T.FogExp2("#"+a,.0014);scene.fog.density=.0014+uniforms.mist.value*.0035+uniforms.rain.value*.001;
+ if(sun){sun.color.set('#'+s);sun.intensity=[2,1.72,1.46,1.25,1.55][i]??2;sun.position.copy(uniforms.light.value).multiplyScalar(sun.target.parent?90:11);if(sun.target.parent)sun.position.add(sun.target.position);}
  if(ambient){ambient.color.set(i===1?0xf6ecd9:i===2?0xe4eff6:0xfff8e4);ambient.groundColor.set(i===1?0x8f99ac:0x7f99b5);}
  flakes.visible=i>=3
  }
@@ -413,21 +447,24 @@ export function atmosphere(scene,{sun=null,ambient=null,terrain=null,surface=nul
  uniforms.shadowTex.value=shadow.depthTexture
  const lightCam=new T.OrthographicCamera(-28,28,28,-28,.5,180)
  const depthMat=new T.MeshBasicMaterial({side:T.DoubleSide,colorWrite:false})
- const previous=new T.Vector3(9999,0,0);let previousHarbor=false;const harborSun=new T.Vector3();
+ const previous=new T.Vector3(9999,0,0);let previousHarbor=false,previousWeather=null;const harborSun=new T.Vector3();
  function cast(renderer,camera,minMovement=2,_weather,beforeDraw){
  const harbor=!!gulf?.portState?.().shown;
- if(harbor===previousHarbor&&previous.distanceTo(camera.position)<minMovement)return;
+ if(harbor===previousHarbor&&previousWeather===_weather&&previous.distanceTo(camera.position)<minMovement)return;
+ previousWeather=_weather;
  previousHarbor=harbor;
  previous.copy(camera.position)
- const focus=camera.getWorldDirection(new T.Vector3()).multiplyScalar(14).add(previous)
- lightCam.position.copy(focus).add(harbor?harborSun.copy(uniforms.light.value).multiplyScalar(78):new T.Vector3(55,44,-26));lightCam.lookAt(focus);lightCam.updateMatrixWorld()
+ const focus=camera.getWorldDirection(new T.Vector3()).multiplyScalar(14).add(previous);
+ if(sun){sun.target.position.copy(focus);sun.position.copy(focus).addScaledVector(uniforms.light.value,90);if(!sun.target.parent)scene.add(sun.target);}
+ lightCam.position.copy(focus).add(harborSun.copy(uniforms.light.value).multiplyScalar(78));lightCam.lookAt(focus);lightCam.updateMatrixWorld()
  uniforms.sunVP.value=new T.Matrix4().multiplyMatrices(lightCam.projectionMatrix,lightCam.matrixWorldInverse)
  beforeDraw?.(lightCam);
  let show=flakes.visible,waterShown=water.visible,gulfShown=gulf?.mesh.visible;
  if(gulf){gulf.mesh.visible=false;gulf.hideSpray?.();}
  flakes.visible=dome.visible=water.visible=false
- scene.overrideMaterial=depthMat;renderer.setRenderTarget(shadow);renderer.render(scene,lightCam);renderer.setRenderTarget(null)
+ const oldShadow=renderer.shadowMap.enabled;renderer.shadowMap.enabled=false;
+ scene.overrideMaterial=depthMat;try{renderer.setRenderTarget(shadow);renderer.render(scene,lightCam);}finally{renderer.setRenderTarget(null);renderer.shadowMap.enabled=oldShadow;}
  scene.overrideMaterial=null;flakes.visible=show;dome.visible=true;water.visible=waterShown;if(gulf)gulf.mesh.visible=gulfShown
  }
- return {land,set,cast,setGulf,renderLiveSea:(r,c,w)=>gulf?.renderLive(r,c,w,water,flakes)??false,valleyAir:(weight)=>{uniforms.valleyAirWeightR36.value=weight},seaSpray:gulf?.spray,toggleSpray:gulf?.toggleSpray,departure:gulf?.handoff,shoreSwash:gulf?.swash,bindOptics:gulf?.bind,contactWake:gulf?.contact,seaOptics:gulf?.capture,opticPixels:gulf?.pixels,releaseOptics:gulf?.release,preparePort:gulf?.preparePort,tune:()=>({lateOpaqueSeascape:true,cloudDecks:2,atlasBytes:atlas.image.data.length,extraPasses:(gulf?.stats().optics?.valid?1:0)+(gulf?.portState?.().sourcePasses||0),gulf:gulf?.stats()}),tick:(t,reduced=false)=>{uniforms.tm.value=t;uniforms.skyClock.value=reduced?0:t;}}
+ return {land,set,cast,setGulf,renderLiveSea:(r,c,w)=>{if(gulf?.renderLive(r,c,w,water,flakes))return true;if(cinePlanarAllowed)planar.capture(r,c,cineGrade);else planar.invalidate();return false},valleyAir:(weight)=>{uniforms.valleyAirWeightR36.value=weight},seaSpray:gulf?.spray,toggleSpray:gulf?.toggleSpray,departure:gulf?.handoff,shoreSwash:gulf?.swash,bindOptics:gulf?.bind,contactWake:gulf?.contact,seaOptics:gulf?.capture,opticPixels:gulf?.pixels,releaseOptics:gulf?.release,preparePort:gulf?.preparePort,tune:()=>({planar:planar.stats(),lateOpaqueSeascape:true,cloudDecks:2,atlasBytes:atlas.image.data.length,extraPasses:(gulf?.stats().optics?.valid?1:0)+(gulf?.portState?.().sourcePasses||0),gulf:gulf?.stats()}),tick:(t,reduced=false)=>{uniforms.tm.value=t;uniforms.skyClock.value=reduced?0:t;}}
 }

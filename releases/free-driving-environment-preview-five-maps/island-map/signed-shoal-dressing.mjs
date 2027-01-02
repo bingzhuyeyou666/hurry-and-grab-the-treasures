@@ -1,3 +1,4 @@
+import {makeDetailTextures} from './render/cinematic.mjs';
 import {coastalLookEnabled} from './coastal-look.mjs';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -77,6 +78,9 @@ export function makeCoherentShoal(scene,uniforms,surface) {
   const box=source.boundingBox,extent=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3());
   const rockMat=scan.material.clone();rockMat.side=T.DoubleSide;rockMat.metalness=0;rockMat.color.setRGB(.95,.99,.96);
   rockMat.roughness=Math.max(.86,rockMat.roughness);
+  const cinemaRock=makeDetailTextures("stone");
+  if(!rockMat.normalMap)rockMat.normalMap=cinemaRock.normal;else cinemaRock.normal.dispose();
+  if(!rockMat.roughnessMap)rockMat.roughnessMap=cinemaRock.orm;if(!rockMat.aoMap){rockMat.aoMap=cinemaRock.orm;rockMat.aoMapIntensity=.28;}if(rockMat.roughnessMap!==cinemaRock.orm&&rockMat.aoMap!==cinemaRock.orm)cinemaRock.orm.dispose();
   rockMat.normalScale.setScalar(.72);
   rockMat.onBeforeCompile=s=>{
    s.uniforms.coastMist=uniforms.mist;s.uniforms.coastRain=uniforms.rain;s.uniforms.coastHaze=uniforms.haze;

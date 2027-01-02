@@ -1,3 +1,4 @@
+import {terrainMaterial} from '../../render/cinematic.mjs';
 import {estuaryBridgeGeometry} from './estuary-bridge-r65.mjs'
 import concrete57 from '../relief/assets/a-concrete-scan-r49.png'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -24,6 +25,7 @@ function instant(scene){
  const shapes={b:new T.BoxGeometry(1,1,1),c:new T.CylinderGeometry(.5,.5,1,12),k:new T.CylinderGeometry(.25,.5,1,14),d:new T.DodecahedronGeometry(.5)};
  const q=new T.Quaternion,mat=new T.Matrix4;
  const flat=new T.MeshStandardMaterial({roughness:.79,metalness:.09});
+ terrainMaterial(flat,"road");
  function add(key,c,p,size,rotation,casts=true){
   const id=key+(casts?1:0)+':'+Math.floor(p.z/84)+':'+Math.floor(p.x/112);
   if(!collections.has(id))collections.set(id,{key,items:[],casts});
@@ -78,6 +80,7 @@ export async function buildWorld(scene){
  geometry.setAttribute('uv',new T.BufferAttribute(source.uv,2));
  geometry.setIndex(new T.BufferAttribute(source.index,1));geometry.computeVertexNormals();
  const road=new T.Mesh(geometry,new T.MeshStandardMaterial({map:tex,color:0x87929a,roughness:.91}));
+ terrainMaterial(road.material,"road");
  road.receiveShadow=true;scene.add(road);
  const stripes=lettering('', '#202a31','#ffc13f',512,96,56,true);
  const paint=[0xb44933,0x2a6872,0x8f3e30,0x41617b,0xbd593c,0x3f8178,0xe6a745,0xc9c5ad,0x1f5367];
@@ -226,6 +229,7 @@ export async function buildWorld(scene){
   g.setAttribute('color',new T.BufferAttribute(colors,3));return g;
  });
  const material57=new T.MeshStandardMaterial({map:gantryConcrete,vertexColors:true,roughness:.93});
+ terrainMaterial(material57,"road");
  material57.onBeforeCompile=shader=>{
   // Reuse the packed R49 linear data; it is not a regular color photo.
   shader.fragmentShader=shader.fragmentShader

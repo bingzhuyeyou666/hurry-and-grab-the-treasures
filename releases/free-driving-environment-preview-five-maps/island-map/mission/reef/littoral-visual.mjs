@@ -1,3 +1,4 @@
+import {terrainMaterial} from '../../render/cinematic.mjs';
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {embeddedBytes} from '../../embedded-assets.mjs'
@@ -47,7 +48,7 @@ export function reefLittoral(scene,land){
   if(!rock?.material?.map)throw Error('Approved erosion scan unavailable');
   const template=rock.geometry.clone().applyMatrix4(rock.matrixWorld);template.computeBoundingBox();
   const ext=template.boundingBox.getSize(new T.Vector3()),c=template.boundingBox.getCenter(new T.Vector3()),y0=template.boundingBox.min.y;
-  const m=rock.material.clone();
+  const m=terrainMaterial(rock.material.clone(),'stone');
   m.roughness=.87;m.metalness=0;m.color.setRGB(1.08,1.09,1.08);m.normalScale?.setScalar(.71);
   // Use the real eroded scan normal/albedo, calibrated to the lagoon's visible limestone.
   m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>

@@ -1,3 +1,4 @@
+import {terrainMaterial} from '../../render/cinematic.mjs';
 import {ridgeMergeSurfaceY} from './ridge-merge-road.mesh.mjs';
 import {RIDGE_RUNWAY_SLAB} from './routes.mjs'
 import * as T from 'three'
@@ -21,6 +22,7 @@ function instant(scene){
  const shapes={b:new T.BoxGeometry(1,1,1),c:new T.CylinderGeometry(.5,.5,1,12),k:new T.CylinderGeometry(.25,.5,1,14),d:new T.DodecahedronGeometry(.5),f:new T.ConeGeometry(.53,1,7)};
  const q=new T.Quaternion,mat=new T.Matrix4;
  const flat=new T.MeshStandardMaterial({roughness:.79,metalness:.09});
+ terrainMaterial(flat,"road");
  function add(key,c,p,size,rotation,casts=true){
   const id=key+(casts?1:0)+':'+Math.floor(p.z/84)+':'+Math.floor(p.x/112);
   if(!collections.has(id))collections.set(id,{key,items:[],casts});
@@ -70,6 +72,7 @@ export async function buildWorld(scene){
  geo.setAttribute('position',new T.BufferAttribute(source.position,3));
  geo.setAttribute('uv',new T.BufferAttribute(source.uv,2));geo.setIndex(new T.BufferAttribute(source.index,1));geo.computeVertexNormals();
  const road=new T.Mesh(geo,new T.MeshStandardMaterial({map:tex,color:0xbfc4bc,roughness:.92}));
+ terrainMaterial(road.material,"road");
  road.receiveShadow=true;scene.add(road);
  const concrete=0x939786, red=0xba492f, bright=0xe07850, trail=0xffcb67, teal=0x4cdfbc, deep=0x254c54;
  function deckPart(x,y,s,w,h,d,c=concrete){box(c,x,y,s,w,h,d,0,false)}

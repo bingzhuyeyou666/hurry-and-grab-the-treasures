@@ -1,3 +1,4 @@
+import {cinematicOutput,PLANAR_GLSL} from './render/cinematic.mjs';
 import {coastalLookEnabled} from './coastal-look.mjs';
 import {buildLiveOuterBay,useLiveBay} from './live-outer-bay.mjs';
 import continuation from './outer-continuum.glsl';
@@ -66,9 +67,9 @@ export function buildOuterSea(scene,common,shared,terrain,surface,sun,ambient){
  const spray=buildSkiSpray(scene,U,terrain,sprayBed);
  const hi=geometry(false),loGeom=geometry(true);
  const shader={side:T.FrontSide,uniforms:U,vertexShader:'varying vec3 p;\n'+bed+outerWaveGLSL+vertex};
- const standardWater=new T.ShaderMaterial({...shader,fragmentShader:common+bed+continuation+shoreShader+berthWater50+fragment});
- const detailWater=new T.ShaderMaterial({...shader,defines:{WET_OPTICS:1},fragmentShader:common+bed+continuation+opticsShader+shoreShader+berthWater50+fragment});
- const photoWater=new T.ShaderMaterial({...shader,defines:{HARBOR_PHOTO:1},fragmentShader:common+bed+continuation+harborShader+shoreShader+berthWater50+fragment});
+ const standardWater=new T.ShaderMaterial({...shader,fragmentShader:cinematicOutput(PLANAR_GLSL+common+bed+continuation+shoreShader+berthWater50+fragment,true)});
+ const detailWater=new T.ShaderMaterial({...shader,defines:{WET_OPTICS:1},fragmentShader:cinematicOutput(PLANAR_GLSL+common+bed+continuation+opticsShader+shoreShader+berthWater50+fragment,true)});
+ const photoWater=new T.ShaderMaterial({...shader,defines:{HARBOR_PHOTO:1},fragmentShader:cinematicOutput(PLANAR_GLSL+common+bed+continuation+harborShader+shoreShader+berthWater50+fragment,true)});
  function pilotMaterial(){
   if(pilotWater)return pilotWater;
   const bytes=Uint8Array.from(atob(STUDY_RG8),k=>k.charCodeAt(0));
@@ -77,7 +78,7 @@ export function buildOuterSea(scene,common,shared,terrain,surface,sun,ambient){
   n.wrapS=n.wrapT=T.RepeatWrapping;n.minFilter=T.LinearMipmapLinearFilter;n.magFilter=T.LinearFilter;
   n.generateMipmaps=true;n.colorSpace=T.NoColorSpace;n.needsUpdate=true;U.gulfSpectralStudy.value=n;
   pilotWater=new T.ShaderMaterial({...shader,defines:{ULTRA_COAST_STUDY:1},
-   fragmentShader:common+bed+continuation+shoreShader+berthWater50+fragment});
+   fragmentShader:cinematicOutput(PLANAR_GLSL+common+bed+continuation+shoreShader+berthWater50+fragment,true)});
   return pilotWater;
  }
  const mesh=new T.Mesh(hi,standardWater);

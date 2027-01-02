@@ -168,10 +168,11 @@ const tune=(material,shared,profile)=>{
   frag=one(frag,'  vec3 spec = sun * (PI * D * vis * Fs * nl);','  vec3 spec = sun * (PI * D * vis * Fs * nl) * 0.28;');
  }
  frag=one(frag,'  fragColor = vec4(col, 2.0);',`
-  // The original renderer sends the game scene straight to display, not the demo PostFX.
-  vec3 linear=max(col*0.96,vec3(0.0));
-  vec3 film=(linear*(2.51*linear+0.03))/(linear*(2.43*linear+0.59)+0.14);
-  fragColor=vec4(pow(clamp(film,0.0,1.0),vec3(0.4545)),1.0);
+  vec3 linear=max(col,vec3(0.0));
+  #ifdef TONE_MAPPING
+  linear=toneMapping(linear);
+  #endif
+  fragColor=linearToOutputTexel(vec4(linear,1.0));
  `);
  material.vertexShader=vert;material.fragmentShader=frag;
 };
@@ -240,7 +241,8 @@ ${contactGLSL}
 }
 export function buildLiveOuterBay(scene,terrain,sun,waterUniforms,profile=originalProfile,lightDirection=null){
  const owned=new Set(),own=o=>(owned.add(o),o);
- let live=null,disabled=null,lastWeather='',lastTime=null,last=null,shown=false,disposed=false,released=0;
+ let live=null,disabled=null,lastWeather='',lastTime=null,last=null,shown=false,disposed=false,released=0,mirrorSequence=0,mirrorReady=false;
+ const mirrorPosition=new T.Vector3(),mirrorDirection=new T.Vector3(),currentDirection=new T.Vector3();
  const dispose=()=>{
   if(disposed)return;
   disposed=true;shown=false;
@@ -254,7 +256,10 @@ export function buildLiveOuterBay(scene,terrain,sun,waterUniforms,profile=origin
   renderer.getDrawingBufferSize(cameraBuffer);
   const w=Math.max(2,Math.floor(cameraBuffer.x*.66)),h=Math.max(2,Math.floor(cameraBuffer.y*.66));
   if(w!==b.depth.width||h!==b.depth.height)b.depth.setSize(w,h);
-  b.reflection.setSize(w,h);
+  if(b.depth.width!==w||b.depth.height!==h)mirrorReady=false;
+  const scale=b.reflection.scale;
+  const mw=Math.max(1,Math.floor(w*scale)),mh=Math.max(1,Math.floor(h*scale));
+  if(b.reflection.target.width!==mw||b.reflection.target.height!==mh){b.reflection.setSize(w,h);mirrorReady=false;}
  };
  function init(r){
   const gl=r.getContext();
@@ -294,12 +299,12 @@ export function buildLiveOuterBay(scene,terrain,sun,waterUniforms,profile=origin
   shown=false;
   if(!eligible||disabled||disposed){if(live)live.surface.mesh.visible=false;return false}
   if(renderer.getRenderTarget()!==null)return false;
-  const saved=captureState(renderer),hidden=[];
+  const saved=captureState(renderer),hidden=[],shadowAuto=renderer.shadowMap.autoUpdate;
   const mute=o=>{if(o){hidden.push([o,o.visible]);o.visible=false}};
   let prepared=false,wakeRestore=null;
   const opticalColor=objects.opticalColor,oldOptical=opticalColor?.value;
   try{
-   renderer.autoClear=false;
+   renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;
    if(!live)live=init(renderer);
    const b=live,u=b.surface.uniforms,{quality,reduced,weather}=eligible;
    setSize(b,renderer);
@@ -327,7 +332,11 @@ export function buildLiveOuterBay(scene,terrain,sun,waterUniforms,profile=origin
    // identifies or duplicates only one of the two boats for the player.
    for(const o of objects.excludeOptical??[])mute(o);
    if(opticalColor)opticalColor.value=1;
-   b.reflection.render(renderer,scene,camera);checks.reflection++;
+   camera.getWorldDirection(currentDirection);mirrorSequence++;
+   if(!mirrorReady||mirrorSequence%(quality==='high'?2:3)===0||mirrorPosition.distanceToSquared(camera.position)>.64||mirrorDirection.dot(currentDirection)<.9986){
+    b.reflection.render(renderer,scene,camera);checks.reflection++;mirrorReady=true;
+    mirrorPosition.copy(camera.position);mirrorDirection.copy(currentDirection);
+   }
    renderer.setRenderTarget(b.depth);renderer.setClearColor(0,0);renderer.clear(true,true,false);
    renderer.render(scene,camera);checks.refraction++;
    prepared=true;
@@ -337,7 +346,7 @@ export function buildLiveOuterBay(scene,terrain,sun,waterUniforms,profile=origin
   finally{
    if(opticalColor)opticalColor.value=oldOptical;
    for(const [o,v] of hidden)o.visible=v;
-   restoreState(renderer,saved);
+   renderer.shadowMap.autoUpdate=shadowAuto;restoreState(renderer,saved);
   }
   if(!prepared)return false;
   const old=objects.outer?.visible,oldClassic=objects.classic?.visible;
@@ -366,5 +375,5 @@ export function buildLiveOuterBay(scene,terrain,sun,waterUniforms,profile=origin
    if(objects.classic)objects.classic.visible=oldClassic;
   }
  }
- return {draw,dispose,release:()=>{shown=false;lastTime=null;},stats:()=>({shown,disabled,disposed,resources:owned.size,released,...last,checks:{...checks}})};
+ return {draw,dispose,release:()=>{shown=false;lastTime=null;mirrorReady=false;},stats:()=>({shown,disabled,disposed,resources:owned.size,released,...last,checks:{...checks}})};
 }

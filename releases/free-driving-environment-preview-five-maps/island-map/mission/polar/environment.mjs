@@ -1,3 +1,4 @@
+import {cinematicOutput,makePlanarWater,PLANAR_GLSL,FOG_VOLUME_GLSL} from '../../render/cinematic.mjs';
 import * as T from 'three'
 import {meshHeight} from './terrain-data.mjs'
 import {buildLiveOuterBay,emptyLiveOceanInput,POLAR_LANTERN_LIVE,useLiveBay} from '../../live-outer-bay.mjs'
@@ -29,7 +30,7 @@ void main(){
  // The original skydome emits display-domain colors. It remains byte-identical
  // in the player's view. Float optical targets need linear light instead.
  vec3 optics=mix(c/12.92,pow((c+0.055)/1.055,vec3(2.4)),step(vec3(0.04045),c));
- gl_FragColor=vec4(mix(c,optics,opticalColor),1.);
+ gl_FragColor=vec4(c,1.);
 }`;
 const watergl=`
 varying vec3 vP;
@@ -51,12 +52,16 @@ void main(){
  c+=vec3(.009,.098,.073)*a*(.59+.41*rip);
  float b=exp(-.016*abs(p.x-54.+3.*v))*(1.-smoothstep(-200.,-120.,p.y));
  c+=vec3(.071,.037,.015)*b*(.42+.58*rip);
- c=mix(c,vec3(.105,.225,.31),1.-exp(-.0037*dist));
+
  float scope=fjordWaterScope(p);
  if(scope>.0001){
     vec3 viewRay=normalize(eye-vP);
     c=mix(c,fjordWaterSky(p,viewRay,age,quiet,dist),scope);
  }
+ vec3 wp=vec3(vP.x,vP.y-.014,vP.z-78.);
+ vec3 wN=normalize(vec3(.045*cos(p.x*.25+p.y*.41-age*1.2),1.,.064*cos(p.y*1.85-p.x*.66+age*.58+v*.87)));
+ c=cinePlanarDisplayWater(c,wp,wN,normalize(cameraPosition-wp));
+ c=mix(c,vec3(.105,.225,.31),cineFogAmount(cameraPosition,wp,mix(.0047,.0033,quiet),25.));
  gl_FragColor=vec4(c,1.);
 }`;
 export function environment(scene){
@@ -65,17 +70,18 @@ export function environment(scene){
  bank.minFilter=bank.magFilter=T.LinearFilter;bank.needsUpdate=true;
  const uniforms={opticalColor:{value:0},quiet:{value:0},age:{value:0},eye:{value:new V()},
   fjordBankR64:{value:bank},fjordBankRangeR64:{value:new V(ext.first,ext.last,ext.samples)},fjordMoonDirR64:{value:moonOffset.clone().normalize()} };
- const sky=new T.Mesh(new T.SphereGeometry(870,40,20),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,vertexShader:vertex,fragmentShader:skygl,uniforms}));sky.renderOrder=-80;scene.add(sky)
- const water=new T.Mesh(new T.PlaneGeometry(1680,1680).rotateX(-Math.PI/2),new T.ShaderMaterial({vertexShader:vertex,fragmentShader:watergl,uniforms}));
+ const sky=new T.Mesh(new T.SphereGeometry(870,40,20),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,vertexShader:vertex,fragmentShader:cinematicOutput(skygl,true),uniforms}));sky.renderOrder=-80;scene.add(sky)
+ const water=new T.Mesh(new T.PlaneGeometry(1680,1680).rotateX(-Math.PI/2),new T.ShaderMaterial({vertexShader:vertex,fragmentShader:cinematicOutput(PLANAR_GLSL+FOG_VOLUME_GLSL+watergl,true),uniforms}));
  water.material.fjordBankAtlasR64=bank; // owned by this scene and disposed with its original water material.
  water.position.set(0,-.014,-78);scene.add(water);
  const hemi=new T.HemisphereLight(0xbed9ff,0x87768d,2.05);scene.add(hemi);
  const moon=new T.DirectionalLight(0xbad7ff,2.32);scene.add(moon,moon.target);
  moon.shadow.mapSize.set(640,640);Object.assign(moon.shadow.camera,{left:-14,right:14,top:14,bottom:-14,near:.2,far:104});
- moon.shadow.normalBias=.019;moon.shadow.bias=-.0002;moon.castShadow=false;
+ moon.shadow.normalBias=.019;moon.shadow.bias=-.0002;moon.castShadow=true;
  const lamp=new T.DirectionalLight(0xffcd9b,.46);lamp.position.set(41,7,-192);scene.add(lamp);
  const fog=scene.fog=new T.FogExp2(0x354f68,.0046);
  const bed=(x,z)=>{const y=meshHeight(x,-z);return Number.isFinite(y)?y+.014:-4.5};
+ const planar=makePlanarWater(scene,{height:-.014,uniforms,waters:[water]});
  const liveInput=emptyLiveOceanInput(),live=buildLiveOuterBay(scene,bed,moon,liveInput,POLAR_LANTERN_LIVE,moonOffset);
  const legacy=new URLSearchParams(globalThis.location?.search||'').get('polarLiveWater')==='legacy';
  let state=null;
@@ -86,7 +92,10 @@ export function environment(scene){
   sky.position.copy(cam.position);moon.target.position.copy(player);
   moon.position.copy(player).add(moonOffset);fog.density=quiet?.0033:.0047
  }
- paint.drawOcean=(renderer,camera,reduce,excludeOptical)=>state&&useLiveBay(state)&&live.draw(renderer,camera,{quality:state.quality,reduced:reduce,weather:state.weather},{outer:water,excludeOptical,opticalColor:uniforms.opticalColor});
- paint.disposeOcean=()=>live.dispose();paint.oceanAudit=()=>live.stats();
+ paint.drawOcean=(renderer,camera,reduce,excludeOptical)=>{
+  if(state&&useLiveBay(state)&&live.draw(renderer,camera,{quality:state.quality,reduced:reduce,weather:state.weather},{outer:water,excludeOptical,opticalColor:uniforms.opticalColor}))return true;
+  if(state&&!["air","apron"].includes(state.stage))planar.capture(renderer,camera,state.quality,excludeOptical??[]);else planar.invalidate();return false;
+ };
+ paint.disposeOcean=()=>{planar.dispose();live.dispose();};paint.oceanAudit=()=>({...live.stats(),planar:planar.stats()});
  return paint;
 }

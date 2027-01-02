@@ -11,6 +11,8 @@ void main(){
  vec3 nr=normalize(cross(dFdx(wp),dFdy(wp)));
  if(nr.y<0.)nr=-nr;
  float dist=length(wp-cameraPosition);
+ float cineNear=1.-smoothstep(18.,85.,dist);vec4 cineSand=cinePacked(wp,nr,1.55);
+ nr=cinePackedNormal(wp,nr,1.55,.20*cineNear);
  float moist=1.-smoothstep(.13,.60,baseY);
  float drift=saltNoise(vec2(q.x*.23+q.y*.11,q.y*.42));
  float mid=saltNoise(q*.46+vec2(drift*1.3,d.y*.17));
@@ -78,10 +80,12 @@ void main(){
  float windFoot=smoothstep(.35,.78,saltNoise(q*.247+wp.y*.43));
  c*=.89+.145*windFoot;
  c*=mix(vec3(1.),mix(vec3(1.15,.86,.74),vec3(1.055,.94,.83),coastDressing),evening);
+ c*=mix(1.,cineSand.a,.35*cineNear);
+ c+=vec3(.042,.031,.018)*pow(1.-clamp(dot(nr,normalize(cameraPosition-wp)),0.,1.),5.)+vec3(.05,.031,.011)*pow(max(0.,dot(nr,normalize(light+normalize(cameraPosition-wp)))),mix(75.,7.,cineSand.b))*cineNear;
  c*=1.-.20*rain;
  vec3 look=normalize(wp-cameraPosition);
  vec3 fog=mix(haze,zen,smoothstep(8.,156.,cameraPosition.y)*.08)
    +sunc*pow(max(0.,dot(look,light)),4.5)*.065;
- c=mix(c,fog,(1.-exp(-dist*(.0024+.010*mist+.004*rain))));
+ c=mix(c,fog,cineFogAmount(cameraPosition,wp,.0024+.010*mist+.004*rain,68.));
  gl_FragColor=vec4(c,1.);
 }

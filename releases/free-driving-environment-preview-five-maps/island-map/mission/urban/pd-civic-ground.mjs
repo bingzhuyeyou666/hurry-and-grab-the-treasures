@@ -1,3 +1,4 @@
+import {terrainMaterial} from '../../render/cinematic.mjs';
 import * as T from 'three';
 import baseMap from './pd-ground-assets/Floor03-base.jpg';
 import roughMap from './pd-ground-assets/Floor03-rough.jpg';
@@ -149,6 +150,7 @@ export function makePDCivicGround(scene,base,roads,nodes,halfWidth,plots,surface
   g.setAttribute('position',new T.Float32BufferAttribute(p,3));
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.computeVertexNormals();
   const m=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.96,metalness:0});
+ terrainMaterial(m,"road");
   applyHFAtmosphere(m,base.uniforms);mats.push(m);
   m.name='PD civic Floor03 '+k;
   const obj=new T.Mesh(g,m);obj.name='PD civic dry-surface '+k;

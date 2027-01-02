@@ -1,3 +1,4 @@
+import {terrainMaterial} from '../../render/cinematic.mjs';
 import * as T from 'three'
 import rocky from './assets/rocky_terrain_02.jpg'
 import {course,point,width,clamp,ease,V} from './routes.mjs'
@@ -13,6 +14,7 @@ export async function buildGround(scene,{add,box}) {
  const tex=await new T.TextureLoader().loadAsync(rocky);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=6;
  const ridgeFast={value:0},b2Uniforms=await b2SurfaceResources();
  const material=new T.MeshStandardMaterial({map:tex,vertexColors:true,roughness:.95});
+ terrainMaterial(material,"soil");
  // Keep shader-owned textures discoverable even when the last draw is from another region.
  material.b2Stone=b2Uniforms.r47stone.value;material.b2Packed=b2Uniforms.r47response.value;
  // A route-aligned UV is correct for the road, not for the nearby vertical walls.
@@ -51,6 +53,7 @@ export async function buildGround(scene,{add,box}) {
  const rockTick=await addRidgeScans(scene,gorgeSurface);
  const scanTex=v=>{const t=v.clone();t.wrapS=t.wrapT=T.RepeatWrapping;return t};
  const rockFabric=new T.MeshStandardMaterial({name:'In-place CC0 cliff facies',map:scanTex(rockTick.surface.map),normalMap:scanTex(rockTick.surface.normalMap),roughnessMap:scanTex(rockTick.surface.roughnessMap),normalScale:new T.Vector2(.56,.56),color:0xc2c0ae,roughness:1,metalness:0,vertexColors:true});
+ terrainMaterial(rockFabric,"stone");
  const stoneA=new T.Color(0x9b9d8b),stoneB=new T.Color(0x626d60),pine=new T.Color(0x6b8764),pineDry=new T.Color(0x7f956b);
  const realisticFirs=[],stockFirs=[];
  for(const o of p){

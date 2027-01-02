@@ -1,3 +1,4 @@
+import {makeDetailTextures} from '../../render/cinematic.mjs';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {embeddedBytes} from '../../embedded-assets.mjs';
@@ -78,6 +79,8 @@ async function loaded(terrain,shared){
  }
  floorMesh.computeVertexNormals();
  const sand=new T.MeshStandardMaterial({color:fmt(0xc4c3a6),map:color,normalMap:normal,roughness:.86,normalScale:new T.Vector2(.58,.58)});
+ const cinemaSand=makeDetailTextures("sand");cinemaSand.normal.dispose();
+ sand.roughnessMap=cinemaSand.orm;sand.aoMap=cinemaSand.orm;sand.aoMapIntensity=.24;
  wetMaterial(sand,shared);
  const floor=new T.Mesh(floorMesh,sand);floor.name='local optical sand from actual photographed texture';floor.frustumCulled=false;
  return {root,floor}

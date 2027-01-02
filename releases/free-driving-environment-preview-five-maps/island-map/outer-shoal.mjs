@@ -1,3 +1,4 @@
+import {cinematicOutput,PACKED_TERRAIN_GLSL,FOG_VOLUME_GLSL} from './render/cinematic.mjs';
 import * as T from 'three';
 import {SHOAL,smooth,shoalCell,bermShape,duneNoise} from './outer-shoal-shape.mjs';
 import shade from './outer-shoal-dry.glsl';
@@ -52,7 +53,7 @@ export function makeOuterShoal(scene,existing,shared,surface){
  const hi=dryGround(surface,3),low=dryGround(surface,2);
  const uniform={...shared,sandFine:{value:1},shoreGrain:{value:null},shoreGrainReady:{value:0}};
  const study=makeCoherentShoal(scene,uniform,surface);
- const mat=new T.ShaderMaterial({vertexShader:position,fragmentShader:shade,uniforms:uniform,side:T.FrontSide});
+ const mat=new T.ShaderMaterial({vertexShader:position,fragmentShader:cinematicOutput(PACKED_TERRAIN_GLSL+FOG_VOLUME_GLSL+shade,true),uniforms:uniform,side:T.FrontSide});
  const o=new T.Mesh(hi,mat);o.name='Outer shoal dry berm, exact baseline waterline';scene.add(o);
  let was=true,grade='standard',requested=false;
  function update(camera,quality,on=true){

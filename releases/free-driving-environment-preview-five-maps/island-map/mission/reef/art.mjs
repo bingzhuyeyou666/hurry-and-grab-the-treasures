@@ -1,3 +1,4 @@
+import {terrainMaterial} from '../../render/cinematic.mjs';
 import {addDryWestReefBank,paintDryWestShelf,dryWestVisualHeight} from './west-dry-reef-bank.mjs'
 import * as T from 'three'
 import {REEF_STRIP} from './reef-world-flight.mjs'
@@ -44,7 +45,9 @@ function instant(scene){
  const shapes={b:new T.BoxGeometry(1,1,1),c:new T.CylinderGeometry(.5,.5,1,12),k:new T.CylinderGeometry(.25,.5,1,14),d:limestone(),f:new T.ConeGeometry(.5,1,10)};
  const q=new T.Quaternion,mat=new T.Matrix4;
  const flat=new T.MeshStandardMaterial({roughness:.79,metalness:.09});
+ terrainMaterial(flat,"road");
  const reefRock=new T.MeshStandardMaterial({roughness:.93,metalness:.015,vertexColors:true});
+ terrainMaterial(reefRock,"stone");
  function add(key,c,p,size,rotation,casts=true,role=''){
   const id=key+(casts?1:0)+':'+Math.floor(p.z/84)+':'+Math.floor(p.x/112)+role;
   if(!collections.has(id))collections.set(id,{key,items:[],casts,role});
@@ -95,7 +98,9 @@ export async function buildWorld(scene){
  roadGeo.setAttribute('position',new T.BufferAttribute(src.position,3));roadGeo.setAttribute('uv',new T.BufferAttribute(src.uv,2));
  roadGeo.setIndex(new T.BufferAttribute(src.index,1));roadGeo.computeVertexNormals();
  const native=new T.MeshStandardMaterial({map:roadSrc,color:0x83928f,roughness:.91});
+ terrainMaterial(native,"road");
  const sandmat=new T.MeshStandardMaterial({color:0xd9c6a4,roughness:.94,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4});
+ terrainMaterial(sandmat,"sand");
  const water={value:0};
  sandmat.onBeforeCompile=s=>{
   s.uniforms.tideClock=water;
@@ -115,6 +120,7 @@ export async function buildWorld(scene){
  const yPalette=new T.Color(0xf1e5cd),yGreen=new T.Color(0x9fba9b);
  const chalkRise=new T.Color(0xd7cfb7), scrubRise=new T.Color(0x889f79), seamRise=new T.Color(0xe0d9c5);
  const gr=new T.MeshStandardMaterial({map:rockSrc,vertexColors:true,roughness:.86});
+ terrainMaterial(gr,"sand");
  gr.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\nvec4 sandSample=texture2D(map,vMapUv);diffuseColor*=mix(vec4(1.0),sandSample,.43);\n#endif')};
  const littoral=reefLittoral(scene,gr);sky.setLittoral(littoral.uniforms);
  const step=1.45,tileX=49,tileZ=64;

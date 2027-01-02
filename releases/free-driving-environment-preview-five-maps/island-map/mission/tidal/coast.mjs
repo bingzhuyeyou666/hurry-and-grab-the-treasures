@@ -1,3 +1,4 @@
+import {terrainMaterial} from '../../render/cinematic.mjs';
 // Sculpted banks, never reachable by the constrained route controller.
 import * as T from 'three'
 import {EAST_TERMINAL_QUAY} from './terminal-shapes.mjs'
@@ -10,6 +11,7 @@ export async function shore(scene,add){
  const texture=await new T.TextureLoader().loadAsync(rock);texture.wrapS=texture.wrapT=T.RepeatWrapping;
  texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
  const material=new T.MeshStandardMaterial({map:texture,roughness:.94,vertexColors:true,side:T.DoubleSide});
+ terrainMaterial(material,"soil");
  for(let side of [-1,1]){
   const g=new T.BufferGeometry(),p=[],uv=[],color=[],tri=[],nx=81,ns=COAST_ROWS;
   for(let j=0;j<=ns;j++)for(let i=0;i<=nx;i++){

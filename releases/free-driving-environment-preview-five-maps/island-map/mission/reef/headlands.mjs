@@ -1,3 +1,4 @@
+import {terrainMaterial} from '../../render/cinematic.mjs';
 import {shellHeight55} from "./cape-blocks-r55.mjs";
 import * as T from 'three'
 import {bedAt,axis,route,width,clamp,ease} from './routes.mjs'
@@ -58,6 +59,7 @@ function buildCay(q,segments,levels){
 export const cayProfiles=()=>CAPES.map(q=>[q,buildCay(q,78,[0,.095,.19,.31,.46,.52,.60,.73,.82,.88,.94,1]),buildCay(q,39,[0,.19,.46,.60,.82,.94,1])]);
 export function addReefCays(scene,{skipOldEastCape=false}={}){
  const mat=new T.MeshStandardMaterial({vertexColors:true,metalness:0,roughness:.89});
+ terrainMaterial(mat,"stone");
  const g=cayProfiles().flatMap(([q,hi,low],i)=>{
   if(skipOldEastCape&&q.s===361){hi.dispose();low.dispose();return [];}
   const m=new T.Mesh(hi,mat);m.name='礁外奶白岩台 · '+i;m.receiveShadow=true;

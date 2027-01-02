@@ -110,3 +110,8 @@ npm run build:map
 ## 版本管理
 
 从 game1 根目录使用 Git 提交。依赖、生成的离线网页、打包后的 valley.json、测试截图、ZIP、第二份地图快照和 .local 目录仅在本地保留。Git 忽略规则不会过滤网页手动上传的文件。
+
+
+### 五图试玩：电影渲染与地表材质升级
+
+当前五图发行目录新增统一 ACES、真实平面水反射、世界光程雾、适用材质薄层次表面散射与菲涅尔边缘反射、地表法线/粗糙度/AO及平行光软阴影。保原游戏规则与资产；本次非最终无缺陷保证。启动仍见 [五图试玩说明](releases/free-driving-environment-preview-five-maps/README.md#启动最新版)。

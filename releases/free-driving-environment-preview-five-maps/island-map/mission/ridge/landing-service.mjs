@@ -1,3 +1,4 @@
+import {terrainMaterial} from '../../render/cinematic.mjs';
 import * as T from 'three'
 import {embeddedBytes} from '../../embedded-assets.mjs'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -17,6 +18,7 @@ export async function landingService(scene,{box}){
  // The prior facade adaption used true, thin panels with inward/exterior mixed winding.
  // Keep both visible sides opaque; no extra pass or transparent shell.
  const m=new T.MeshStandardMaterial({color:0xe5e0cf,vertexColors:true,roughness:.88,metalness:.015,side:T.DoubleSide});
+ terrainMaterial(m,"road");
  g.traverse(o=>{if(o.isMesh){
   o.geometry.computeVertexNormals();o.material=m;o.receiveShadow=true;o.castShadow=false;
  }});

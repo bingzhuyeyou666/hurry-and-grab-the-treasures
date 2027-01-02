@@ -1,3 +1,4 @@
+import {terrainMaterial} from '../../render/cinematic.mjs';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {meshHeight} from './terrain-data.mjs';
@@ -103,6 +104,7 @@ export function buildHarborWorks(scene){
   m.computeBoundingBox();m.computeBoundingSphere();return m;
  }
  const matter=new T.MeshStandardMaterial({vertexColors:true,roughness:.87});
+ terrainMaterial(matter,"stone");
  matter.onBeforeCompile=shader=>{
   shader.vertexShader='attribute float serviceBake; varying float vServiceBake;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvServiceBake=serviceBake;');
   shader.fragmentShader='varying float vServiceBake;\n'+shader.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.directDiffuse += diffuseColor.rgb * vServiceBake * vec3(1.78,1.03,.49);');

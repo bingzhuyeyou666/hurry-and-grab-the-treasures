@@ -1,3 +1,4 @@
+import {terrainMaterial} from '../../render/cinematic.mjs';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {embeddedBytes} from '../../embedded-assets.mjs';
@@ -48,7 +49,7 @@ export function paintDryWestShelf(color,x,y,s){
 function scannedRocks(scene,source){
  const g=source.geometry.clone();g.computeBoundingBox();
  const bounds=g.boundingBox,size=bounds.getSize(new T.Vector3()),orig=g.attributes.position;
- const mat=source.material.clone();mat.name='White Reef dry shelf · Rock Face 02 actual texture';
+ const mat=terrainMaterial(source.material.clone(),'sand');mat.name='White Reef dry shelf · Rock Face 02 actual texture';
  mat.roughness=.93;mat.metalness=0;mat.color.setRGB(1.69,1.65,1.47);mat.normalScale.set(.55,.55);mat.side=T.DoubleSide;
  const coords=[],colors=[],shade=Array.from({length:5},(_,i)=>new T.Color().setRGB(.96+i*.055,.99+i*.043,.94+i*.032)); 
  const proposed=[
@@ -91,7 +92,7 @@ function scannedRocks(scene,source){
  const parent=new T.Group();parent.name='White Reef dry bank — original Rock Face 02 detailed 3D strata';scene.add(parent);
  // Three quiet rock families share the same asset, normals, and dry palette.
  for(let i=0;i<merged.length;i++){
-  const m=mat.clone(); m.color.multiply(colors[i]);m.name='White Reef dry shelf · Rock Face 02 actual texture';
+  const m=terrainMaterial(mat.clone(),'sand'); m.color.multiply(colors[i]);m.name='White Reef dry shelf · Rock Face 02 actual texture';
   const item=new T.Mesh(merged[i],m);item.castShadow=true;item.receiveShadow=true;
   item.name='White Reef dry shelf supporting rock '+i;parent.add(item);
  }

@@ -1,3 +1,4 @@
+import {terrainMaterial} from '../../render/cinematic.mjs';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
@@ -77,7 +78,7 @@ function layoutPaving(scene,map,place){
   #endif`);
  };
  m.material.customProgramCacheKey=()=>'tidal-r44-concrete-grain';
- m.receiveShadow=true;m.name='潮汐货港 · 同原高程的箱区待转坪';scene.add(m);return {mesh:m,physicalTop};
+ terrainMaterial(m.material,'road');m.receiveShadow=true;m.name='潮汐货港 · 同原高程的箱区待转坪';scene.add(m);return {mesh:m,physicalTop};
 }
 function transformPart(o){
  const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone(),out=new T.BufferGeometry();

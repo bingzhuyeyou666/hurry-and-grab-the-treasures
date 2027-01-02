@@ -1,3 +1,4 @@
+import {installCinematicWorld} from '../../render/cinematic.mjs';
 import {scenarioFlightPointerSeat} from '../game-flight-pointer.mjs'
 import * as T from 'three'
 import {rearCheckAvailable} from '../truck-view.mjs'
@@ -42,6 +43,7 @@ export async function makeScenario(renderer,definition){
  const failedBuild=builds.find(a=>a.status==='rejected');
  if(failedBuild){release(scene);throw failedBuild.reason}
  [version,models,world]=builds.map(a=>a.value);
+ const cinema=installCinematicWorld(scene,{id,renderer});
  const practice=id==='tidal-port'?definition.practiceMode:null;
  const Run=practice==='atv'?Race.atvPracticeClass():practice==='physical-pickup'?Race.physicalPickupPracticeClass():practice==='physical-ski'?Race.physicalSkiPracticeClass():Race;
  try{race=new Run(options);definition.bindSceneGeometry?.(race,models,world,scene)}catch(e){race?.free?.();release(scene);throw e}
@@ -190,15 +192,16 @@ export async function makeScenario(renderer,definition){
   else if(p?.alternate&&Math.abs(p.alternate.x-race.location.x)<Math.abs(p.real.x-race.location.x))f=p.alternate;
   slip.visible=Boolean(view==='run'&&race.stage==='sea'&&f&&p.tick<f.slowUntil&&!race.physicalRecovery?.contact);
   if(slip.visible){slip.position.set(f.x,.112,-f.s);slip.scale.setScalar(reduce?1:1+.04*Math.sin(p.tick*.08));}
+  cinema?.update(quality,cam);
   const old=renderer.shadowMap.enabled;
-  renderer.shadowMap.enabled=definition.shadows!==false&&renderer.domElement.width*renderer.domElement.height>485000;
+  renderer.shadowMap.enabled=!!cinema||definition.shadows!==false&&renderer.domElement.width*renderer.domElement.height>485000;
   try{
    if(!world.drawOcean?.(renderer,cam,reduce))renderer.render(scene,cam);lastImage.mainDraws=renderer.info.render.calls;
    lastImage.rivalInset=world.rivalLens?.draw(renderer,{act:lastImage.rivalAct,allowed:!reduce&&view==='run'})??null;
   }finally{renderer.shadowMap.enabled=old}
  }
  function drain(){const all=race.events.slice(eventRead);eventRead=race.events.length;return all}
- function dispose(){if(disposed)return;disposed=true;race.free();race=null;lastImage=null;world.rivalLens?.hide();world.disposeOcean?.();release(scene);renderer.renderLists.dispose();view='released'}
+ function dispose(){if(disposed)return;disposed=true;race.free();race=null;lastImage=null;world.rivalLens?.hide();world.disposeOcean?.();release(scene);cinema?.dispose();renderer.renderLists.dispose();view='released'}
  function modelState(){
   if(disposed)return null;
   const limit=allowedLimit?.(race)??LIMIT;
@@ -217,5 +220,5 @@ export async function makeScenario(renderer,definition){
  }
  return {id,start,choose,releaseControl,releaseHandoffSteering,flightPointerSeat,airborneFlightSeat,requestAirBoost,inputVehicle,pause,resume,practiceRetryReady,retryFailedPractice,restartSkiControlPractice,restartATVGatePractice,update,draw,drain,dispose,modelState,result,version,definition,parkedTransferAttempt,marineItemAttempt,canDriverView,switchDriverView,canInspectATV,inspectATV,canRearCheck,rearHoldMode,toggleRearCheck,holdRearCheck,closeRearCheck,toggleFog:()=>mist=!mist,setFog:on=>mist=on===true,fog:()=>mist,
   suggested:mode=>pilot(race,mode),
-  debug:()=>({...race.snapshot(),...modelState(),dimensions:[renderer.domElement.width,renderer.domElement.height],engine:version,paint:models.paintState(),cargo:lastImage?.cargo??null,physicalRivalDraw:lastImage?.physicalRivalDraw??null,tidalWreckVisual:lastImage?.wreck??null,motion:lastImage?.motion??null,atvMount:lastImage?.atvMount??null,quad:lastImage?.quad??false,mounted:lastImage?.seat??false,...(definition.driverView?{driverShot:lastImage?.driverShot??null}:null),relief:world.relief?.(),interceptView:world.interceptView?.()??null,...(world.ridgeWake?{ridgeWake:world.ridgeWake()}:null),...(definition.rearCheck&&lastImage?{rearCamera:{eye:cam.position.toArray(),forward:cam.getWorldDirection(new T.Vector3()).toArray(),near:cam.near,fov:cam.fov}}:null),rivalTurn:lastImage?.rivalTurn??0,rivalAct:lastImage?.rivalAct??null,rivalInset:lastImage?.rivalInset??null,draws:lastImage?.mainDraws??renderer.info.render.calls})}
+  debug:()=>({...race.snapshot(),...modelState(),dimensions:[renderer.domElement.width,renderer.domElement.height],engine:version,paint:models.paintState(),cargo:lastImage?.cargo??null,physicalRivalDraw:lastImage?.physicalRivalDraw??null,tidalWreckVisual:lastImage?.wreck??null,motion:lastImage?.motion??null,atvMount:lastImage?.atvMount??null,quad:lastImage?.quad??false,mounted:lastImage?.seat??false,...(definition.driverView?{driverShot:lastImage?.driverShot??null}:null),relief:world.relief?.(),cinematic:cinema?.stats()??null,ocean:world.oceanAudit?.()??null,interceptView:world.interceptView?.()??null,...(world.ridgeWake?{ridgeWake:world.ridgeWake()}:null),...(definition.rearCheck&&lastImage?{rearCamera:{eye:cam.position.toArray(),forward:cam.getWorldDirection(new T.Vector3()).toArray(),near:cam.near,fov:cam.fov}}:null),rivalTurn:lastImage?.rivalTurn??0,rivalAct:lastImage?.rivalAct??null,rivalInset:lastImage?.rivalInset??null,draws:lastImage?.mainDraws??renderer.info.render.calls})}
 }

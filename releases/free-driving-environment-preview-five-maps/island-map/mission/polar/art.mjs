@@ -1,3 +1,4 @@
+import {terrainMaterial} from '../../render/cinematic.mjs';
 import {makeRoadReceiver58} from './pickup-light-r58.mjs'
 import {tunnelRoof,columnKnee} from './tunnel-structure.mjs'
 import {buildHarborWorks} from './harbor-works.mjs'
@@ -26,7 +27,7 @@ export function instanced(scene){
  const box=(c,x,y,s,w,h,d,yaw=0)=>add('b',c,v(x,y,-s),v(w,h,d),yaw)
  return {add,box,flush(){
   for(const {key,items} of groups.values()){
-   const m=new T.InstancedMesh(shape[key],material,items.length);
+   const m=new T.InstancedMesh(shape[key],terrainMaterial(material,'road'),items.length);
    items.forEach(([q,c],i)=>{m.setMatrixAt(i,q);m.setColorAt(i,new T.Color(c))});scene.add(m)
   }
  }}
@@ -64,7 +65,7 @@ function gate(scene,mark,falseLight=false){
 }
 import {POLAR_B2} from './polar-free-pickup.mjs'
 import {POLAR_STRIP} from './polar-world-flight.mjs'
-const colorRock=mat(0x32455b),whiteStone=mat(0xb5cddd),coral=mat(0xcd715a)
+const colorRock=terrainMaterial(mat(0x32455b),'stone'),whiteStone=terrainMaterial(mat(0xb5cddd),'snow'),coral=mat(0xcd715a)
 function staticBatch(parent){
  const groups=new Map()
  for(const o of [...parent.children]){
@@ -87,7 +88,7 @@ export async function buildWorld(scene){
  const tex=await new T.TextureLoader().loadAsync(asphaltSrc);tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4
  const road=deck(),g=new T.BufferGeometry()
  g.setAttribute('position',new T.BufferAttribute(road.position,3));g.setAttribute('uv',new T.BufferAttribute(road.uv,2));g.setIndex(new T.BufferAttribute(road.index,1));g.computeVertexNormals()
- scene.add(new T.Mesh(g,lampRoad.patch(mat(0x889fb8,{map:tex}))));
+ scene.add(new T.Mesh(g,terrainMaterial(lampRoad.patch(mat(0x889fb8,{map:tex})),'road')));
  await buildGround(scene,i)
  // Runway and both handoff decks meet the actual existing route and animation anchors.
  box(steel,...POLAR_RUNWAY_SLAB);box(graphite,0,25.5,-38,21,.51,77)

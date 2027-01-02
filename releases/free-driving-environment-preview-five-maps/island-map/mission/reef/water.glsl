@@ -161,7 +161,8 @@ void main(){
  float foam56=smoothstep(.31,.69,held56)*(1.-smoothstep(.91,.997,held56))*crest56*(.24+.16*(1.-mist));
  c=mix(c,vec3(.68,.80,.75),foam56*calm);
  c=mix(c,vec3(.70,.832,.82),foam63);
- c=mix(c,lagoonVeil(),smoothstep(29.,mist>.5?130.:525.,dist)*.83);
+ c=cinePlanarWater(c,vP,normal,eye);
+ c=mix(c,lagoonVeil(),cineFogAmount(cameraPosition,vP,mix(.0031,.013,mist),34.));
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
 }

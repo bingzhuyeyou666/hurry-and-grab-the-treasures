@@ -1,3 +1,4 @@
+import {terrainMaterial} from '../../render/cinematic.mjs';
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import cliffs64 from './assets/rock-face-02-cc0.glb'
@@ -77,7 +78,7 @@ export async function addRidgeScans(scene,display=meshHeight){
  let source;data.scene.traverse(m=>{if(m.isMesh&&!source)source=m});
  if(!source)throw Error('Missing CC0 cliff geometry');
  const m=source.material.clone();m.vertexColors=true;m.metalness=0;m.roughness=.96;
- m.normalScale.set(.68,.68);m.depthWrite=true;
+ terrainMaterial(m,'stone');m.normalScale.set(.68,.68);m.depthWrite=true;
  m.onBeforeCompile=s=>{
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float skirt;varying float trim;')
    .replace('#include <begin_vertex>','#include <begin_vertex>\ntrim=skirt;');
@@ -171,7 +172,7 @@ function treeGeom(type,detail){
  g.setAttribute('position',A(vertices));g.setAttribute('normal',A(normals));g.setAttribute('color',A(colors));g.computeBoundingSphere();return g
 }
 export function forestInstances(scene,list){
- const chunks=new Map(), mat=new T.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0}), sets=[[treeGeom(0,0),treeGeom(0,1),treeGeom(0,2)],[treeGeom(1,0),treeGeom(1,1),treeGeom(1,2)]];
+ const chunks=new Map(), mat=terrainMaterial(new T.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0}),'soil'), sets=[[treeGeom(0,0),treeGeom(0,1),treeGeom(0,2)],[treeGeom(1,0),treeGeom(1,1),treeGeom(1,2)]];
  const color=new T.Color(),o=new T.Object3D,rows=[];
  // Release every LOD buffer through the host's scene traversal even if the active mesh changed tiers.
  const reserve=new T.Group();reserve.visible=false;scene.add(reserve);

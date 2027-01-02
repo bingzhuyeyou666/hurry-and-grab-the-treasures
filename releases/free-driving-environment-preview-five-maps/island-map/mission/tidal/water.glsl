@@ -12,7 +12,8 @@ void main(){
   float spec=pow(max(dot(normalize(light+eye),N),0.),86.);
   c+=vec3(1.,.72,.40)*spec*(.5+smoothstep(.63,.82,ripple)*1.6);
   c=portWaterContact(c,q,ripple,swell,fres,dist,eye,N);
-  c=mix(c,mix(vec3(.82,.67,.51),vec3(.65,.76,.81),mist),smoothstep(28.,mist>.5?146.:460.,dist)*.88);
+  c=cinePlanarWater(c,vP,N,eye);
+  c=mix(c,mix(vec3(.82,.67,.51),vec3(.65,.76,.81),mist),cineFogAmount(cameraPosition,vP,mix(.00395,.011,mist),34.));
   gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
  }

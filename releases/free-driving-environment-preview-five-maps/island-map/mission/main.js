@@ -1,3 +1,4 @@
+import {configureCinematicRenderer,installCinematicWorld} from '../render/cinematic.mjs';
 import {makeIslandsAirTerrainShell} from './islands-air-terrain-contact.mjs';
 import {planLossRescue,lossRescuePose,lossRescueCamera} from './islands-loss-rescue.mjs';
 import {makeParkedAirframeContactFactory} from './islands-parked-airframes-contact.mjs';
@@ -152,6 +153,7 @@ updateKeyLabels();
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(55,1,.025,6200)
 cam.layers.enable(19); // Authored street batch: main camera only, not the full-scene shadow override or water passes.
 const renderer=new T.WebGLRenderer({canvas:$('view'),antialias:true,powerPreference:'high-performance'})
+configureCinematicRenderer(renderer);
 const resize=()=>{
  cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();
  renderer.setPixelRatio(resolution(comfort.quality,innerWidth,innerHeight,devicePixelRatio||1));
@@ -3126,6 +3128,7 @@ function renderScene(mode='auto',trace=false){
   if(trace){const submitted=performance.now();renderer.getContext().finish();return {shadow:null,scene:counts(),shadowMs:0,submitMs:+(submitted-at).toFixed(3),frameMs:+(performance.now()-at).toFixed(3)}}
   return
  }
+ islandsCinema?.update(comfort.quality,cam);
  sky.tick(clock,comfort.reduce);sky.setGulf?.(cam,mission,comfort.quality,comfort.reduce,comfort.classicSea,comfort.wetOptics,comfort.harborPhoto);for(const o of land.fans)o.rotation.z=clock*.48;
  land.forest.update(cam,weatherIndex,comfort.quality)
  land.shoal?.update(cam,comfort.quality,shoalArt);
@@ -3149,6 +3152,7 @@ function renderScene(mode='auto',trace=false){
  sky.seaSpray?.(cam,mission,comfort.quality,comfort.reduce,comfort.classicSea);
  truckMirrors?.refresh(renderer,scene,cam,{on:mission.stage==='land'&&mission.player.kind===2&&truckView.view()==='cab'&&!transfer.active,
    tick:mission.tickNo,quality:comfort.quality,forest:land.forest.pass});
+ renderer.shadowMap.enabled=renderer.isWebGLRenderer;
  if(!sky.renderLiveSea?.(renderer,cam,weatherIndex))renderer.render(scene,cam);renderCalls++;
  if(trace) {
   const submit=performance.now();
@@ -3252,6 +3256,7 @@ if(qa)window.relayPerformance=({mode='auto',frames=1,probe=false}={})=>{
     land.forest.stats.scans.passBefore,land.forest.stats.scans.passAfter,land.forest.stats.scans.passRemoved]}};
 }
 islandsRelief=await islandsReliefReady;
+const islandsCinema=installCinematicWorld(scene,{id:'islands',renderer});
 if(!(await land.forest.images))throw new Error('部分山谷贴图未能解码，建议重新解压或重新打开。');
 await sky.land.userData.pavement45Ready; // Keep the original paved surface as a real fallback.
 mark('assets-ready');

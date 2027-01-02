@@ -83,13 +83,15 @@ void main(){
  vec3 n3=normalize(cross(dFdx(p),dFdy(p)));
  vec3 ray=normalize(p-cameraPosition);float d=distance(p,cameraPosition);
  float top=smoothstep(.32,.83,n3.y);
+ float grain=1.-smoothstep(30.,140.,d);vec4 cineFar=cinePacked(p,n3,.78);
+ n3=cinePackedNormal(p,n3,.78,.20*grain);
  float lightTerm=max(0.,dot(n3,normalize(vec3(.60,.68,-.43))));
  float region=bands.y;
  float buff=smoothstep(.24,.77,region);
  vec3 stone=mix(vec3(.283,.323,.326),vec3(.522,.477,.385),buff*.72);
  vec3 hill=mix(vec3(.263,.367,.309),vec3(.417,.472,.338),buff);
  float softRim=smoothstep(1.6,13.,p.y);
- vec3 s=mix(stone,hill,top*softRim);
+ vec3 s=mix(stone,hill,top*softRim)*mix(1.,cineFar.a,.32*grain);
  float tidal=1.-smoothstep(0.,3.3,p.y);
  s=mix(s,mix(vec3(.29,.34,.30),vec3(.53,.52,.416),max(0.,n3.y)),tidal*.61);
  s*=mix(vec3(.63,.70,.79),vec3(1.22,1.13,.98),lightTerm);

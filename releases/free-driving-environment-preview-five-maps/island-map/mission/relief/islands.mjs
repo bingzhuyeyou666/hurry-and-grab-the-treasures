@@ -1,3 +1,4 @@
+import {cinematicOutput,PACKED_TERRAIN_GLSL} from '../../render/cinematic.mjs';
 import {coastalLookEnabled} from '../../coastal-look.mjs';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -38,7 +39,7 @@ function foothills(host){
  g.setAttribute('shoreBand',new T.BufferAttribute(data.band,2));
  g.setIndex(new T.BufferAttribute(data.index,1));g.computeBoundingSphere();
  const mat=new T.ShaderMaterial({name:'R39 distant headlands, shared sky/water atmosphere',
-  uniforms:host.uniforms,vertexShader:'varying vec3 p;\n'+horizonVertex,fragmentShader:atmosphereSharedGLSL+horizonFragment});
+  uniforms:host.uniforms,vertexShader:'varying vec3 p;\n'+horizonVertex,fragmentShader:cinematicOutput(PACKED_TERRAIN_GLSL+atmosphereSharedGLSL+horizonFragment,true)});
  const m=new T.Mesh(g,mat);m.name='R39 headlands, visible-only offshore terrain';m.userData.sample=data.stats;
  m.userData.source=data;
  return m;

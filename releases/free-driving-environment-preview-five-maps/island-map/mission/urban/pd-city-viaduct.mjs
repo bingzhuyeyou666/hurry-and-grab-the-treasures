@@ -1,3 +1,4 @@
+import {terrainMaterial} from '../../render/cinematic.mjs';
 import * as T from 'three';
 import donor from './dordrecht-city-lod22.json';
 import skyline from './rotterdam-midrise-silhouettes.json';
@@ -45,6 +46,7 @@ export const oldSkylinePlot=(x,z,h)=>!oldPDPlot(x,z,h)&&(
 const oldSkylineCore=(x,z)=>x>=568&&x<=681&&z>=286&&z<=351;
 function citySurface(base){
  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.83,metalness:.0,side:T.DoubleSide});
+ terrainMaterial(m,"road");
  m.name='Skyline concrete / Poly Haven albedo normal roughness';m.normalScale.set(.46,.46);
  applyHFAtmosphere(m,base.uniforms);
  const loader=new T.TextureLoader();

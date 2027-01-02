@@ -167,6 +167,7 @@ void main(){
   }
   c=mix(c,vec3(.89,.94,.87),clamp(foam,0.,.85)*(1.-.25*mist));
  }
+ c=cinePlanarDisplayWater(c,p,norm,eye);
  vec3 aerial=airColor(normalize(p-cameraPosition),.45*cameraPosition.y);
  float hazeAmount=fog(range)*.51+airAmount(p,range)*.41;
  c=mix(c,aerial,hazeAmount*(.74+mist*.20));

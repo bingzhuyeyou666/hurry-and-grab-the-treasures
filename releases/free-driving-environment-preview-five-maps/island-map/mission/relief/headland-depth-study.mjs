@@ -1,3 +1,4 @@
+import {cinematicOutput,PACKED_TERRAIN_GLSL} from '../../render/cinematic.mjs';
 import * as T from 'three';
 import valley from '../../assets/valley.json';
 import {embeddedBytes} from '../../embedded-assets.mjs';
@@ -194,5 +195,5 @@ export function researchHorizonMaterial(host,oldVertex,oldFragment){
    s=mix(s,relief,smoothstep(.04,.70,layer.x));
   }
   float air=airAmount(p,d);`);
- return new T.ShaderMaterial({uniforms:host.uniforms,vertexShader:'varying vec3 p;\n'+vp,fragmentShader:atmosphereSharedGLSL+fp});
+ return new T.ShaderMaterial({uniforms:host.uniforms,vertexShader:'varying vec3 p;\n'+vp,fragmentShader:cinematicOutput(PACKED_TERRAIN_GLSL+atmosphereSharedGLSL+fp,true)});
 }

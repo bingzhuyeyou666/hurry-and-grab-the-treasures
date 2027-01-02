@@ -1,3 +1,4 @@
+import {terrainMaterial} from '../../render/cinematic.mjs';
 import * as T from 'three'
 import rocky from './assets/rocky_terrain_02.jpg'
 import {course,point,width,clamp,ease,V} from './routes.mjs'
@@ -10,6 +11,7 @@ export async function buildGround(scene,{add,box}) {
  const [tex,snow,arcticRock]=await Promise.all([new T.TextureLoader().loadAsync(rocky),fjordDriftTexture(),fjordRockDiffuse()]);
  tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=6;
  const material=applyBankSurface(fjordDriftMaterial(new T.MeshStandardMaterial({map:tex,vertexColors:true,roughness:.95}),snow),arcticRock,snow);
+ terrainMaterial(material,"snow");
  // Preserve the surveyed vertices and slip/ground field; split snow shelves,
  // scoured steep faces and darker shore erosion by the actual local normal.
  const stone=new T.Color(0x354b65),frost=new T.Color(0xa8c5dd),banding=new T.Color(0x647990),key=new T.Color();
