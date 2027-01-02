@@ -1,6 +1,6 @@
 # 群岛追缉
 
-**当前试玩：五图全鼠标飞机驾驶、横纵灵敏度独立调整及三图停机提示更新。** [完整启动及操作说明](releases/free-driving-environment-preview-five-maps/README.md#启动最新版)。原位更新原有发布目录，保留历史。
+**当前试玩：五图电影渲染与地表材质升级，第二阶段回归版。** [完整启动及操作说明](releases/free-driving-environment-preview-five-maps/README.md#启动最新版)。原位更新原有发布目录，保留历史。
 
 下载完整仓库，安装 **Node.js 24**，进入 `releases/free-driving-environment-preview-five-maps`，依次运行 `npm ci --ignore-scripts`、`npm run prepare:terrain`、`npm run build:mission`（Windows PowerShell 使用 `npm.cmd`）。用桌面 Chrome/Edge 打开该目录内 `island-map/群岛追缉-五图联航.html`；不使用旧分离入口。
 
@@ -8,7 +8,7 @@
 
 加入四类陆海载具独立上下方向键重绑、潮港可选真实皮卡追尾镜头与真艇/ATV实际后望、原三岛摩托轮滚动反馈、若干真实刹停主动倒离与终局连续改进。先前已验五图、任务规则、收藏、资源与练习保存。后望是摄像机观察而非实体反射镜；不称整图完全自由驾驶。白礁、云脊、极夜已停稳时的提示现在与真实滚轮持档和实际确认键一致。未纳入未验坡台、潮港普通皮卡新肩道路研究或潮港新道具与回声交互研究。
 
-两份独立官方离线构建均为 **117,520,286 字节**，SHA-256 `152315ccea787e9116ec1ee04cfe9a8127bf0fe22091b5923b1ad551430f547c`。**804 项测试 / 784 通过 / 20 项原同名历史失败 / 0 跳过**；68 条正式正负固定步回放（27 胜 / 41 负，实际可执行闭包逐字等同）、普通菜单真实生产CPU/DOM入口5图 / 15练习 / 3旧档均验，另4条正式ATV和2条驾驶/换乘回放逐字不变；五图20组普通菜单真实横纵独立调敏、即时生效、旧档重载及无分飞行课程通过。普通真人浏览器原生鼠标和普通GPU/WebGL仍需试玩；**未测帧率**。正式原三岛完整自主降落、真实成人连续换乘、真实镜片反射尚未验。
+渲染升级前的公开操作版（2a943837）两份独立官方离线构建均为 **117,520,286 字节**，SHA-256 `152315ccea787e9116ec1ee04cfe9a8127bf0fe22091b5923b1ad551430f547c`。**804 项测试 / 784 通过 / 20 项原同名历史失败 / 0 跳过**；68 条正式正负固定步回放（27 胜 / 41 负，实际可执行闭包逐字等同）、普通菜单真实生产CPU/DOM入口5图 / 15练习 / 3旧档均验，另4条正式ATV和2条驾驶/换乘回放逐字不变；五图20组普通菜单真实横纵独立调敏、即时生效、旧档重载及无分飞行课程通过。普通真人浏览器原生鼠标和普通GPU/WebGL仍需试玩；**未测帧率**。正式原三岛完整自主降落、真实成人连续换乘、真实镜片反射尚未验。
 
 上一期说明见固定 [cae3876 发布历史](https://github.com/bingzhuyeyou666/hurry-and-grab-the-treasures/blob/cae38763c03350a588b412c0dab94716433e7aa0/releases/free-driving-environment-preview-five-maps/README.md)。
 
@@ -113,5 +113,7 @@ npm run build:map
 
 
 ### 五图试玩：电影渲染与地表材质升级
+
+最终两份独立官方构建一致；全量回归 810 项 / 790 通过 / 原 20 项同名同错误历史失败 / 0 跳过及取消。查看 [第二阶段完整质量记录](releases/free-driving-environment-preview-five-maps/RENDERING-QA.md)。仍未测 FPS，未验证普通硬件 GPU 或原生相对鼠标。
 
 当前五图发行目录新增统一 ACES、真实平面水反射、世界光程雾、适用材质薄层次表面散射与菲涅尔边缘反射、地表法线/粗糙度/AO及平行光软阴影。保原游戏规则与资产；本次非最终无缺陷保证。启动仍见 [五图试玩说明](releases/free-driving-environment-preview-five-maps/README.md#启动最新版)。

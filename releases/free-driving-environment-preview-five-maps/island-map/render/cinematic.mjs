@@ -237,19 +237,32 @@ export function installCinematicWorld(scene,{id='islands',renderer}={}){
   };
   material.customProgramCacheKey=()=>key+'|cinematic-v1|'+(kind||'surface')+'|'+String(material.fog);material.needsUpdate=true;
  }
- let sun=null;
- scene.traverse(o=>{
-  if(o.isDirectionalLight&&(!sun||o.intensity>sun.intensity))sun=o;
-  if(!o.isMesh)return;
-  for(const m of Array.isArray(o.material)?o.material:[o.material])patch(m);
-  if((Array.isArray(o.material)?o.material:[o.material]).some(m=>m?.userData.cineTerrainProfile)){
-   o.receiveShadow=true;if(!o.isInstancedMesh)o.castShadow=true;
-  }
- });
- if(sun){sun.castShadow=true;sun.shadow.radius=2.25;sun.shadow.mapSize.set(1024,1024);
-  if(id==='islands')Object.assign(sun.shadow.camera,{left:-40,right:40,bottom:-40,top:40,near:.3,far:190});
-  sun.shadow.normalBias=Math.max(.013,sun.shadow.normalBias||0);sun.shadow.bias=Math.min(-.00014,sun.shadow.bias||0);lights++;}
- const baseExtent=sun?Math.max(18,sun.shadow.camera.right||28,sun.shadow.camera.top||28):28;
+ let sun=null,baseExtent=28;
+ function restoreMaterials(){
+  for(const [m,base] of materials){m.onBeforeCompile=base.hook;m.customProgramCacheKey=base.key;delete m.cineNormalTexture;delete m.cineRoughnessAoTexture;materialOwners.delete(m);m.needsUpdate=true;}
+  materials.clear();
+ }
+ try{
+  scene.traverse(o=>{
+   if(o.isDirectionalLight&&(!sun||o.intensity>sun.intensity))sun=o;
+   if(!o.isMesh)return;
+   for(const m of Array.isArray(o.material)?o.material:[o.material])patch(m);
+   if((Array.isArray(o.material)?o.material:[o.material]).some(m=>m?.userData.cineTerrainProfile)){
+    o.receiveShadow=true;if(!o.isInstancedMesh)o.castShadow=true;
+   }
+  });
+  if(sun){sun.castShadow=true;sun.shadow.radius=2.25;sun.shadow.mapSize.set(1024,1024);
+   if(id==='islands')Object.assign(sun.shadow.camera,{left:-40,right:40,bottom:-40,top:40,near:.3,far:190});
+   sun.shadow.normalBias=Math.max(.013,sun.shadow.normalBias||0);sun.shadow.bias=Math.min(-.00014,sun.shadow.bias||0);lights++;}
+  baseExtent=sun?Math.max(18,sun.shadow.camera.right||28,sun.shadow.camera.top||28):28;
+  update();
+ }catch(error){
+  // Partial setup owns these newly generated textures even if a material
+  // hook threw before they could all be attached to the scene.
+  restoreMaterials();
+  for(const maps of profiles.values()){maps.normal.dispose();maps.orm.dispose();}
+  profiles.clear();throw error;
+ }
  function update(quality='standard',camera=null){
   details.value=quality==='low'?.45:1;
   if(sun){
@@ -267,12 +280,10 @@ export function installCinematicWorld(scene,{id='islands',renderer}={}){
   if(fog){fogColor.value.copy(fog.color);fogDensity.value=fog.isFogExp2?fog.density:1/Math.max(1,fog.far-fog.near);}
   if(sun){fogLight.value.copy(sun.position).sub(sun.target.position).normalize();}
  }
- update();
  return {update,stats:()=>({pbr,terrain,thin,lights,profiles:[...profiles.keys()]}),dispose:()=>{
   // The scenario's existing release traverses and owns both texture
   // properties. Restore hooks on reused module-level original materials.
-  for(const [m,base] of materials){m.onBeforeCompile=base.hook;m.customProgramCacheKey=base.key;delete m.cineNormalTexture;delete m.cineRoughnessAoTexture;materialOwners.delete(m);}
-  profiles.clear();materials.clear();
+  restoreMaterials();profiles.clear();
  }};
 }
 export const PLANAR_GLSL=`

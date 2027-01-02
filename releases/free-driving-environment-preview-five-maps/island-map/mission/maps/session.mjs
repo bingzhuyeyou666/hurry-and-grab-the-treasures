@@ -41,12 +41,17 @@ export async function makeScenario(renderer,definition){
  // Wait for all builders even on failure; no late asset insertion after release.
  const builds=await Promise.allSettled([initPhysics(),assemble(scene,options),buildWorld(scene)]);
  const failedBuild=builds.find(a=>a.status==='rejected');
- if(failedBuild){release(scene);throw failedBuild.reason}
+ if(failedBuild){if(builds[2].status==='fulfilled')builds[2].value?.disposeOcean?.();release(scene);throw failedBuild.reason}
  [version,models,world]=builds.map(a=>a.value);
- const cinema=installCinematicWorld(scene,{id,renderer});
+ let cinema=null;
  const practice=id==='tidal-port'?definition.practiceMode:null;
- const Run=practice==='atv'?Race.atvPracticeClass():practice==='physical-pickup'?Race.physicalPickupPracticeClass():practice==='physical-ski'?Race.physicalSkiPracticeClass():Race;
- try{race=new Run(options);definition.bindSceneGeometry?.(race,models,world,scene)}catch(e){race?.free?.();release(scene);throw e}
+ try{
+  const Run=practice==='atv'?Race.atvPracticeClass():practice==='physical-pickup'?Race.physicalPickupPracticeClass():practice==='physical-ski'?Race.physicalSkiPracticeClass():Race;
+  race=new Run(options);definition.bindSceneGeometry?.(race,models,world,scene);
+  // Install reusable material hooks only after eligibility of the entire
+  // scene is established. A failed load must leave no stale GPU resources.
+  cinema=installCinematicWorld(scene,{id,renderer});
+ }catch(e){race?.free?.();world?.disposeOcean?.();release(scene);cinema?.dispose();throw e}
  function start(id,equipped={},find=()=>null,settings={}){if(disposed)throw Error('Map runtime has been released');race.reset();steering.release();mouseFlightInput=settings.airMousePrimary===true;attemptToken=practice?null:{air:{},land:{},sea:{}};world.resetVisual?.();if(practice==='physical-ski')race.startPractice({geometry:models.practiceSkiHull(),...world.physicalPracticeShore(),lesson:definition.skiControlLesson===true});else if(practice==='atv')race.startPractice({lesson:definition.atvGateLesson===true,land:definition.atvGateLesson===true?null:world.physicalPracticeLand?.()});else if(practice==='physical-pickup')race.startPractice({land:world.physicalPracticeLand?.()});else if(practice)race.startPractice();else prepare?.(race,id,settings,definition.id==='tidal-port'?()=>({geometry:models.practiceSkiHull(),...world.physicalPracticeShore()}):definition.id==='white-reef-lagoon'?models.reefContactHull:definition.id==='polar-lantern-bay'?models.polarContactHull:definition.id==='ridge-reservoir'?models.ridgeContactHull:null,definition.id==='tidal-port'&&typeof world.physicalPracticeLand==='function'?()=>world.physicalPracticeLand():null);if(!practice&&settings.airControlMode==='keyboard')race.setKeyboardAir?.();models.paint(equipped,find);targetId=id;view='run';elapsed=bank=0;eventRead=0;dropped=0;driverEye='chase';driverLensChoice='normal';rearCheck=false;atvInspection=false;}
  function canDriverView(){return !disposed&&view==='run'&&Boolean(definition.driverView?.(race))}
  function switchDriverView(lensChoice='normal'){

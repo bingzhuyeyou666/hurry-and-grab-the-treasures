@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {createHash} from 'node:crypto';
+import {makeScenario} from './mission/maps/session.mjs';
 import {DETAIL_PROFILES,makeDetailPixels,makeDetailTextures,makePackedTerrainTexture,terrainMaterial,cinematicOutput,fogOpticalDepth,installCinematicWorld,configureCinematicRenderer} from './render/cinematic.mjs';
 
 test('original procedural terrain detail: deterministic, distinct, non-flat normals and physically bounded roughness/AO',()=>{
@@ -69,4 +70,40 @@ test('real Three.js material shader hooks preserve old custom layers, map data a
  assert.ok(ground.castShadow&&ground.receiveShadow&&sun.castShadow);assert.equal(c.stats().terrain,1);assert.equal(c.stats().thin,1);
  ground.material.cineNormalTexture.dispose();ground.material.cineRoughnessAoTexture.dispose();c.dispose();
  assert.equal(ground.material.onBeforeCompile,prev);
+});
+
+test('scenario renderer releases failed setup without leaving reused material or ocean resources; retry owns fresh maps',async()=>{
+ const mat=terrainMaterial(new T.MeshStandardMaterial(),'stone'),hook=mat.onBeforeCompile,key=mat.customProgramCacheKey;
+ const renderer={isWebGLRenderer:true,shadowMap:{},renderLists:{dispose(){}}};
+ const errors={init:new Error('controlled race initialization failure'),bind:new Error('controlled geometry binding failure'),asset:new Error('controlled asset failure')};
+ let disposed=0,freed=0;
+ const world=()=>{};world.disposeOcean=()=>disposed++;
+ class Healthy {free(){freed++;}}
+ class Fails {constructor(){throw errors.init;}}
+ const base={id:'tidal-port',Race:Healthy,options:{},initPhysics:async()=>'',assemble:async scene=>{scene.add(new T.Mesh(new T.BoxGeometry(1,1,1),mat));return()=>({});},buildWorld:async()=>world,step:1/120,limit:65,controls:x=>x,project:()=>({})};
+ const clean=()=>{assert.equal(mat.onBeforeCompile,hook);assert.equal(mat.customProgramCacheKey,key);assert.equal(mat.cineNormalTexture,undefined);assert.equal(mat.cineRoughnessAoTexture,undefined);};
+ await assert.rejects(makeScenario(renderer,{...base,Race:Fails}),errors.init);clean();assert.equal(disposed,1);
+ await assert.rejects(makeScenario(renderer,{...base,bindSceneGeometry(){throw errors.bind;}}),errors.bind);clean();assert.equal(disposed,2);assert.equal(freed,1);
+ await assert.rejects(makeScenario(renderer,{...base,assemble:async()=>{throw errors.asset;}}),errors.asset);clean();assert.equal(disposed,3);
+ const retry=await makeScenario(renderer,base);
+ assert.notEqual(mat.onBeforeCompile,hook);assert.notEqual(mat.customProgramCacheKey,key);
+ const first=mat.cineNormalTexture;assert.ok(first.isTexture);
+ let deleted=0;first.addEventListener('dispose',()=>deleted++);
+ retry.dispose();clean();assert.equal(deleted,1);assert.equal(disposed,4);assert.equal(freed,2);
+ const later=await makeScenario(renderer,base);assert.notEqual(mat.cineNormalTexture,first);
+ later.dispose();clean();assert.equal(disposed,5);assert.equal(freed,3);
+});
+test('cinematic partial shader-hook setup rolls back before a clean retry',()=>{
+ const scene=new T.Scene(),a=terrainMaterial(new T.MeshStandardMaterial(),'snow'),b=terrainMaterial(new T.MeshStandardMaterial(),'sand');
+ scene.add(new T.Mesh(new T.BoxGeometry(),a),new T.Mesh(new T.BoxGeometry(),b));
+ const AH=a.onBeforeCompile,AK=a.customProgramCacheKey,BH=b.onBeforeCompile,BK=b.customProgramCacheKey,err=new Error('controlled existing shader hook failure');
+ const badKey=()=>{throw err};b.customProgramCacheKey=badKey;
+ const renderer={isWebGLRenderer:true,shadowMap:{}};
+ assert.throws(()=>installCinematicWorld(scene,{id:'white-reef-lagoon',renderer}),err);
+ assert.equal(a.onBeforeCompile,AH);assert.equal(a.customProgramCacheKey,AK);assert.equal(b.onBeforeCompile,BH);assert.equal(b.customProgramCacheKey,badKey);
+ assert.equal(a.cineNormalTexture,undefined);assert.equal(b.cineRoughnessAoTexture,undefined);
+ b.customProgramCacheKey=BK;const c=installCinematicWorld(scene,{id:'white-reef-lagoon',renderer});
+ assert.equal(c.stats().terrain,2);assert.ok(a.cineNormalTexture.isTexture&&b.cineRoughnessAoTexture.isTexture);
+ for(const m of [a,b]){m.cineNormalTexture.dispose();m.cineRoughnessAoTexture.dispose();}
+ c.dispose();assert.equal(a.onBeforeCompile,AH);assert.equal(b.customProgramCacheKey,BK);
 });
